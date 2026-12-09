@@ -150,18 +150,19 @@ func (a *Affix) UnmarshalJSON(b []byte) error {
 
 // Item is one item instance, in the shape the client reads (inv entries, eq slots, loot items).
 type Item struct {
-	UID  string  `json:"uid,omitempty"`
-	Base string  `json:"base"`
-	Rar  int     `json:"rar"`
-	Ilvl int     `json:"ilvl"`
-	Aff  []Affix `json:"aff"`
-	Up   int     `json:"up"`
-	Qty  int     `json:"qty"`
-	Set  string  `json:"set,omitempty"`
-	Bd   int     `json:"bd,omitempty"` // bound: equipped items become bound
-	// sigils: the tier (1..6) and the skills it raises, as [id, n]
-	St  int          `json:"st,omitempty"`
-	Sks []SigilSkill `json:"sks,omitempty"`
+	UID  string       `json:"uid,omitempty"`
+	Base string       `json:"base"`
+	Rar  int          `json:"rar"`
+	Ilvl int          `json:"ilvl"`
+	Aff  []Affix      `json:"aff"`
+	Up   int          `json:"up"`
+	Qty  int          `json:"qty"`
+	Set  string       `json:"set,omitempty"`
+	Bd   int          `json:"bd,omitempty"`  // bound: equipped items become bound
+	St   int          `json:"st,omitempty"`  // tier: a sigil's (1..6) or a soul's (1..3)
+	Sks  []SigilSkill `json:"sks,omitempty"` // sigil: the skills it raises, as [id, n]
+	Ss   []Affix      `json:"ss,omitempty"`  // soul sub-stat rolls
+	Sl   int          `json:"sl,omitempty"`  // soul slot level, set only on a soul shown as worn
 }
 
 // plain is a non-equipment item (potion, stone, scroll...).

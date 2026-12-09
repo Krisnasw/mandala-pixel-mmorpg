@@ -49,6 +49,7 @@ type Character struct {
 	Asc        json.RawMessage `db:"ascension"`
 	Life       json.RawMessage `db:"life"`
 	Gear       json.RawMessage `db:"gear"` // armaments (and later sigils, souls) in the client's shape
+	Souls      json.RawMessage `db:"souls"`
 	PvpKills   int64           `db:"pvp_kills"`
 	PvpDeaths  int64           `db:"pvp_deaths"`
 	Honor      int64           `db:"honor"`
@@ -83,6 +84,7 @@ type CharacterProgress struct {
 	Asc                 json.RawMessage // ascension: path, mastery, awake
 	Life                json.RawMessage // professions, energy, food
 	Gear                json.RawMessage // armaments, sigils, souls
+	Souls               json.RawMessage // worn souls and slot levels
 	Stage               int16           // class stage, raised by class trials
 	PvpKills            int64           // players defeated in open PvP
 	PvpDeaths           int64           // times defeated by a player

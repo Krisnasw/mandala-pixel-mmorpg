@@ -101,6 +101,8 @@ func (w *World) inventoryOp(p *Player, in Input) {
 		if err = r.Unequip(&p.bag, in.Slot); err == nil {
 			statsChanged = true
 		}
+	case "soul", "unsoul", "soulup", "soulmerge":
+		err = w.soulOp(p, in)
 	case "use":
 		err = w.usePotion(p, in.UID)
 	case "tinker":

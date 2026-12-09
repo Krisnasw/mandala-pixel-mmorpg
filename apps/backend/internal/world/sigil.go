@@ -48,10 +48,11 @@ func (p *Player) sigilsJSON() []byte {
 	return b
 }
 
-// gearView is the client's hud.gear: the armament view with the worn sigils.
+// gearView is the client's hud.gear: the armament view with the worn sigils and souls.
 func (p *Player) gearView() map[string]any {
 	v := p.gear.view() // armaments and the shape the client reads unguarded
 	v["sig"] = p.sig
+	v["soul"], v["soulLv"] = p.soulView()
 	return v
 }
 
