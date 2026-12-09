@@ -96,7 +96,9 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 	if p.attacking {
 		z.attack(p, now, dt)
 	}
+	z.w.tickCast(p, now)
 	p.regen(now, dt)
+	z.w.regenResource(p, now, dt)
 	z.w.attune(p)
 	z.w.questVisit(p)
 	z.w.checkPortal(p) // last: it may move the player to another zone
@@ -128,6 +130,7 @@ func (z *zone) attack(p *Player, now int64, dt float64) {
 	hit := combat.Roll(combat.Attack{Atk: p.stats.Atk, Mul: 1, CritPct: p.stats.Crit, CritDmg: p.stats.CritDmg},
 		m.def.Def, z.w.deps.Rand)
 	z.event(p.char.ID, evAttack, m.id)
+	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHit)
 	z.damage(m.id, hit, p.char.ID)
 	z.hurtMonster(m, p, hit.Amount, now)
 }
@@ -151,11 +154,12 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 
 func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
 	p.hp -= float64(dmg)
+	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHitTaken)
 	p.lastCombat, p.hpDirty = now, true
 	if p.hp > 0 {
 		return
 	}
-	p.hp, p.deadUntil, p.attacking = 0, now+autoReviveMs, false
+	p.hp, p.deadUntil, p.attacking, p.cast = 0, now+autoReviveMs, false, nil
 	z.forget(p.char.ID)
 }
 

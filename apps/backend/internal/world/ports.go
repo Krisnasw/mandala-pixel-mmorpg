@@ -95,6 +95,12 @@ type Input struct {
 
 	NPC string `json:"npc"` // "quest" talk
 
+	// "use" (skills)
+	A   string  `json:"a"`
+	TID int64   `json:"tid"`
+	AX  float64 `json:"ax"`
+	AY  float64 `json:"ay"`
+
 	// "obj" operations
 	To string `json:"to"`
 }

@@ -27,6 +27,7 @@ type Evolution struct {
 	Job     string `json:"job"`
 	Parent  string `json:"parent"`
 	MaxRank int    `json:"maxRank"`
+	Mod     Mod    `json:"mod"`
 }
 
 // Talent is one talent slot (b5): unlocked at Level, one of Options[job] choices.

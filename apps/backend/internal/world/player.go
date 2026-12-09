@@ -49,6 +49,10 @@ type Player struct {
 	manaReadyAt   int64 // mana potion cooldown end (ms)
 
 	build    skill.Build
+	cdReady  map[string]int64 // skill cooldown ends (ms)
+	nodeCd   map[string]int64 // gathered node regrowth ends (ms)
+	gcdUntil int64
+	cast     *pendingCast
 	quests   quest.State
 	rep      map[string]int // faction reputation
 	disc     []string       // attuned waypoints
@@ -138,7 +142,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	}
 	z, x, y := w.entryPoint(ch)
 	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
-		disc: loadDiscovered(ch), build: loadBuild(ch)}
+		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{}}
 	w.loadQuests(p)
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
@@ -204,6 +208,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.respec(p)
 	case "quest":
 		w.questOp(p, in)
+	case "use":
+		w.useSkill(p, in)
 	}
 }
 

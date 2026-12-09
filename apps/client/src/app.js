@@ -218772,6 +218772,11 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
             if (this.hud.status !== "playing" || this.isDead || !this.map || this.hunter.on) {
                 return;
             }
+            if (N4("auto", this.hud)) {
+                return void this.showNotice(y("dock.locked", {
+                    n: N4("auto", this.hud)
+                }));
+            }
             let cfg = this.hud.auto.cfg;
             this.hunter.start(cfg, performance.now());
             this.hunter.foe = ()=>this.pvpFoe();
@@ -238819,7 +238824,7 @@ ${y("gear.roll", {
             ...ce(y("auto.keyTip", {
                 key: en("auto.toggle")
             })),
-            disabled: hud.dead > 0 && !hud.auto.on,
+            disabled: hud.dead > 0 && !hud.auto.on || !!N4("auto", hud),
             onClick: ()=>{
                 if (hud.auto.on) {
                     return game.stopAuto();

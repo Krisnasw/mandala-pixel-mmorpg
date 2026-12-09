@@ -1,0 +1,376 @@
+package world
+
+import (
+	"errors"
+	"math"
+	"sort"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
+)
+
+const (
+	evCastStart = 1 // [src, 1, ability index, castMs, stage]
+	evSkill     = 4 // [src, 4, ability index, x, y, target, key, ...chain targets]
+
+	castRangeSlack = 48  // beyond the client's own range check (+24), for latency
+	chainHop       = 140 // shortcut: how far a chain jumps between targets (not in the client data), tune by feel
+	splashMulDef   = 0.5 // the client's default splashMul
+
+	manaRegenCombat = 0.01 // shortcut: share of max mana per second in combat; the real rates are server-only
+	manaRegenIdle   = 0.04 // and out of combat
+	rageDecayPerSec = 2    // shortcut: rage lost per second out of combat
+)
+
+var (
+	errNoSkill       = errors.New("Skill not learned (press K)")
+	errSkillNotReady = errors.New("Not ready")
+	errNoMana        = errors.New("Not enough mana")
+	errNoRage        = errors.New("Not enough rage")
+	errNoTarget      = errors.New("No target")
+	errOutOfRange    = errors.New("Out of range")
+	errNotYet        = errors.New("Not available yet")
+	errWrongClass    = errors.New("Not a skill of this job")
+	errInTownSkill   = errors.New("Monsters cannot be fought in town")
+)
+
+// pendingCast is a skill with a cast time waiting to go off.
+type pendingCast struct {
+	ab     skill.Ability
+	rank   int
+	at     int64
+	tid    int64
+	ax, ay float64
+	aimed  bool
+}
+
+func (p *Player) usesRage(w *World) bool {
+	j := w.deps.Data.Jobs[p.char.Job]
+	return j != nil && j.Resource == "rage"
+}
+
+// useSkill is the client's "use": checks it as the client does (useAbility), spends the cost, starts
+// the cooldown and either fires now or after the cast time.
+func (w *World) useSkill(p *Player, in Input) {
+	d := w.deps.Data
+	base := d.Abilities.Get(in.A)
+	now := w.nowMs()
+	err := func() error {
+		switch {
+		case base == nil:
+			return errNoSkill
+		case base.Kind != "skill":
+			return errNotYet // shortcut: runes, fusions and ultimates come with their own milestone
+		case base.Job != "" && base.Job != p.char.Job:
+			return errWrongClass
+		case !p.alive():
+			return errSkillNotReady
+		}
+		rank := skill.Rank(base, p.build, p.char.Level, max(1, p.char.Stage))
+		if rank <= 0 {
+			return errNoSkill
+		}
+		ab := d.Skills.Effective(base, p.build)
+		if now < p.gcdUntil || now < p.cdReady[ab.ID] || p.cast != nil {
+			return errSkillNotReady
+		}
+		if p.res < ab.Cost || (ab.CostAll && p.res <= 0) {
+			if p.usesRage(w) {
+				return errNoRage
+			}
+			return errNoMana
+		}
+		c := &pendingCast{ab: ab, rank: rank, at: now + int64(ab.CastMs), tid: in.TID, ax: in.AX, ay: in.AY,
+			aimed: in.AX != 0 || in.AY != 0}
+		if err := w.checkTarget(p, c); err != nil {
+			return err
+		}
+		if ab.CostAll {
+			p.res = 0
+		} else {
+			p.res -= ab.Cost
+		}
+		p.cdReady[ab.ID] = now + int64(ab.CdMs)
+		p.gcdUntil = now + int64(d.Abilities.GcdMs)
+		p.attacking = false
+		if ab.CastMs > 0 {
+			p.cast = c
+			p.zone.ev = append(p.zone.ev, []any{p.char.ID, evCastStart, d.Abilities.Index(ab.ID), ab.CastMs, p.char.Stage})
+			return nil
+		}
+		w.fire(p, c, now)
+		return nil
+	}()
+	if err != nil {
+		w.refuse(p, err)
+	}
+}
+
+// checkTarget validates the target the way the client does before sending (range plus slack).
+func (w *World) checkTarget(p *Player, c *pendingCast) error {
+	ab := &c.ab
+	if c.aimed {
+		if math.Hypot(c.ax-p.x, c.ay-p.y) > (ab.Range+20)*2 {
+			return errOutOfRange
+		}
+		return nil
+	}
+	if ab.Target != "enemy" {
+		return nil
+	}
+	m := p.zone.monsters[c.tid]
+	if m == nil || !m.alive() {
+		m = p.zone.nearestMonster(p.x, p.y, ab.Range+40)
+		if m == nil {
+			return errNoTarget
+		}
+		c.tid = m.id
+	}
+	if p.zone.inTown(m.x, m.y) {
+		return errInTownSkill
+	}
+	if math.Hypot(m.x-p.x, m.y-p.y) > ab.Range+m.def.Radius+castRangeSlack {
+		return errOutOfRange
+	}
+	p.target = m.id
+	return nil
+}
+
+// tickCast fires a pending cast when its time comes; a dead caster loses it.
+func (w *World) tickCast(p *Player, now int64) {
+	if p.cast == nil || now < p.cast.at {
+		return
+	}
+	c := p.cast
+	p.cast = nil
+	if p.alive() {
+		w.fire(p, c, now)
+	}
+}
+
+// fire applies a skill: damage, heal and taunt, then tells everyone with the skill event.
+func (w *World) fire(p *Player, c *pendingCast, now int64) {
+	z, ab := p.zone, &c.ab
+	ex, ey := p.x, p.y // effect centre
+	if c.aimed {
+		ex, ey = c.ax, c.ay
+	} else if m := z.monsters[c.tid]; m != nil && ab.Target == "enemy" {
+		ex, ey = m.x, m.y
+	}
+	mul := w.deps.Data.Abilities.RankMul(c.rank)
+	var hitIDs []int64
+	if ab.Hit != nil {
+		hitIDs = z.skillTargets(p, c, ex, ey)
+		for i, id := range hitIDs {
+			m := z.monsters[id]
+			share := 1.0
+			if ab.Hit.Splash > 0 && i > 0 {
+				share = ab.Hit.SplashMul
+				if share == 0 {
+					share = splashMulDef
+				}
+			}
+			z.skillHit(p, m, ab.Hit, mul*share, now)
+		}
+	}
+	if ab.Field != nil && ab.Field.Hit != nil { // shortcut: a lingering field hits once, when placed
+		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
+			z.skillHit(p, m, ab.Field.Hit, mul, now)
+		}
+	}
+	if ab.Heal > 0 || (ab.Field != nil && ab.Field.Heal > 0) { // shortcut: no parties yet, so heals land on the caster
+		w.healSelf(p, ab, mul)
+	}
+	if ab.Taunt {
+		for _, m := range z.monstersNear(p.x, p.y, ab.Radius, 0) {
+			if !z.inTown(p.x, p.y) {
+				m.state, m.target = chase, p.char.ID
+			}
+		}
+	}
+	w.fxKey++
+	ev := []any{p.char.ID, evSkill, w.deps.Data.Abilities.Index(ab.ID), math.Round(ex), math.Round(ey), c.tid, w.fxKey}
+	if ab.Hit != nil && ab.Hit.Chain > 0 && len(hitIDs) > 1 {
+		for _, id := range hitIDs[1:] {
+			ev = append(ev, id)
+		}
+	}
+	z.ev = append(z.ev, ev)
+	p.lastCombat = now
+}
+
+// skillTargets picks who a hit lands on, in order: the primary target first.
+func (z *zone) skillTargets(p *Player, c *pendingCast, ex, ey float64) []int64 {
+	h, ab := c.ab.Hit, &c.ab
+	limit := h.MaxTargets
+	var out []*monster
+	switch {
+	case h.Cone > 0:
+		ang := math.Atan2(ey-p.y, ex-p.x)
+		if ex == p.x && ey == p.y {
+			ang = facingAngle(p.dir)
+		}
+		for _, m := range z.monstersNear(p.x, p.y, ab.Range, 0) {
+			if d := math.Abs(angleDiff(math.Atan2(m.y-p.y, m.x-p.x), ang)); d <= h.Cone || math.Hypot(m.x-p.x, m.y-p.y) < m.def.Radius {
+				out = append(out, m)
+			}
+		}
+	case h.AoeSelf > 0:
+		out = z.monstersNear(p.x, p.y, h.AoeSelf, 0)
+	case h.Aoe > 0:
+		out = z.monstersNear(ex, ey, h.Aoe, c.tid)
+	case h.Splash > 0:
+		out = z.monstersNear(ex, ey, h.Splash, c.tid)
+	case h.Chain > 0:
+		out = z.chain(c.tid, h.Chain)
+	default:
+		if m := z.monsters[c.tid]; m != nil && m.alive() {
+			out = []*monster{m}
+		} else if ab.Target == "self" { // a self-centred hit without an area: everything in range
+			out = z.monstersNear(p.x, p.y, ab.Range, 0)
+		}
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	ids := make([]int64, 0, len(out))
+	for _, m := range out {
+		if !z.inTown(m.x, m.y) {
+			ids = append(ids, m.id)
+		}
+	}
+	return ids
+}
+
+// monstersNear lists live monsters whose body is within r of a point, nearest first; first, when set,
+// goes to the front (the primary target).
+func (z *zone) monstersNear(x, y, r float64, first int64) []*monster {
+	var out []*monster
+	for _, m := range z.monsters {
+		if m.alive() && math.Hypot(m.x-x, m.y-y)-m.def.Radius <= r {
+			out = append(out, m)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if (out[i].id == first) != (out[j].id == first) {
+			return out[i].id == first
+		}
+		di, dj := math.Hypot(out[i].x-x, out[i].y-y), math.Hypot(out[j].x-x, out[j].y-y)
+		if di != dj {
+			return di < dj
+		}
+		return out[i].id < out[j].id
+	})
+	return out
+}
+
+func (z *zone) nearestMonster(x, y, r float64) *monster {
+	if l := z.monstersNear(x, y, r, 0); len(l) > 0 {
+		return l[0]
+	}
+	return nil
+}
+
+// chain jumps from the primary target to the nearest unhit monster, up to n targets.
+func (z *zone) chain(first int64, n int) []*monster {
+	m := z.monsters[first]
+	if m == nil || !m.alive() {
+		return nil
+	}
+	out, hit := []*monster{m}, map[int64]bool{m.id: true}
+	for len(out) < n {
+		var next *monster
+		for _, o := range z.monstersNear(m.x, m.y, chainHop, 0) {
+			if !hit[o.id] {
+				next = o
+				break
+			}
+		}
+		if next == nil {
+			break
+		}
+		out, hit[next.id], m = append(out, next), true, next
+	}
+	return out
+}
+
+func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, mul float64, now int64) {
+	if m == nil || !m.alive() {
+		return
+	}
+	atk := p.stats.Atk
+	if h.Magic {
+		atk = p.stats.Matk
+	}
+	if h.ExecuteBelow > 0 && float64(m.hp) < h.ExecuteBelow*float64(m.def.HP) {
+		mul *= h.ExecuteMul
+	}
+	for range max(1, h.Hits) {
+		if !m.alive() {
+			return
+		}
+		hit := combat.Roll(combat.Attack{Atk: atk, Mul: h.Mul * mul, CritPct: p.stats.Crit + h.CritAdd, CritDmg: p.stats.CritDmg},
+			m.def.Def, z.w.deps.Rand)
+		z.damage(m.id, hit, p.char.ID)
+		z.hurtMonster(m, p, hit.Amount, now)
+	}
+}
+
+// healSelf mirrors the client's heal tooltip: heal × rank × (maxHp or matk) × healPower × the cleric's
+// stage factor.
+func (w *World) healSelf(p *Player, ab *skill.Ability, mul float64) {
+	h := ab.Heal
+	if h == 0 && ab.Field != nil {
+		h = ab.Field.Heal
+	}
+	scale := p.stats.Matk
+	if ab.HpScale {
+		scale = p.stats.MaxHP
+	}
+	amount := math.Round(h * mul * scale * max(1, p.stats.HealPower) * w.deps.Data.Abilities.HealFactor(p.char.Job, p.char.Level))
+	if amount <= 0 {
+		return
+	}
+	p.hp, p.hpDirty = math.Min(p.stats.MaxHP, p.hp+amount), true
+	p.zone.damage(p.char.ID, combat.Hit{Amount: int(amount), Flags: combat.FlagHeal}, p.char.ID)
+}
+
+// regenResource: mana comes back over time, faster out of combat; rage drains out of combat.
+func (w *World) regenResource(p *Player, now int64, dt float64) {
+	idle := now-p.lastCombat > int64(w.deps.Data.Abilities.CombatTimeoutMs)
+	if p.usesRage(w) {
+		if idle && p.res > 0 {
+			p.res = math.Max(0, p.res-rageDecayPerSec*dt)
+		}
+		return
+	}
+	rate := manaRegenCombat
+	if idle {
+		rate = manaRegenIdle
+	}
+	p.res = math.Min(p.stats.MaxRes, p.res+p.stats.MaxRes*rate*dt)
+}
+
+// gainRage adds rage to a berserker (basic hits dealt and hits taken).
+func (w *World) gainRage(p *Player, n float64) {
+	if p.usesRage(w) {
+		p.res = math.Min(p.stats.MaxRes, p.res+n)
+	}
+}
+
+func facingAngle(dir int) float64 {
+	switch dir {
+	case 1:
+		return math.Pi
+	case 2:
+		return 0
+	case 3:
+		return -math.Pi / 2
+	}
+	return math.Pi / 2
+}
+
+func angleDiff(a, b float64) float64 {
+	d := math.Mod(a-b+3*math.Pi, 2*math.Pi) - math.Pi
+	return d
+}

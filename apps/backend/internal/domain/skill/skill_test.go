@@ -2,6 +2,7 @@ package skill_test
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"testing"
 
@@ -76,5 +77,62 @@ func TestLearnSpendsPointsAndReset(t *testing.T) {
 	r.Reset(&b)
 	if len(b.Skills) != 1 || b.Skills["talent.1"] != 2 || r.Free(b, 1, 1, 1) != free {
 		t.Fatalf("reset refunds skills and keeps talents: %v", b.Skills)
+	}
+}
+
+func abilities(t *testing.T) *skill.AbilityRules {
+	t.Helper()
+	var g struct {
+		Abilities *skill.AbilityRules `json:"abilities"`
+	}
+	if err := json.Unmarshal(data.GameJSON, &g); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Abilities.Init(); err != nil {
+		t.Fatal(err)
+	}
+	return g.Abilities
+}
+
+// The client's pC on every evolution: the fields the server applies must match.
+func TestEffectiveMatchesClient(t *testing.T) {
+	r, ab := rules(t), abilities(t)
+	b, err := os.ReadFile("../../../data/testdata/client_vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Effective []struct {
+			ID    string        `json:"id"`
+			Build skill.Build   `json:"build"`
+			Want  skill.Ability `json:"want"`
+		} `json:"effective"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil || len(v.Effective) == 0 {
+		t.Fatalf("no effective vectors: %v", err)
+	}
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+	for i, c := range v.Effective {
+		c.Build.Normalize()
+		got, want := r.Effective(ab.Get(c.ID), c.Build), c.Want
+		ok := near(got.CdMs, want.CdMs) && near(got.Cost, want.Cost) && near(got.CastMs, want.CastMs) &&
+			near(got.Range, want.Range) && near(got.Radius, want.Radius) && near(got.Heal, want.Heal) && near(got.Dist, want.Dist)
+		if (got.Hit == nil) != (want.Hit == nil) {
+			ok = false
+		} else if got.Hit != nil {
+			g, w := got.Hit, want.Hit
+			ok = ok && near(g.Mul, w.Mul) && near(g.Aoe, w.Aoe) && near(g.AoeSelf, w.AoeSelf) && near(g.Splash, w.Splash) &&
+				g.MaxTargets == w.MaxTargets && g.Chain == w.Chain && near(g.CritAdd, w.CritAdd)
+		}
+		if (got.Field == nil) != (want.Field == nil) {
+			ok = false
+		} else if got.Field != nil {
+			ok = ok && near(got.Field.R, want.Field.R)
+		}
+		if !ok {
+			gj, _ := json.Marshal(got)
+			wj, _ := json.Marshal(want)
+			t.Fatalf("case %d %s %v:\n got  %s\n want %s", i, c.ID, c.Build.Skills, gj, wj)
+		}
 	}
 }

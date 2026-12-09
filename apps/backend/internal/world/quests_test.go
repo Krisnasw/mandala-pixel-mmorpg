@@ -92,3 +92,52 @@ func TestKillsAdvanceQuestsAndTrialsRaiseStage(t *testing.T) {
 		t.Fatalf("kills advance and cap: %v", got)
 	}
 }
+
+func TestGatherAndCacheAdvanceQuests(t *testing.T) {
+	w, _, c := setup(t)
+	c.Quests = []byte(`{"active":{"daily_gather_eldoria":{"p":[0]},"explore_eldoria":{"p":[0]}}}`)
+	conn := &fakeConn{}
+	p := w.Join(conn, c)
+	var node, cache string
+	for _, o := range w.deps.Data.Objects[StartZone] {
+		if o.Kind == "node" && o.Res == "moonleaf" && node == "" {
+			node = o.ID
+		}
+		if o.Kind == "cache" && cache == "" {
+			cache = o.ID
+		}
+	}
+	w.Handle(p, Input{T: "obj", Op: "gather", Key: node})
+	if conn.last("no")["why"] != errNotNear.Error() {
+		t.Fatal("gathering needs the node nearby")
+	}
+	standBy(t, w, p, node)
+	w.Handle(p, Input{T: "obj", Op: "gather", Key: node})
+	if p.quests.Active["daily_gather_eldoria"].P[0] != 1 || conn.last("nodes") == nil {
+		t.Fatalf("a gather gives the material and counts: %v", p.quests.Active["daily_gather_eldoria"].P)
+	}
+	w.Handle(p, Input{T: "obj", Op: "gather", Key: node})
+	if conn.last("no")["why"] != errNodeGrowing.Error() {
+		t.Fatal("a node regrows before the next gather")
+	}
+
+	standBy(t, w, p, cache)
+	gold := p.char.Gold
+	w.Handle(p, Input{T: "obj", Op: "open", Key: cache})
+	if p.char.Gold <= gold || p.quests.Active["explore_eldoria"].P[0] != 1 || !slicesContains(p.disc, cache) {
+		t.Fatal("opening a cache pays, counts and is remembered")
+	}
+	w.Handle(p, Input{T: "obj", Op: "open", Key: cache})
+	if conn.last("no")["why"] != errCacheOpened.Error() {
+		t.Fatal("a cache opens once")
+	}
+}
+
+func slicesContains(s []string, v string) bool {
+	for _, x := range s {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}

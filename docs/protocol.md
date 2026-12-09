@@ -39,12 +39,13 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `chat` | `text, ch` | Zone chat (`ch` is currently always treated as zone). |
 | `inv` | `op` + per op: `equip {uid}`, `unequip {slot}`, `use {uid}` (potion), `sell {uid, qty}`, `sellall {uids}`, `buy {base, qty}`, `sort {by}`, `destroy {uid}` | Bag and equipment. Buying and selling need a merchant within range; the merchant sells potions; bound items (once equipped) cannot be sold. A refusal is a `no`; a change resends `inv` (and `stats` when gear changed). Other ops (upgrade, dismantle, sigils...) are refused until their milestone. |
 
-| `obj` | `op: "tp", to` \| `op: "recall"` | Travel. `tp`: standing by this zone's waykeeper, to an attuned zone's waykeeper, costs `level[0] × 5` gold, arrives just below it. `recall`: to this region's town (Eldoria from dungeons). Both refused in combat (5 s after a hit) and for zones above your level. |
+| `obj` | `op: "tp", to` \| `op: "recall"` \| `op: "gather", id` \| `op: "open", id` | Travel. `tp`: standing by this zone's waykeeper, to an attuned zone's waykeeper, costs `level[0] × 5` gold, arrives just below it. `recall`: to this region's town (Eldoria from dungeons). Both refused in combat (5 s after a hit) and for zones above your level. `gather`: one material from a gathering node you stand by (tier 1 only until professions exist), then `nodes`; the node regrows after 20 s. `open`: a hidden cache, once per character (added to `disc`), pays gold and an upgrade stone. |
 | `learn` | `id` (string) | Learn the next rank of a skill or evolution, or pick a talent (`talent.<slot>.<choice>`). Checked with the client's own rule (level, stage, prerequisites, skill points per tier); refusal is `no` with the client's message, success resends `build`. |
 | `respec` | | Refund every skill point (talents kept); free, out of combat only. |
+| `use` | `a, tid` or `a, ax, ay` | Cast a skill (`a` = ability id) at a monster (`tid`) or an aimed point. Needs the skill learned (or granted), the resource, its cooldown and the 500 ms global cooldown over; enemy skills need a target in range (the nearest one is picked when `tid` is 0). Damage = `mul × (1 + 0.12 × (rank − 1)) × atk` (`matk` for magic) with the learned evolutions applied, over the skill's area, cone, chain or splash. Skills with a cast time start with event kind 1 and land when it ends. Runes, fusions and ultimates are refused for now. |
 | `quest` | `op` + `accept {id}`, `abandon {id}`, `turnin {id}`, `talk {npc}` | Quests. Accept and turn-in need the quest giver within reach; accept uses the client's own check (level, class, prerequisites, reputation, max 15 active, 10 dailies a day). `talk` credits "talk" objectives for an NPC you stand by. Turn-in pays EXP, gold, items (refused if the bag can't hold them) and reputation; "always" quests pay reputation only. Class trials raise the class stage. `shop` is refused for now. |
 
-Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, …) are ignored until implemented.
+Other types the client sends (`auto` is client-side, unlocked at level 3; `pvp`, `party`, `trade`, …) are ignored until implemented.
 
 ### Server → client
 
@@ -58,7 +59,8 @@ Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, …) are i
 | `build` | `build` | Learned skills after `learn`/`respec` (`{skills: {id: rank}, runes}`). |
 | `disc` | `list` | Attuned waypoints (`wp:<zone>`), sent when you first stand by a waykeeper. |
 | `quests` | `q, prog, rep` | The quest log (`{active: {id: {p, at}}, done: {id: {n, day}}, hist, fs}`), progress per active quest (`{id: [n, …]}`) and reputation (`{faction: points}`). Sent on join and after every change. |
-| `sys` | `cue, text` | A system line in chat with a sound cue (`quest` accepted, `questdone`). |
+| `nodes` | `cd` | `[[nodeId, ms]]`: gathered nodes and when they regrow. |
+| `sys` | `cue, text` | A system line in chat with a sound cue (`quest` accepted, `questdone`, `cache`). |
 | `no` | `why` | A refused action; the client shows `why`. |
 | `chat` | `ch, from, id, text` | A chat line. |
 | `pong` | `c` | Reply to `ping`. |
@@ -76,7 +78,7 @@ Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, …) are i
 | `rm` | `[id]` | Entities no longer visible. |
 | `mv` | `[[id, x, y, dir, moving]]` | Movement of others. `dir`: 0 down, 1 left, 2 right, 3 up. |
 | `hp` | `[[id, hp, mhp, st]]` | HP changes. `hp <= 0` plays the death animation. |
-| `ev` | `[[id, kind, ...]]` | Events: `[id, 0, targetId]` attack swing, `[id, 3, level]` level-up (kind 1 is a skill cast in the client). |
+| `ev` | `[[id, kind, ...]]` | Events: `[id, 0, targetId]` attack swing, `[id, 1, ability, castMs, stage]` cast start, `[id, 3, level]` level-up, `[id, 4, ability, x, y, targetId, key, ...chainIds]` skill effect (`ability` = index in the client's ability list). |
 | `dm` | `[[target, amount, flags, source]]` | Damage numbers. `flags`: 1 crit, 2 miss, 4 heal. |
 
 Monster ids start at `2^30`, so they never collide with character ids.

@@ -111,6 +111,10 @@ func (w *World) objectOp(p *Player, in Input) {
 	switch in.Op {
 	case "tp":
 		err = w.teleport(p, in.To)
+	case "gather":
+		err = w.gather(p, in.Key)
+	case "open":
+		err = w.openCache(p, in.Key)
 	case "recall":
 		err = w.recall(p)
 	default:

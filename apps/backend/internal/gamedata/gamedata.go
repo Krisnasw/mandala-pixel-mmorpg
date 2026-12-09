@@ -110,22 +110,24 @@ type Job struct {
 }
 
 type Data struct {
-	MaxLevel int                    `json:"maxLevel"`
-	Blocking []int                  `json:"blocking"`
-	ExpNext  []int64                `json:"expNext"` // [level] -> EXP needed for the next level
-	Jobs     map[string]*Job        `json:"jobs"`
-	Monsters map[string]*Monster    `json:"monsters"`
-	Spawns   map[string][]SpawnArea `json:"spawns"`
-	Zones    map[string]*Zone       `json:"zones"`
-	Items    *item.Rules            `json:"items"`
-	Skills   *skill.Rules           `json:"skills"`
-	Quests   *quest.Rules           `json:"quests"`
-	Objects  map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
-	Travel   struct {
+	MaxLevel  int                    `json:"maxLevel"`
+	Blocking  []int                  `json:"blocking"`
+	ExpNext   []int64                `json:"expNext"` // [level] -> EXP needed for the next level
+	Jobs      map[string]*Job        `json:"jobs"`
+	Monsters  map[string]*Monster    `json:"monsters"`
+	Spawns    map[string][]SpawnArea `json:"spawns"`
+	Zones     map[string]*Zone       `json:"zones"`
+	Items     *item.Rules            `json:"items"`
+	Skills    *skill.Rules           `json:"skills"`
+	Abilities *skill.AbilityRules    `json:"abilities"`
+	Quests    *quest.Rules           `json:"quests"`
+	Objects   map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
+	Travel    struct {
 		Gated         []string `json:"gated"`         // ct: zones with a minimum level
 		InteractRange float64  `json:"interactRange"` // sw
 		TpArrive      float64  `json:"tpArrive"`      // Mea: arrival offset below the waykeeper
 		TownRadius    float64  `json:"townRadius"`    // P5: tiles around a town centre that are safe
+		NodeCdMs      int64    `json:"nodeCdMs"`      // iq: a gathered node regrows after this long
 		EldoriaWalls  struct {
 			WX float64 `json:"wx"`
 			WY float64 `json:"wy"`
@@ -142,6 +144,8 @@ type Object struct {
 	Name string  `json:"name"`
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
+	Res  string  `json:"res"`  // gathering nodes: the material they give
+	Tier int     `json:"tier"` // gathering nodes: profession tier (1 needs no profession level)
 }
 
 func Load(raw []byte) (*Data, error) {
@@ -170,6 +174,12 @@ func Load(raw []byte) (*Data, error) {
 		return nil, fmt.Errorf("game data: no quests")
 	}
 	if err := d.Quests.Init(); err != nil {
+		return nil, err
+	}
+	if d.Abilities == nil {
+		return nil, fmt.Errorf("game data: no abilities")
+	}
+	if err := d.Abilities.Init(); err != nil {
 		return nil, err
 	}
 	if d.Skills == nil {

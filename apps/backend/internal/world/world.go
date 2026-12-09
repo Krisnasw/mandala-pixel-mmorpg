@@ -35,6 +35,7 @@ type World struct {
 	zones   map[string]*zone
 	players map[int64]*Player // by character id
 	saves   sync.WaitGroup
+	fxKey   int64 // skill effect ids, unique per cast (the client pairs a field's end with its start)
 }
 
 func New(d Deps) *World {
