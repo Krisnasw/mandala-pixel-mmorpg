@@ -84,12 +84,6 @@ func (r *Repository) ClaimMail(ctx context.Context, to, id int64) (entities.Mail
 	return m, notFound(err)
 }
 
-// UnclaimMail puts attachments back when they did not fit in the bag after all.
-func (r *Repository) UnclaimMail(ctx context.Context, to, id int64) error {
-	_, err := r.db.Exec(ctx, `UPDATE game.mail SET claimed = false WHERE id = $1 AND to_id = $2`, id, to)
-	return err
-}
-
 // DeleteMail deletes a letter whose attachments are claimed or that had none.
 func (r *Repository) DeleteMail(ctx context.Context, to, id int64) error {
 	_, err := r.db.Exec(ctx,

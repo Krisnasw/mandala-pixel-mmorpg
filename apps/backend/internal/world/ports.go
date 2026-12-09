@@ -29,11 +29,15 @@ type socialStore interface {
 	AcceptFriend(ctx context.Context, me, from int64) error
 	RemoveFriend(ctx context.Context, me, other int64) error
 	ListMail(ctx context.Context, to int64, limit int) ([]entities.Mail, error)
-	SendMail(ctx context.Context, m entities.Mail) error
+	SendMail(ctx context.Context, m entities.Mail) error // a letter that moves nothing out of a saved bag
 	ReadMail(ctx context.Context, to, id int64) error
-	ClaimMail(ctx context.Context, to, id int64) (entities.Mail, error)
-	UnclaimMail(ctx context.Context, to, id int64) error
 	DeleteMail(ctx context.Context, to, id int64) error
+}
+
+// mailer commits a letter's attachments together with the character's progress (the mail usecase).
+type mailer interface {
+	Send(ctx context.Context, m entities.Mail, sender entities.CharacterProgress) error
+	Claim(ctx context.Context, to, id int64, recipient entities.CharacterProgress) error
 }
 
 // Rand is the world's randomness (math/rand/v2 in production, seeded in tests).

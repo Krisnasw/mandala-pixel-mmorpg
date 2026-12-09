@@ -38,7 +38,7 @@ cmd/migrate                      applies pending migrations and exits
 internal/domain/{movement,combat,progression,item}
                                  pure rules: client step/collision ports, damage roll, EXP and levels, items
                                  (rolls, loot, gear stats, bag); item is checked against client test vectors
-internal/usecase/{auth,character}
+internal/usecase/{auth,character,mail}
                                  one file per operation; declares its own ports; returns views, never rows
 internal/world                   the realtime game: players, monsters, AI, 20 Hz snapshots (uses domain rules)
 internal/gamedata                static catalog loaded from data/game.json (zones, monsters, spawns, stats, EXP)
@@ -58,8 +58,8 @@ data/game.json                   exported from the client bundle by tools/extrac
   declares the interfaces it needs (`ports.go`) and is tested with in-memory fakes; the postgres repositories
   fill them. Only a usecase decides what is atomic, through `persistence.Provider.Transact` (register creates
   the account and its first session in one transaction). `internal/domain` imports no I/O package and is
-  tested with plain case tables. The world takes its collaborators (`Deps`: data, progress store, clock,
-  randomness, logger) so its tests need no database.
+  tested with plain case tables. The world takes its collaborators (`Deps`: data, progress store, social
+  store, the mail usecase, clock, randomness, logger) so its tests need no database.
 
 - **One game loop.** `World.Run` ticks every 50 ms (the client's `fixedStep`). Each tick updates players
   (regen, attack swings, walking into range) and monsters (wander, aggro, chase, leash, wind-up and hit, death,
@@ -71,7 +71,11 @@ data/game.json                   exported from the client bundle by tools/extrac
   definitions (`fe`), spawn tables (`qr`) and zones (`te` + generated tiles) are read from the running bundle,
   not copied by hand: the runtime values differ from the source (tuning is applied at load).
 - **Persistence.** Level, EXP, gold, position, bag and equipment are saved on leave, level-up, every 30 s and
-  on shutdown. Bag and equipment are JSON documents on the character row (read and written whole).
+  on shutdown. Bag and equipment are JSON documents on the character row (read and written whole). Each
+  character's writes run one at a time in the order they were queued (`World.persistChar`), so an older snapshot
+  never overwrites a newer one. Sending a letter and claiming one commit the letter and that character's
+  snapshot in one transaction (the `mail` usecase), so a crash cannot lose or double attachments; a letter
+  that fails to send is returned (into the bag, or as a "Returned mail" letter from the Post Office).
 
 ## Source vs served files
 

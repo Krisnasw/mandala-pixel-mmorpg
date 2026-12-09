@@ -27,4 +27,6 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   the backend's own. Faction shops are closed.
 - Party EXP split (`+10%` per extra member, split evenly) is the backend's own; `contribution` loot goes to the killer.
 - Recall's 3 s cast is timed by the client only.
+- Mail is atomic per letter, but a claim whose transaction fails after the recipient logged off is only
+  logged (their logout save already holds the attachments). Trades still save the two players separately.
 - Every monster in a zone is visible to every player in it (no interest management).

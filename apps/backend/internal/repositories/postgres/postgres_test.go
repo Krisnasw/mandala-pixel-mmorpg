@@ -23,6 +23,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/account"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/wire"
 )
 
 // freshDB creates a throwaway database, migrates it and drops it when the test ends.
@@ -304,5 +305,64 @@ func TestGuildsRoundTrip(t *testing.T) {
 	}
 	if gs, ms, _, _ := r.LoadGuilds(ctx); len(gs) != 0 || len(ms) != 0 {
 		t.Fatal("disbanding removes members")
+	}
+}
+
+// TestMailMovesWithTheBag: a letter and the bag it left (or reached) commit together or not at all.
+func TestMailMovesWithTheBag(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "gus", []byte("h"), now)
+	r := game.New(db)
+	mk := func(name string) int64 {
+		c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: name, Job: "knight",
+			Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	a, b := mk("Ann"), mk("Ben")
+	uc, err := wire.Mail(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gold := func(id int64) int64 {
+		g, _ := sqldb.Scalar[int64](ctx, db, `SELECT gold FROM game.characters WHERE id = $1`, id)
+		return g
+	}
+	prog := func(g int64) entities.CharacterProgress {
+		return entities.CharacterProgress{Level: 1, Gold: g, Zone: "eldoria", Stage: 1}
+	}
+	broken := prog(1)
+	broken.Inventory = []byte(`{not json`) // makes the progress save fail inside the transaction
+	letter := entities.Mail{ToID: b, FromID: &a, FromName: "Ann", Subject: "hi", Gold: 95,
+		Items: []byte(`[{"base":"hp_potion","qty":2}]`), CreatedAt: now}
+
+	if err := uc.Send(ctx, letter, broken); err == nil {
+		t.Fatal("a failed save fails the send")
+	}
+	if list, _ := r.ListMail(ctx, b, 50); len(list) != 0 {
+		t.Fatal("and the letter is rolled back")
+	}
+	if err := uc.Send(ctx, letter, prog(850)); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := r.ListMail(ctx, b, 50)
+	if len(list) != 1 || gold(a) != 850 {
+		t.Fatalf("letter and sender saved together: %d letters, %d gold", len(list), gold(a))
+	}
+	id := list[0].ID
+	if err := uc.Claim(ctx, b, id, broken); err == nil {
+		t.Fatal("a failed save fails the claim")
+	}
+	if list, _ := r.ListMail(ctx, b, 50); list[0].Claimed || gold(b) != 0 {
+		t.Fatal("and the letter stays unclaimed")
+	}
+	if err := uc.Claim(ctx, b, id, prog(95)); err != nil || gold(b) != 95 {
+		t.Fatalf("claimed with the bag: %v %d", err, gold(b))
+	}
+	if err := uc.Claim(ctx, b, id, prog(190)); !errors.Is(err, fault.ErrNotFound) || gold(b) != 95 {
+		t.Fatalf("claimed once: %v %d", err, gold(b))
 	}
 }
