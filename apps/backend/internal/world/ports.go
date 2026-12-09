@@ -78,6 +78,7 @@ type Character struct {
 	Quests     []byte // JSON quest.State
 	Rep        []byte // JSON map[faction]points
 	Asc        []byte // JSON ascension state
+	Life       []byte // JSON life state (professions, energy, food)
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
@@ -148,6 +149,15 @@ type Input struct {
 	Rank     int             `json:"rank"`
 	Accept   bool            `json:"accept"`
 	Confirm  string          `json:"confirm"`
+
+	// "inv" tinker, "life" cook and forge
+	Make   string   `json:"make"`   // workshop recipe
+	N      int      `json:"n"`      // workshop pieces
+	Food   string   `json:"food"`   // cook: steak, soup, pie, juice or drink
+	Tier   int      `json:"tier"`   // cook: 1..10
+	Ilvl   int      `json:"ilvl"`   // forge: gear level
+	Stats  []string `json:"stats"`  // forge: sub-stats in pick order
+	Proofs int      `json:"proofs"` // forge: proofs offered
 
 	// "mail" send (the recipient's name is "to", shared with "obj")
 	Subject string   `json:"subject"`

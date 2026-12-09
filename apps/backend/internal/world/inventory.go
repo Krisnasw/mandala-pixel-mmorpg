@@ -101,6 +101,8 @@ func (w *World) inventoryOp(p *Player, in Input) {
 		}
 	case "use":
 		err = w.usePotion(p, in.UID)
+	case "tinker":
+		err = w.tinker(p, in.Make, in.N)
 	case "sell":
 		err = w.sell(p, []string{in.UID}, in.Qty)
 	case "sellall":
@@ -148,6 +150,7 @@ func (p *Player) syncWeaponLook(r *item.Rules) {
 	}
 }
 
+// usePotion drinks a potion or, for a dish, eats it ("use" is the client's one verb for both).
 func (w *World) usePotion(p *Player, uid string) error {
 	if !p.alive() {
 		return errDead
@@ -155,6 +158,9 @@ func (w *World) usePotion(p *Player, uid string) error {
 	it, ok := p.bag.Peek(uid)
 	if !ok {
 		return item.ErrNoItem
+	}
+	if _, _, dish := w.deps.Data.Life.Dish(it.Base); dish {
+		return w.eat(p, uid)
 	}
 	now := w.nowMs()
 	cd := w.deps.Data.Items.PotionCdMs

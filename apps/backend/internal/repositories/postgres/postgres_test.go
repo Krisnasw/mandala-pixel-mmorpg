@@ -125,7 +125,8 @@ func TestCharactersAndProgress(t *testing.T) {
 	}
 	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 3, Exp: 42, Gold: 7, Zone: "eldoria",
 		PosX: 1152.5, PosY: 1208.25, Inventory: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
-		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`), Asc: []byte(`{"path":"warlord"}`)},
+		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`), Asc: []byte(`{"path":"warlord"}`),
+		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`)},
 		now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -135,6 +136,9 @@ func TestCharactersAndProgress(t *testing.T) {
 	}
 	if string(got.Asc) != `{"path": "warlord"}` {
 		t.Fatalf("ascension round trip: %s", got.Asc)
+	}
+	if string(got.Life) != `{"prof": {"mining": {"lv": 3, "xp": 9}}}` {
+		t.Fatalf("life round trip: %s", got.Life)
 	}
 	if string(got.Inventory) != `[{"qty": 3, "uid": "a", "base": "hp_potion"}]` || len(got.Equipment) < 10 {
 		t.Fatalf("bag round trip: %s / %s", got.Inventory, got.Equipment)

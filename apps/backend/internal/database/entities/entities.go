@@ -47,6 +47,7 @@ type Character struct {
 	Quests     json.RawMessage `db:"quests"`
 	Rep        json.RawMessage `db:"rep"`
 	Asc        json.RawMessage `db:"ascension"`
+	Life       json.RawMessage `db:"life"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -65,5 +66,6 @@ type CharacterProgress struct {
 	Quests     json.RawMessage // quest.State
 	Rep        json.RawMessage // map[faction]points
 	Asc        json.RawMessage // ascension: path, mastery, awake
+	Life       json.RawMessage // professions, energy, food
 	Stage      int16           // class stage, raised by class trials
 }

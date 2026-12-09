@@ -35,7 +35,7 @@ cmd/server/config                Config from env + Validate (a bad setting stops
 cmd/server/wiring                composition root: pool, migrations, repository -> usecase -> handler, world loop
 cmd/server/handler               transport: /api/* handlers, /ws upgrade, join handshake, per-connection send queue
 cmd/migrate                      applies pending migrations and exits
-internal/domain/{movement,combat,progression,item}
+internal/domain/{movement,combat,progression,item,profession}
                                  pure rules: client step/collision ports, damage roll, EXP and levels, items
                                  (rolls, loot, gear stats, bag); item is checked against client test vectors
 internal/usecase/{auth,character,mail,trade}
@@ -71,7 +71,7 @@ data/game.json                   exported from the client bundle by tools/extrac
   definitions (`fe`), spawn tables (`qr`) and zones (`te` + generated tiles) are read from the running bundle,
   not copied by hand: the runtime values differ from the source (tuning is applied at load).
 - **Persistence.** Level, EXP, gold, position, bag and equipment are saved on leave, level-up, every 30 s and
-  on shutdown. Bag and equipment are JSON documents on the character row (read and written whole). Each
+  on shutdown. Bag and equipment are JSON documents on the character row (read and written whole), as are ascension and life (profession levels, energy, food). Each
   character's writes run one at a time in the order they were queued (`World.persistChar`), so an older snapshot
   never overwrites a newer one. Sending a letter and claiming one commit the letter and that character's
   snapshot in one transaction (the `mail` usecase), so a crash cannot lose or double attachments; a letter
