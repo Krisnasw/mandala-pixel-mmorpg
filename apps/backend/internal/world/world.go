@@ -22,17 +22,18 @@ const (
 
 // Deps are the world's collaborators; every field is required.
 type Deps struct {
-	Data     *gamedata.Data
-	Progress progressStore
-	Social   socialStore
-	Mail     mailer
-	Trades   trader
-	Guilds   guildStore
-	Market   marketStore
-	Bank     bankStore
-	Now      func() time.Time
-	Rand     Rand
-	Log      Logger
+	Data      *gamedata.Data
+	Progress  progressStore
+	Social    socialStore
+	Mail      mailer
+	Trades    trader
+	Guilds    guildStore
+	Market    marketStore
+	Bank      bankStore
+	GuildBank guildBanker
+	Now       func() time.Time
+	Rand      Rand
+	Log       Logger
 }
 
 type World struct {

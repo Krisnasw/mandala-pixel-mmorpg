@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/guildbank"
 )
 
 // fakeGuilds is the guild store in memory.
@@ -15,11 +16,49 @@ type fakeGuilds struct {
 	guilds  map[int64]entities.Guild
 	members map[int64]entities.GuildMember
 	apps    map[[2]int64]entities.GuildMember
+	logs    []entities.GuildLog
+	saved   map[int64]entities.CharacterProgress // what Commit stored for each character
 }
 
 func newFakeGuilds() *fakeGuilds {
 	return &fakeGuilds{guilds: map[int64]entities.Guild{}, members: map[int64]entities.GuildMember{},
-		apps: map[[2]int64]entities.GuildMember{}}
+		apps: map[[2]int64]entities.GuildMember{}, saved: map[int64]entities.CharacterProgress{}}
+}
+
+func (f *fakeGuilds) GuildLogs(context.Context, int) ([]entities.GuildLog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.logs, nil
+}
+
+func (f *fakeGuilds) SaveGuildEconomy(_ context.Context, e entities.Guild) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	g := f.guilds[e.ID]
+	g.Tier, g.Level, g.Exp, g.Buildings = e.Tier, e.Level, e.Exp, e.Buildings
+	f.guilds[e.ID] = g
+	return nil
+}
+
+// Commit is the guildbank usecase in memory: it applies a change whole.
+func (f *fakeGuilds) Commit(ctx context.Context, c guildbank.Change) error {
+	if c.Progress != nil {
+		f.mu.Lock()
+		f.saved[c.Progress.ID] = c.Progress.Progress
+		f.mu.Unlock()
+	}
+	if c.Eco != nil {
+		_ = f.SaveGuildEconomy(ctx, *c.Eco)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	g := f.guilds[c.GuildID]
+	g.Bank += c.Bank
+	f.guilds[c.GuildID] = g
+	if c.Log != "" {
+		f.logs = append(f.logs, entities.GuildLog{GuildID: c.GuildID, Text: c.Log})
+	}
+	return nil
 }
 
 func (f *fakeGuilds) LoadGuilds(context.Context) ([]entities.Guild, []entities.GuildMember, []entities.GuildMember, error) {
@@ -92,7 +131,7 @@ func guildOfTwo(t *testing.T) (*World, *fakeGuilds, *Player, *Player, *fakeConn,
 	t.Helper()
 	w, _, c := setup(t)
 	store := newFakeGuilds()
-	w.deps.Guilds = store
+	w.deps.Guilds, w.deps.GuildBank = store, store
 	c.Level, c.Gold = 10, 5000
 	ca, cb := &fakeConn{}, &fakeConn{}
 	a := w.Join(ca, c)
@@ -168,7 +207,7 @@ func TestGuildsSurviveARestart(t *testing.T) {
 	w.saves.Wait()
 
 	w2, _, _ := setup(t)
-	w2.deps.Guilds = store
+	w2.deps.Guilds, w2.deps.GuildBank = store, store
 	if err := w2.LoadGuilds(context.Background()); err != nil {
 		t.Fatal(err)
 	}

@@ -139,6 +139,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 	}
 	p.applyAsc(d)
 	p.applyFood() // after the path bonus: dishes add flat amounts on top
+	p.applyGuild(d)
 	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
 }
 

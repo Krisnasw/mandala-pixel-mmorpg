@@ -12,6 +12,7 @@ import (
 	gamerepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/bank"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/guildbank"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
@@ -67,4 +68,13 @@ func Market(db *sqldb.DB) (*market.UseCase, error) {
 		return nil, err
 	}
 	return market.New(p, time.Now), nil
+}
+
+// GuildBank builds the guild economy usecase (deposits and donations saved with the character who paid).
+func GuildBank(db *sqldb.DB) (*guildbank.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) guildbank.Repos { return gamerepo.New(tx) })
+	if err != nil {
+		return nil, err
+	}
+	return guildbank.New(p, time.Now), nil
 }

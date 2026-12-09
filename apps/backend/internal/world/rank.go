@@ -1,6 +1,7 @@
 package world
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -33,7 +34,7 @@ func (w *World) rankOp(p *Player, in Input) {
 		if g := w.guilds[in.ID]; g != nil {
 			w.send(p.conn, map[string]any{"t": "rankguild", "held": 0, "badges": []any{}, "g": map[string]any{
 				"id": g.ID, "name": g.Name, "tag": g.Tag, "emblem": g.Emblem, "desc": g.Desc, "recruit": g.Recruit,
-				"minLevel": g.MinLevel, "level": 1, "members": len(g.members), "capacity": guildCapacity, "gpWeek": 0}})
+				"minLevel": g.MinLevel, "level": g.Level, "members": len(g.members), "capacity": w.guildCap(g), "gpWeek": 0}})
 		}
 	}
 }
@@ -86,26 +87,33 @@ func rankRow(r entities.RankRow) map[string]any {
 		"badges": []any{}}
 }
 
-// rankGuilds ranks the guilds by size. shortcut: guilds have no level or points yet, so both boards are
-// ordered by members, oldest first on ties; use the guild's real level and points when they exist.
+// rankGuilds ranks the guilds in memory: glevel by level and guild EXP, gmembers by members; oldest first on ties.
 func (w *World) rankGuilds(p *Player, cat string, reply func([]map[string]any, map[string]any, int64)) {
 	list := make([]*guild, 0, len(w.guilds))
 	for _, g := range w.guilds {
 		list = append(list, g)
 	}
-	slices.SortFunc(list, func(a, b *guild) int {
-		if d := len(b.members) - len(a.members); d != 0 {
-			return d
+	key := func(g *guild) (int, int64) { // glevel: level then guild EXP; gmembers: members then capacity
+		if cat == "gmembers" {
+			return len(g.members), int64(w.guildCap(g))
 		}
-		return int(a.ID - b.ID)
+		return g.Level, g.Exp
+	}
+	slices.SortFunc(list, func(a, b *guild) int {
+		av, av2 := key(a)
+		bv, bv2 := key(b)
+		if c := cmp.Compare(bv, av); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(bv2, av2); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
 	})
 	mine := w.guildOf(p)
 	rows, me := []map[string]any{}, map[string]any(nil)
 	for i, g := range list {
-		v, v2 := 1, 0
-		if cat == "gmembers" {
-			v, v2 = len(g.members), guildCapacity
-		}
+		v, v2 := key(g)
 		row := map[string]any{"r": i + 1, "id": g.ID, "name": g.Name, "tag": g.Tag, "v": v, "v2": v2, "badges": []any{}}
 		if g == mine {
 			me = row

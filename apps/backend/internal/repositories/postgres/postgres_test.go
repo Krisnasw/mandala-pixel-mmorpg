@@ -338,6 +338,43 @@ func TestGuildsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestGuildEconomyRoundTrip(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	r := game.New(db)
+	if err := r.SaveGuild(ctx, entities.Guild{ID: 3, Name: "Night Owls", Tag: "NITE", Recruit: "approval", MinLevel: 1, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []int64{500, 250, -100} { // deltas from different queues never undo each other
+		if err := r.AddGuildBank(ctx, 3, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.SaveGuildEconomy(ctx, entities.Guild{ID: 3, Tier: 2, Level: 7, Exp: 99, Buildings: []byte(`{"barracks":4}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SaveGuild(ctx, entities.Guild{ID: 3, Name: "Night Owls", Tag: "NITE", Recruit: "auto", MinLevel: 2, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 5 {
+		if err := r.AddGuildLog(ctx, entities.GuildLog{GuildID: 3, Text: string(rune('a' + i)), At: now}, 3); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gs, _, _, err := r.LoadGuilds(ctx)
+	if err != nil || len(gs) != 1 || gs[0].Bank != 650 || gs[0].Tier != 2 || gs[0].Level != 7 || gs[0].Exp != 99 ||
+		string(gs[0].Buildings) != `{"barracks": 4}` || gs[0].Recruit != "auto" {
+		t.Fatalf("the economy survives a settings save: %+v %v", gs, err)
+	}
+	logs, err := r.GuildLogs(ctx, 10)
+	if err != nil || len(logs) != 3 || logs[0].Text != "c" || logs[2].Text != "e" {
+		t.Fatalf("the newest 3 lines, oldest first: %+v %v", logs, err)
+	}
+	if err := r.AddGuildBank(ctx, 3, -1000); err == nil {
+		t.Fatal("the bank can't go below zero")
+	}
+}
+
 // TestMailMovesWithTheBag: a letter and the bag it left (or reached) commit together or not at all.
 func TestMailMovesWithTheBag(t *testing.T) {
 	db := freshDB(t)
