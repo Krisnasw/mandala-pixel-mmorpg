@@ -137,7 +137,7 @@ func (h *Handler) join(ctx context.Context, conn *wsConn, data []byte) *world.Pl
 func toWorldCharacter(v character.PlayView) world.Character {
 	return world.Character{ID: v.ID, UUID: v.UUID, Name: v.Name, Job: v.Job, Stage: v.Stage, Level: v.Level,
 		Appearance: v.Appearance, Exp: v.Exp, Gold: v.Gold, Zone: v.Zone, X: v.X, Y: v.Y, HasPos: v.HasPos,
-		Inventory: v.Inventory, Equipment: v.Equipment, Discovered: v.Discovered, Build: v.Build, Quests: v.Quests, Rep: v.Rep, Asc: v.Asc, Life: v.Life,
+		Inventory: v.Inventory, Equipment: v.Equipment, Discovered: v.Discovered, Build: v.Build, Quests: v.Quests, Rep: v.Rep, Asc: v.Asc, Life: v.Life, Gear: v.Gear,
 		PvpKills: v.PvpKills, PvpDeaths: v.PvpDeaths, Honor: v.Honor, HonorSpent: v.HonorSpent,
 		PvpRating: v.PvpRating, DuelsWon: v.DuelsWon, DuelsLost: v.DuelsLost, BankGold: v.BankGold, BankItems: v.BankItems, BankLog: v.BankLog}
 }

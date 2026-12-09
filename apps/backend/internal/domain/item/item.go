@@ -98,6 +98,10 @@ type Rules struct {
 	Sets           []string                            `json:"sets"`           // fle
 	MerchantRange  float64                             `json:"merchantRange"`  // Dz
 	Merchants      map[string][]struct{ X, Y float64 } `json:"merchants"`
+	SetDefs        map[string]SetDef                   `json:"setDefs"`          // Ls: class sets and Divine sets
+	Classes        []string                            `json:"classes"`          // kr
+	DivineLevels   []int                               `json:"divineLevels"`     // T3
+	DivineChance   float64                             `json:"divineRaidChance"` // Uz
 
 	byID  map[string]*Def
 	equip []*Def // _z: lootable equipment, catalog order
@@ -205,10 +209,13 @@ func (r *Rules) Roll(rng Rand, base string, ilvl, rar int) Item {
 // for the sub-stats it picked itself.
 func (r *Rules) Assemble(base string, rar, ilvl int, aff []Affix) Item {
 	it := Item{Base: base, Rar: rar, Ilvl: ilvl, Aff: aff, Qty: 1}
-	if d := r.byID[base]; d != nil && d.Unique == nil && rar >= r.SetFrom && rar != r.Divine {
-		// shortcut: Divine (rar == Divine) items take a class set (the client's Dle/xB); no monster table
-		// rolls Divine yet, add it with the first Divine source.
-		it.Set = r.setFor(base + strconv.Itoa(ilvl) + affKey(aff))
+	if d := r.byID[base]; d != nil && d.Unique == nil && rar >= r.SetFrom {
+		key := base + strconv.Itoa(ilvl) + affKey(aff)
+		if rar == r.Divine {
+			it.Set = r.divineSet(d, ilvl, key)
+		} else {
+			it.Set = r.setFor(key)
+		}
 	}
 	return it
 }
@@ -222,12 +229,15 @@ func affKey(aff []Affix) string {
 }
 
 // setFor mirrors the client's zz: a set picked by an FNV-1a hash of s (Nz).
-func (r *Rules) setFor(s string) string {
+func (r *Rules) setFor(s string) string { return r.Sets[nz(s)%uint32(len(r.Sets))] }
+
+// nz mirrors the client's Nz.
+func nz(s string) uint32 {
 	h := uint32(2166136261)
 	for _, c := range s { // ASCII keys: one rune is one UTF-16 unit, as in the client
 		h = (h ^ uint32(c)) * 16777619
 	}
-	return r.Sets[h%uint32(len(r.Sets))]
+	return h
 }
 
 // Drop is what one kill gives.
@@ -312,7 +322,10 @@ func pick(rng Rand, weights []float64) int {
 }
 
 // Stats mirrors the client's j5: an item's base stats (B2) plus its affixes.
-func (r *Rules) Stats(it Item) map[string]float64 {
+func (r *Rules) Stats(it Item) map[string]float64 { return r.StatsMul(it, 1) }
+
+// StatsMul is Stats with the slot's armament multiplier on the base stats (j5's second argument).
+func (r *Rules) StatsMul(it Item, armMul float64) map[string]float64 {
 	out := map[string]float64{}
 	d := r.byID[it.Base]
 	if d == nil || d.Kind != "equip" {
@@ -322,7 +335,7 @@ func (r *Rules) Stats(it Item) map[string]float64 {
 	if m, ok := r.SlotMul[d.Slot]; ok && d.Slot != "" {
 		slotMul = m
 	}
-	mul := r.RarMul[it.Rar] * (1 + r.UpMul*float64(it.Up)) * slotMul
+	mul := r.RarMul[it.Rar] * (1 + r.UpMul*float64(it.Up)) * armMul * slotMul
 	for _, s := range r.StatKeys {
 		if v, ok := d.Stats[s]; ok {
 			out[s] = r.Round(s, (v[0]+v[1]*float64(it.Ilvl))*mul)
@@ -339,14 +352,21 @@ func (r *Rules) Stats(it Item) map[string]float64 {
 }
 
 // GearStats mirrors the client's Sle: the sum over every equipped slot.
-func (r *Rules) GearStats(eq map[string]Item) map[string]float64 {
+func (r *Rules) GearStats(eq map[string]Item) map[string]float64 { return r.GearStatsMul(eq, nil) }
+
+// GearStatsMul is GearStats with armament multipliers by slot (Sle's second argument).
+func (r *Rules) GearStatsMul(eq map[string]Item, armMul map[string]float64) map[string]float64 {
 	out := map[string]float64{}
 	for _, slot := range r.Slots {
 		it, ok := eq[slot]
 		if !ok {
 			continue
 		}
-		s := r.Stats(it)
+		m, ok := armMul[slot]
+		if !ok {
+			m = 1
+		}
+		s := r.StatsMul(it, m)
 		for _, k := range r.StatKeys {
 			if s[k] != 0 {
 				out[k] = r.Round(k, out[k]+s[k])

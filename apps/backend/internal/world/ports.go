@@ -83,6 +83,7 @@ type Character struct {
 	Rep                 []byte // JSON map[faction]points
 	Asc                 []byte // JSON ascension state
 	Life                []byte // JSON life state (professions, energy, food)
+	Gear                []byte // JSON gear state: armaments (and later sigils, souls)
 	PvpKills            int64  // open PvP record
 	PvpDeaths           int64
 	Honor               int64

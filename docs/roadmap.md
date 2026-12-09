@@ -28,6 +28,10 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   client's life object (home, garden, season, cosmetics, activity) is sent as defaults and not implemented. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order
   of random rolls (rarity, then picks, then values) and flat food buffs applied after gear and the ascension path are the
   backend's own. A profession at level 50 stops gaining XP.
+- Gear (M6): armaments (`inv arm`, from level 30), gear set bonuses and Divine sets are done. Nightmare and Armageddon
+  dungeon bosses and world bosses drop armament materials. Divine items (rarity 6, a class set of 3/6/9 pieces) are
+  rolled by `item.Rules.RollDivine` but nothing gives them yet: raids (`DIVINE_RAID_CHANCE`) and Divine pets
+  (`DIVINE_PET_IDS`) do not exist. The unique-item passives (`runesurge`, `swift`, `riftstep`) are not applied.
 - Party EXP split (`+10%` per extra member, split evenly) is the backend's own; `contribution` loot goes to the killer.
 - Recall's 3 s cast is timed by the client only.
 - Mail is atomic per letter, but a claim whose transaction fails after the recipient logged off is only

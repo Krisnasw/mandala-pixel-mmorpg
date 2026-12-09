@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
@@ -16,8 +17,8 @@ import (
 // stays sealed until the halls are clear, then opens, and the boss fight starts (and the seal closes again
 // behind the players) once someone steps inside. A cleared run closes after DUNGEON_CLOSE_MS, an empty one
 // after DUNGEON_EMPTY_MS. Runs live in memory: a player who logs off inside one comes back at its gate.
-// shortcut: no armament materials or sigils from Nightmare/Armageddon bosses, no lock notes, and the
-// boss's "one item for every player" is a normal elite drop each; add with the item systems they need.
+// shortcut: no sigils from Nightmare/Armageddon bosses, no lock notes, and the boss's "one item for every
+// player" is a normal elite drop each; add with the item systems they need.
 
 const gateReach = 96.0 // the client's $W: how close to a gate its dialog opens
 
@@ -311,6 +312,8 @@ func (w *World) dungeonKill(r *dungeonRun) {
 			if boss != nil { // the boss drops one item for every player
 				gold, drop := boss.Rates()
 				w.giveLoot(p, boss.Level+w.deps.Data.Dungeons.Difficulty[r.diff].Level, true, drop, gold)
+				w.giveDrops(p, item.ArmDrops(w.deps.Rand, r.diff, r.def.Level)) // the client's C$
+				// sigils (Nightmare/Armageddon) are dropped here too, once they exist
 			}
 		}
 	}
