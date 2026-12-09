@@ -12,6 +12,7 @@ import (
 	gamerepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
 // Auth builds the auth usecase on the account repository with a bcrypt hasher of the given cost.
@@ -37,4 +38,13 @@ func Mail(db *sqldb.DB) (*mail.UseCase, error) {
 		return nil, err
 	}
 	return mail.New(p, time.Now), nil
+}
+
+// Trade builds the trade usecase (both sides of a trade saved together) on the game repository.
+func Trade(db *sqldb.DB) (*trade.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) trade.Repos { return gamerepo.New(tx) })
+	if err != nil {
+		return nil, err
+	}
+	return trade.New(p, time.Now), nil
 }

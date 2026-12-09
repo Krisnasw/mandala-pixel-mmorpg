@@ -23,6 +23,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/account"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/wire"
 )
 
@@ -364,5 +365,47 @@ func TestMailMovesWithTheBag(t *testing.T) {
 	}
 	if err := uc.Claim(ctx, b, id, prog(190)); !errors.Is(err, fault.ErrNotFound) || gold(b) != 95 {
 		t.Fatalf("claimed once: %v %d", err, gold(b))
+	}
+}
+
+// TestTradeSavesBothSides: both traders commit together or not at all.
+func TestTradeSavesBothSides(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "ida", []byte("h"), now)
+	r := game.New(db)
+	mk := func(name string) int64 {
+		c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: name, Job: "knight",
+			Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	a, b := mk("Ann"), mk("Ben")
+	uc, err := wire.Trade(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gold := func(id int64) int64 {
+		g, _ := sqldb.Scalar[int64](ctx, db, `SELECT gold FROM game.characters WHERE id = $1`, id)
+		return g
+	}
+	prog := func(g int64) entities.CharacterProgress {
+		return entities.CharacterProgress{Level: 1, Gold: g, Zone: "eldoria", Stage: 1}
+	}
+	broken := prog(95)
+	broken.Inventory = []byte(`{not json`) // makes the second save fail inside the transaction
+	if err := uc.Settle(ctx, trade.Side{ID: a, Progress: prog(900)}, trade.Side{ID: b, Progress: broken}); err == nil {
+		t.Fatal("a failed side fails the trade")
+	}
+	if gold(a) != 0 || gold(b) != 0 {
+		t.Fatalf("and neither side is saved: %d %d", gold(a), gold(b))
+	}
+	if err := uc.Settle(ctx, trade.Side{ID: a, Progress: prog(900)}, trade.Side{ID: b, Progress: prog(95)}); err != nil {
+		t.Fatal(err)
+	}
+	if gold(a) != 900 || gold(b) != 95 {
+		t.Fatalf("both saved: %d %d", gold(a), gold(b))
 	}
 }

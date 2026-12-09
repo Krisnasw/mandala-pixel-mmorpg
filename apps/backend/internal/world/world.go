@@ -26,6 +26,7 @@ type Deps struct {
 	Progress progressStore
 	Social   socialStore
 	Mail     mailer
+	Trades   trader
 	Guilds   guildStore
 	Now      func() time.Time
 	Rand     Rand
@@ -139,6 +140,26 @@ func (w *World) persistChar(id int64, write func(ctx context.Context) func()) {
 	if !draining {
 		go w.drainChar(id)
 	}
+}
+
+// persistPair queues one write in two characters' queues: it runs once both reach it, while both wait,
+// so it is ordered with each one's other writes. Pair writes join every queue they share in the same
+// order (they are queued under the lock), so two of them never wait on each other. Call it under the lock.
+func (w *World) persistPair(a, b int64, write func(ctx context.Context) func()) {
+	var arrived sync.WaitGroup
+	arrived.Add(2)
+	done := make(chan struct{})
+	w.persistChar(a, func(ctx context.Context) func() {
+		arrived.Done()
+		arrived.Wait()
+		defer close(done)
+		return write(ctx)
+	})
+	w.persistChar(b, func(context.Context) func() {
+		arrived.Done()
+		<-done
+		return nil
+	})
 }
 
 func (w *World) drainChar(id int64) {

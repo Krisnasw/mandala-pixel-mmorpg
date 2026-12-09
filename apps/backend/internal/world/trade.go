@@ -1,11 +1,13 @@
 package world
 
 import (
+	"context"
 	"errors"
 	"math"
 	"slices"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	tradeuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
 // Trades are between two online players in the same zone and live in memory. Changing either offer
@@ -188,9 +190,29 @@ func (w *World) settleTrade(t *trade) error {
 	for _, o := range []*Player{pa, pb} {
 		w.sendInv(o)
 		w.sys(o, "", "Trade complete")
-		w.save(o.char.ID, o.progress())
 	}
+	w.saveTrade(pa, pb)
 	return nil
+}
+
+// saveTrade stores both sides of a finished trade together, so a crash keeps both bags or neither.
+// shortcut: if the transaction fails, both stay traded in memory and their next saves store them one
+// at a time, as before this was atomic; the store being down usually fails those too.
+func (w *World) saveTrade(pa, pb *Player) {
+	if w.deps.Trades == nil {
+		w.save(pa.char.ID, pa.progress())
+		w.save(pb.char.ID, pb.progress())
+		return
+	}
+	a := tradeuc.Side{ID: pa.char.ID, Progress: pa.progress()}
+	b := tradeuc.Side{ID: pb.char.ID, Progress: pb.progress()}
+	tr := w.deps.Trades
+	w.persistPair(a.ID, b.ID, func(ctx context.Context) func() {
+		if err := tr.Settle(ctx, a, b); err != nil {
+			w.deps.Log.Printf("world: save trade %d <-> %d: %v", a.ID, b.ID, err)
+		}
+		return nil
+	})
 }
 
 // afterFee mirrors the client's F_: what arrives of gold given, after the gift fee (bx).

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	tradeuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
 // Conn is one player's connection, implemented by the websocket transport.
@@ -32,6 +33,11 @@ type socialStore interface {
 	SendMail(ctx context.Context, m entities.Mail) error // a letter that moves nothing out of a saved bag
 	ReadMail(ctx context.Context, to, id int64) error
 	DeleteMail(ctx context.Context, to, id int64) error
+}
+
+// trader commits both sides of a finished trade in one transaction (the trade usecase).
+type trader interface {
+	Settle(ctx context.Context, a, b tradeuc.Side) error
 }
 
 // mailer commits a letter's attachments together with the character's progress (the mail usecase).
