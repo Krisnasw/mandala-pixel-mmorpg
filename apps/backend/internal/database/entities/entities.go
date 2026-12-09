@@ -54,6 +54,9 @@ type Character struct {
 	PvpRating  int32           `db:"pvp_rating"`
 	DuelsWon   int64           `db:"duels_won"`
 	DuelsLost  int64           `db:"duels_lost"`
+	BankGold   int64           `db:"bank_gold"`
+	BankItems  json.RawMessage `db:"bank_items"` // []item.Item
+	BankLog    json.RawMessage `db:"bank_log"`   // newest first
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }

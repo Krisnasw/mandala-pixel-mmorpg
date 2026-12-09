@@ -146,7 +146,7 @@ func (w *World) marketOp(p *Player, in Input) {
 		case "fair":
 			w.sendFair(p, in.UID)
 			return nil
-		default: // bank, banklog and the economy panel are not in yet
+		default: // the economy panel is not in yet
 			return errNotYet
 		}
 		return nil

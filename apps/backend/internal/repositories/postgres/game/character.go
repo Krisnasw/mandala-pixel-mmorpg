@@ -17,7 +17,7 @@ type Repository struct{ db *sqldb.DB }
 
 func New(db *sqldb.DB) *Repository { return &Repository{db: db} }
 
-const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, inventory, equipment, discovered, build, quests, rep, ascension, life, pvp_kills, pvp_deaths, honor, pvp_rating, duels_won, duels_lost, created_at, updated_at`
+const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, inventory, equipment, discovered, build, quests, rep, ascension, life, pvp_kills, pvp_deaths, honor, pvp_rating, duels_won, duels_lost, bank_gold, bank_items, bank_log, created_at, updated_at`
 
 func (r *Repository) ListCharacters(ctx context.Context, accountID int64) ([]entities.Character, error) {
 	return sqldb.All[entities.Character](ctx, r.db,
@@ -61,6 +61,13 @@ func (r *Repository) SaveProgress(ctx context.Context, id int64, p entities.Char
 		 WHERE id = $1`, id, p.Level, p.Exp, p.Gold, p.Zone, p.PosX, p.PosY, jsonOr(p.Inventory, "[]"),
 		jsonOr(p.Equipment, "{}"), jsonOr(p.Discovered, `["wp:eldoria"]`), at,
 		jsonOr(p.Build, "{}"), jsonOr(p.Quests, "{}"), jsonOr(p.Rep, "{}"), max(1, p.Stage), jsonOr(p.Asc, "{}"), jsonOr(p.Life, "{}"), p.PvpKills, p.PvpDeaths, p.Honor, p.PvpRating, p.DuelsWon, p.DuelsLost)
+	return err
+}
+
+// SaveBank stores a character's bank; it runs in the same transaction as the bag it was moved from.
+func (r *Repository) SaveBank(ctx context.Context, id int64, b entities.Bank) error {
+	_, err := r.db.Exec(ctx, `UPDATE game.characters SET bank_gold = $2, bank_items = $3, bank_log = $4 WHERE id = $1`,
+		id, b.Gold, jsonOr(b.Items, "[]"), jsonOr(b.Log, "[]"))
 	return err
 }
 

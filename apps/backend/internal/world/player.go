@@ -30,6 +30,7 @@ const (
 type Player struct {
 	conn  Conn
 	char  Character
+	bank  bank
 	ap    map[string]any
 	zone  *zone
 	stats gamedata.Stats
@@ -179,7 +180,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		w.leaveLocked(old)
 	}
 	z, x, y := w.entryPoint(ch)
-	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
+	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch), bank: loadBank(ch),
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
 		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor,
 			Rating: cmp.Or(ch.PvpRating, startRating), DuelsWon: ch.DuelsWon, DuelsLost: ch.DuelsLost}, lastKill: map[int64]int64{}}
@@ -294,7 +295,11 @@ func (w *World) Handle(p *Player, in Input) {
 	case "guild":
 		w.guildOp(p, in)
 	case "eco":
-		w.marketOp(p, in)
+		if bankOps[in.Op] {
+			w.bankOp(p, in)
+		} else {
+			w.marketOp(p, in)
+		}
 	case "dng":
 		w.dungeonOp(p, in)
 	case "inv":

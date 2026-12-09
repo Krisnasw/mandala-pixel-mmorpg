@@ -6,6 +6,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -434,6 +435,31 @@ func TestTradeSavesBothSides(t *testing.T) {
 	}
 	if gold(a) != 900 || gold(b) != 95 {
 		t.Fatalf("both saved: %d %d", gold(a), gold(b))
+	}
+}
+
+func TestBankRoundTrip(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "bo", []byte("h"), now)
+	r := game.New(db)
+	c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: "Bo", Job: "knight",
+		Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+	if err != nil || c.BankGold != 0 || string(c.BankItems) != "[]" {
+		t.Fatalf("a new character has an empty bank: %+v %v", c, err)
+	}
+	if err := r.SaveBank(ctx, c.ID, entities.Bank{Gold: 250, Items: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
+		Log: []byte(`[{"op":"depgold","at":1,"detail":{"gold":250}}]`)}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Character(ctx, acc.ID, c.ID)
+	var items []struct{ Base string }
+	if err != nil || got.BankGold != 250 || json.Unmarshal(got.BankItems, &items) != nil || len(items) != 1 ||
+		items[0].Base != "hp_potion" || len(got.BankLog) < 3 {
+		t.Fatalf("bank round trip: %+v %v", got, err)
+	}
+	if err := r.SaveBank(ctx, c.ID, entities.Bank{Gold: -1}); err == nil {
+		t.Fatal("bank gold cannot go negative")
 	}
 }
 

@@ -29,6 +29,7 @@ type Deps struct {
 	Trades   trader
 	Guilds   guildStore
 	Market   marketStore
+	Bank     bankStore
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger

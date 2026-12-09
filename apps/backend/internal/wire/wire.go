@@ -11,6 +11,7 @@ import (
 	accountrepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/account"
 	gamerepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/bank"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
@@ -48,6 +49,15 @@ func Trade(db *sqldb.DB) (*trade.UseCase, error) {
 		return nil, err
 	}
 	return trade.New(p, time.Now), nil
+}
+
+// Bank builds the bank usecase (bag and bank saved together).
+func Bank(db *sqldb.DB) (*bank.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) bank.Repos { return gamerepo.New(tx) })
+	if err != nil {
+		return nil, err
+	}
+	return bank.New(p, time.Now), nil
 }
 
 // Market builds the market usecase (listings, sales and claims saved with the bags they touch).
