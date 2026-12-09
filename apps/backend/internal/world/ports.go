@@ -155,6 +155,8 @@ type Input struct {
 	Items   []string `json:"items"` // bag uids, whole stacks
 	El      *string  `json:"el"`    // "inv" buyrune, "rune" (null clears the slot)
 
+	Cfg json.RawMessage `json:"cfg"` // "auto" settings, kept as the client sent them
+
 	// "obj" teleport target, "mail" recipient
 	To string `json:"to"`
 }
