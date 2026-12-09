@@ -51,6 +51,7 @@ type Character struct {
 	PvpKills   int64           `db:"pvp_kills"`
 	PvpDeaths  int64           `db:"pvp_deaths"`
 	Honor      int64           `db:"honor"`
+	HonorSpent int64           `db:"honor_spent"`
 	PvpRating  int32           `db:"pvp_rating"`
 	DuelsWon   int64           `db:"duels_won"`
 	DuelsLost  int64           `db:"duels_lost"`
@@ -77,6 +78,7 @@ type CharacterProgress struct {
 	PvpKills            int64           // players defeated in open PvP
 	PvpDeaths           int64           // times defeated by a player
 	Honor               int64
+	HonorSpent          int64
 	PvpRating           int32 // duel (later arena) rating
 	DuelsWon, DuelsLost int64
 }

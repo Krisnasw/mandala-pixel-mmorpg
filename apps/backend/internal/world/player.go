@@ -105,7 +105,7 @@ func (p *Player) progress() entities.CharacterProgress {
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
 		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life,
-		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor,
+		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor, HonorSpent: p.pvp.HonorSpent,
 		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost}
 }
 
@@ -181,7 +181,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	z, x, y := w.entryPoint(ch)
 	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
-		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor,
+		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor, HonorSpent: ch.HonorSpent,
 			Rating: cmp.Or(ch.PvpRating, startRating), DuelsWon: ch.DuelsWon, DuelsLost: ch.DuelsLost}, lastKill: map[int64]int64{}}
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)

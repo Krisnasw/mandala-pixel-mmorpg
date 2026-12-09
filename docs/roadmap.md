@@ -38,8 +38,9 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   choices; the colours only describe the current PvP rules (open PvP in the Depths only).
 - Every monster in a zone is visible to every player in it (no interest management).
 - Open PvP (the Depths) follows the client's rules (`oz`, `lz`, `iz`, PVP_DAMAGE, honour per kill, repeat window, weak victim,
-  bounty streak, tag, status nerf). Duels, the arena, matches, queues, rankings, rating and the honour shop are not implemented
+  bounty streak, tag, status nerf). Duels, the arena, matches, queues, rankings and rating are not implemented
   (`pvp` ops other than `pmode` and `rank` are refused); no zone allows duels yet, so everything outside the Depths is safe.
+  The honour shop works: it spends honour kept in `honor_spent` (the lifetime `honor` and its ranking are never lowered), items are rolled at the buyer's level.
   These are the backend's own choices:
   - Dying to a player in the Depths drops bag items (`pvpDeathPenalty`): each bag stack, whole, with chance 1/3
     (`pvpDropChance`), never worn gear, gold, EXP or bound items (trade and mail refuse those too). This is the project's own

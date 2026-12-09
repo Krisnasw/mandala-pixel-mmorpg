@@ -84,6 +84,7 @@ type Character struct {
 	PvpKills            int64  // open PvP record
 	PvpDeaths           int64
 	Honor               int64
+	HonorSpent          int64
 	PvpRating           int // 0 for a character from before ratings: starts at startRating
 	DuelsWon, DuelsLost int64
 }

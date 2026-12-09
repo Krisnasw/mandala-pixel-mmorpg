@@ -34,6 +34,7 @@ var (
 // pvpState is the saved open-PvP record of a character.
 type pvpState struct {
 	Kills, Deaths, Honor int64
+	HonorSpent           int64 // spent in the honour shop; Honor stays the lifetime total
 	Rating               int
 	DuelsWon, DuelsLost  int64
 }
@@ -338,6 +339,10 @@ func (w *World) pvpOp(p *Player, in Input) {
 		}
 	case "rank":
 		w.sendPvpRank(p, in.By)
+	case "buy":
+		if err := w.honorBuy(p, in.Base); err != nil {
+			w.refuse(p, err)
+		}
 	case "duel", "accept", "decline", "forfeit":
 		if err := w.duelOp(p, in); err != nil {
 			w.refuse(p, err)
@@ -358,7 +363,7 @@ func (w *World) sendPvpRank(p *Player, by string) {
 	if !rankTabs[by] {
 		by = "rating"
 	}
-	me := map[string]any{"rating": p.pvp.Rating, "kills": p.pvp.Kills, "deaths": p.pvp.Deaths, "honor": p.pvp.Honor,
+	me := map[string]any{"rating": p.pvp.Rating, "kills": p.pvp.Kills, "deaths": p.pvp.Deaths, "honor": p.pvp.Honor, "honor_spent": p.pvp.HonorSpent,
 		"duels_won": p.pvp.DuelsWon, "duels_lost": p.pvp.DuelsLost, "arena_kills": 0, "bg_won": 0, "bg_lost": 0}
 	id := p.char.ID
 	reply := func(rows []map[string]any) {
@@ -400,4 +405,34 @@ func (w *World) depthOp(p *Player, in Input) {
 		return
 	}
 	w.transfer(p, pt.To, gamedata.TileCenter(pt.ToTX), gamedata.TileCenter(pt.ToTY))
+}
+
+// honorShop is the client's cT: what honour buys, base -> price. No level or rank gate, no limit.
+var honorShop = map[string]int64{"upgrade_stone": 30, "gl_helm": 400, "gl_amulet": 400, "gl_ring": 400,
+	"gl_cloak": 400, "conquerors_medal": 1500}
+
+var errHonorShort = errors.New("Not enough honour")
+
+// honorBuy is {t:"pvp", op:"buy", base}: spends honour (Honor - HonorSpent) on one item for the bag. The
+// bag and the spent total are one character row, so one save keeps them together.
+func (w *World) honorBuy(p *Player, base string) error {
+	price, ok := honorShop[base]
+	if !ok {
+		return errNotSold
+	}
+	if p.pvp.Honor-p.pvp.HonorSpent < price {
+		return errHonorShort
+	}
+	r := w.deps.Data.Items
+	// ilvl is the buyer's level: the client's shop shows no item level, so this is the project's own choice.
+	trial := p.bag.Clone()
+	if _, lost := r.Add(&trial, []item.Item{r.Roll(w.deps.Rand, base, p.char.Level, 0)}, newUID); lost > 0 {
+		return item.ErrBagFull
+	}
+	p.bag = trial
+	p.pvp.HonorSpent += price
+	w.sendInv(p)
+	w.sendPvpRank(p, "rating")
+	w.save(p.char.ID, p.progress())
+	return nil
 }
