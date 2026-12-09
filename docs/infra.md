@@ -25,7 +25,7 @@ go -C apps/backend build -o mythlore-server ./cmd/server   # single static binar
 | `PGPORT` | `5440` | `scripts/devdb.sh` only: port of the local cluster. |
 
 - Schema: `account.accounts` (bcrypt hash, settings JSON), `account.sessions` (SHA-256 of the token, never the
-  token), `game.characters` (level, EXP, gold, appearance, last zone and position). Migrations are SQL files in
+  token), `game.characters` (level, EXP, gold, appearance, last zone and position, inventory and equipment as JSON). Migrations are SQL files in
   `internal/database/migrations/`, applied in order under an advisory lock and recorded in
   `public.schema_migrations`. A shipped migration is never edited; a change is a new file.
 - Characters are saved on disconnect, on level-up, every 30 s while online and on shutdown (SIGINT/SIGTERM).
@@ -53,9 +53,9 @@ Request routing:
 
 | Tool | What it does |
 |------|--------------|
-| `extract-data.mjs` | Loads the client in headless chromium with `app.js` patched to expose its data, writes `apps/backend/data/game.json`. Needs the client server on `:8080`. |
-| `smoke-combat.mjs [base] [account.json]` | Bot over `/ws`: walks to a monster (BFS on the collision grid), kills it, checks EXP and that it was saved. No browser. |
-| `smoke-play.mjs [base] [shot.png]` | Headless chromium: create, play, walk, chat with a second player; with `SMOKE_ACCOUNT=account.json` also fights. Fails on any page error. |
+| `extract-data.mjs` | Loads the client in headless chromium with `app.js` patched to expose its data, writes `apps/backend/data/game.json` (maps, monsters, classes, items) and the item rule test vectors `apps/backend/internal/domain/item/testdata/client_vectors.json`. Needs the client server on `:8080`. |
+| `smoke-combat.mjs [base] [account.json]` | Bot over `/ws`: checks the starter weapon, walks to a monster (BFS on the collision grid), kills it, checks EXP, loot, and that EXP, bag and gold were saved. No browser. |
+| `smoke-play.mjs [base] [shot.png]` | Headless chromium: create, play, walk, chat with a second player; with `SMOKE_ACCOUNT=account.json` also fights and opens the bag. Fails on any page error. |
 
 | Env var | Used by | Meaning |
 |---------|---------|---------|

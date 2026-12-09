@@ -53,12 +53,28 @@ func (uc *UseCase) Create(ctx context.Context, in CreateInput) (View, error) {
 	if n >= MaxPerAccount {
 		return View{}, fault.Invalid("Character limit reached")
 	}
+	inv, eq, err := uc.classes.StarterGear(in.Job, weaponOf(in.Appearance))
+	if err != nil {
+		return View{}, err
+	}
 	c, err := uc.repos.CreateCharacter(ctx, entities.Character{
 		AccountID: in.AccountID, UUID: uuid.New(), Name: in.Name, Job: in.Job, Stage: 1,
-		Appearance: in.Appearance, Level: 1, CreatedAt: uc.now(),
+		Appearance: in.Appearance, Level: 1, Inventory: inv, Equipment: eq, CreatedAt: uc.now(),
 	})
 	if err != nil {
 		return View{}, err
 	}
 	return toView(c), nil
+}
+
+// weaponOf reads the weapon choice ("weapon": index) the creation screen stores in the appearance.
+func weaponOf(appearance json.RawMessage) int {
+	var ap struct {
+		Weapon json.Number `json:"weapon"`
+	}
+	if json.Unmarshal(appearance, &ap) != nil {
+		return 0
+	}
+	n, _ := ap.Weapon.Int64()
+	return max(0, int(n))
 }

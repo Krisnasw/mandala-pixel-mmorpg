@@ -37,6 +37,7 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `respawn` | | Revive at the zone spawn while dead. |
 | `ping` | `c` | Replied with `{t: "pong", c}`. |
 | `chat` | `text, ch` | Zone chat (`ch` is currently always treated as zone). |
+| `inv` | `op` + per op: `equip {uid}`, `unequip {slot}`, `use {uid}` (potion), `sell {uid, qty}`, `sellall {uids}`, `buy {base, qty}`, `sort {by}`, `destroy {uid}` | Bag and equipment. Buying and selling need a merchant within range; the merchant sells potions; bound items (once equipped) cannot be sold. A refusal is a `no`; a change resends `inv` (and `stats` when gear changed). Other ops (upgrade, dismantle, sigils...) are refused until their milestone. |
 
 Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, `quest`, â€¦) are ignored until implemented.
 
@@ -46,7 +47,10 @@ Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, `quest`, â
 |-----|--------|---------|
 | `welcome` | `zone, channel, x, y, hp, res, self, stats, exp, next, gold, build, inv, eq, disc, auto` | Enter a zone. `stats` is the client's stat block (`maxHp, maxRes, atk, def, crit, critDmg, moveMul, atkIntervalMs, range, â€¦`). |
 | `snap` | see below | Every 50 ms. |
-| `stats` | `level, stats, exp, next` | After a level-up. |
+| `stats` | `level, stats, exp, next` | After a level-up or a gear change. |
+| `inv` | `inv, eq, gold, ap, pcd, mcd` | The whole bag (`[Item]`), equipment (`{slot: Item}`), gold, appearance (follows the equipped weapon) and potion cooldowns left in ms. |
+| `loot` | `gold, items` | What a kill gave (auto-collected into the bag). |
+| `no` | `why` | A refused action; the client shows `why`. |
 | `chat` | `ch, from, id, text` | A chat line. |
 | `pong` | `c` | Reply to `ping`. |
 | `kick` | `reason` | The client shows the reason and stops reconnecting. Sent before the server closes. |
@@ -63,7 +67,14 @@ Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, `quest`, â
 | `rm` | `[id]` | Entities no longer visible. |
 | `mv` | `[[id, x, y, dir, moving]]` | Movement of others. `dir`: 0 down, 1 left, 2 right, 3 up. |
 | `hp` | `[[id, hp, mhp, st]]` | HP changes. `hp <= 0` plays the death animation. |
-| `ev` | `[[id, kind, ...]]` | Events: `[id, 0, targetId]` attack swing, `[id, 3, level]` level-up. |
+| `ev` | `[[id, kind, ...]]` | Events: `[id, 0, targetId]` attack swing, `[id, 3, level]` level-up (kind 1 is a skill cast in the client). |
 | `dm` | `[[target, amount, flags, source]]` | Damage numbers. `flags`: 1 crit, 2 miss, 4 heal. |
 
 Monster ids start at `2^30`, so they never collide with character ids.
+
+### Item
+
+`{uid, base, rar, ilvl, aff, up, qty, set?, bd?}`: `base` is a catalog id (`game.json` `items.list`), `rar`
+0-6 (Common..Divine), `aff` the rolled `[[stat, value]]` bonuses, `up` the upgrade level, `set` the set name
+(rare and above), `bd: 1` bound. Rolls, loot, gear stats, equip checks and prices are the client's own rules,
+ported to `internal/domain/item` and checked against vectors the client computed (`tools/extract-data.mjs`).

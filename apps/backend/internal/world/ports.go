@@ -45,6 +45,8 @@ type Character struct {
 	Zone       string
 	X, Y       float64
 	HasPos     bool
+	Inventory  []byte // JSON []item.Item
+	Equipment  []byte // JSON map[slot]item.Item
 }
 
 // Input is one decoded client message. Unknown types are ignored until the feature exists.
@@ -59,4 +61,13 @@ type Input struct {
 	C    any     `json:"c"`
 	Text string  `json:"text"`
 	Ch   string  `json:"ch"`
+
+	// "inv" and "shop" operations
+	Op   string   `json:"op"`
+	UID  string   `json:"uid"`
+	UIDs []string `json:"uids"`
+	Slot string   `json:"slot"`
+	Base string   `json:"base"`
+	Qty  int      `json:"qty"`
+	By   string   `json:"by"`
 }

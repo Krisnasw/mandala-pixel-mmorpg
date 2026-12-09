@@ -9,10 +9,11 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
 
-// Event kinds in snap.ev ([actor, kind, arg]).
+// Event kinds in snap.ev ([actor, kind, arg]), as the client's snap handler reads them (1 is a skill
+// cast start there, so a level-up must not use it).
 const (
 	evAttack  = 0
-	evLevelUp = 1
+	evLevelUp = 3
 )
 
 const targetSearchSlack = 70 // the client's auto-target radius beyond weapon range
@@ -141,6 +142,7 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	m.hideAt, m.respawnAt = now+corpseMs, now+int64(m.def.RespawnMs)
 	by.attacking = false
 	z.w.gainExp(by, progression.KillExp(by.char.Level, m.def.Level, int64(m.def.Exp)))
+	z.w.giveLoot(by, m.def.Level, m.def.Elite)
 }
 
 func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {

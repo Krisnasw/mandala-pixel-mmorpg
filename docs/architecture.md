@@ -35,8 +35,9 @@ cmd/server/config                Config from env + Validate (a bad setting stops
 cmd/server/wiring                composition root: pool, migrations, repository -> usecase -> handler, world loop
 cmd/server/handler               transport: /api/* handlers, /ws upgrade, join handshake, per-connection send queue
 cmd/migrate                      applies pending migrations and exits
-internal/domain/{movement,combat,progression}
-                                 pure rules: client step/collision ports, damage roll, EXP and levels (no I/O)
+internal/domain/{movement,combat,progression,item}
+                                 pure rules: client step/collision ports, damage roll, EXP and levels, items
+                                 (rolls, loot, gear stats, bag); item is checked against client test vectors
 internal/usecase/{auth,character}
                                  one file per operation; declares its own ports; returns views, never rows
 internal/world                   the realtime game: players, monsters, AI, 20 Hz snapshots (uses domain rules)
@@ -69,7 +70,8 @@ data/game.json                   exported from the client bundle by tools/extrac
 - **Data comes from the client.** Class stats per level (the client's `up()`), the EXP curve (`AC()`), monster
   definitions (`fe`), spawn tables (`qr`) and zones (`te` + generated tiles) are read from the running bundle,
   not copied by hand: the runtime values differ from the source (tuning is applied at load).
-- **Persistence.** Level, EXP and position are saved on leave, level-up, every 30 s and on shutdown.
+- **Persistence.** Level, EXP, gold, position, bag and equipment are saved on leave, level-up, every 30 s and
+  on shutdown. Bag and equipment are JSON documents on the character row (read and written whole).
 
 ## Source vs served files
 

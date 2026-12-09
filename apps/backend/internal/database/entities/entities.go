@@ -40,6 +40,8 @@ type Character struct {
 	Zone       string          `db:"zone"`
 	PosX       *float64        `db:"pos_x"`
 	PosY       *float64        `db:"pos_y"`
+	Inventory  json.RawMessage `db:"inventory"`
+	Equipment  json.RawMessage `db:"equipment"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -51,4 +53,6 @@ type CharacterProgress struct {
 	Gold       int64
 	Zone       string
 	PosX, PosY float64
+	Inventory  json.RawMessage // []item.Item
+	Equipment  json.RawMessage // map[slot]item.Item
 }

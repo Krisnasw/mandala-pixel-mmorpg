@@ -1,7 +1,7 @@
 // Headless end-to-end check: registers on the local server, creates a character, presses Play, walks right,
 // and reports page exceptions, console errors, the HUD status and how far the hero moved. Needs chromium.
 // With SMOKE_ACCOUNT=<json from tools/smoke-combat.mjs> it plays that character instead (it stands near
-// monsters) and also presses attack, checking the HUD shows a fight.
+// monsters) and also presses attack, checking the HUD shows a fight, then opens the bag (starter gear).
 // Usage: node tools/smoke-play.mjs [baseUrl] [screenshot.png]
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -97,6 +97,8 @@ try {
   await key("keyUp", "KeyD", "d", 68);
   await sleep(800);
   const after = await evaluate(state);
+  // Measured now: the fight below walks the hero toward a monster, in any direction.
+  const moved = seen.length > 1 ? Math.round(seen.at(-1)[0] - seen[0][0]) : 0;
 
   let fight = null;
   if (ACCOUNT) {
@@ -112,12 +114,23 @@ try {
     const expAfter = Number(await evaluate(hud));
     fight = { expBefore, expAfter };
     if (SHOT) await shoot(SHOT.replace(/\.png$/, "-fight.png"));
+    await key("keyDown", "KeyI", "i", 73); // the bag: starter potions must be listed
+    await key("keyUp", "KeyI", "i", 73);
+    await sleep(800);
+    // Items render as icons; the counters show the starter weapon is worn and the bag is not empty.
+    fight.bag = await evaluate(`(() => { const t = document.body.innerText;
+      return { worn: Number(t.match(/EQUIPPED\\s*(\\d+)\\s*\\/\\s*\\d+/i)?.[1] ?? -1),
+        free: Number(t.match(/(\\d+) free slots/)?.[1] ?? -1) }; })()`);
+    if (!(fight.bag?.worn >= 1)) errors.push(`bag shows no equipped item: ${JSON.stringify(fight.bag)}`);
+    if (!(fight.bag?.free >= 0 && fight.bag.free < 200)) errors.push(`bag shows no items: ${JSON.stringify(fight.bag)}`);
+    if (SHOT) await shoot(SHOT.replace(/\.png$/, "-bag.png"));
+    await key("keyDown", "Escape", "Escape", 27);
+    await key("keyUp", "Escape", "Escape", 27);
   }
   watch.send(JSON.stringify({ t: "chat", text: "smoke-hello", ch: "zone" }));
   await sleep(800);
   if (!(await evaluate(`document.body.innerText.includes("smoke-hello")`))) errors.push("chat from the other player not shown");
   if (SHOT) await shoot(SHOT);
-  const moved = seen.length > 1 ? Math.round(seen.at(-1)[0] - seen[0][0]) : 0;
   if (!seen.length) errors.push("watcher never saw the hero");
   else if (moved <= 0) errors.push("hero did not move right on the server");
   console.log(JSON.stringify({ before, after, heroSeen: seen.length, movedRightPx: moved, fight }, null, 1));

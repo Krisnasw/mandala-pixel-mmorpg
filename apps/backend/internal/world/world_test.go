@@ -106,6 +106,9 @@ func TestKillingAMonsterGivesExpAndLevels(t *testing.T) {
 	if conn.last("stats") == nil {
 		t.Fatal("level-up must send a stats message")
 	}
+	if ev := p.zone.ev; len(ev) == 0 || ev[len(ev)-1][1] != 3 {
+		t.Fatalf("level-up must be event kind 3 (the client reads 1 as a skill cast): %v", ev)
+	}
 	w.saves.Wait()
 	if got := fp.saves[c.ID]; got.Level != int32(before+1) {
 		t.Fatalf("level-up must be saved, got %+v", got)

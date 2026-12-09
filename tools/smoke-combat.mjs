@@ -49,12 +49,14 @@ function bfs(sx, sy, gx, gy, near = 1) {
 }
 
 function connect(token, characterId) {
-  const s = { me: null, x: 0, y: 0, mons: new Map(), dmByMe: 0, xp: 0, exp: 0, welcome: null, kicked: "" };
+  const s = { me: null, x: 0, y: 0, mons: new Map(), dmByMe: 0, xp: 0, exp: 0, welcome: null, kicked: "", loot: [], inv: null };
   const ws = new WebSocket(BASE.replace(/^http/, "ws") + "/ws");
   ws.onopen = () => ws.send(JSON.stringify({ t: "join", token, characterId, v: 2 }));
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
-    if (m.t === "welcome") { s.welcome = m; s.me = m.self.id; s.x = m.x; s.y = m.y; s.exp = m.exp; }
+    if (m.t === "welcome") { s.welcome = m; s.me = m.self.id; s.x = m.x; s.y = m.y; s.exp = m.exp; s.inv = m; }
+    if (m.t === "loot") s.loot.push(m);
+    if (m.t === "inv") s.inv = m;
     if (m.t === "kick") s.kicked = m.reason;
     if (m.t !== "snap") return;
     s.x = m.x; s.y = m.y; s.exp = m.me.exp;
@@ -79,6 +81,7 @@ const s = connect(token, character.id);
 for (let i = 0; i < 50 && !s.welcome; i++) await sleep(100);
 if (!s.welcome) fail(`no welcome ${s.kicked}`);
 const range = s.welcome.stats.range;
+if (!s.welcome.eq?.weapon) fail("a character must start with its class weapon equipped");
 console.log(`joined at ${s.x},${s.y}; ${s.mons.size} monsters visible`);
 
 let seq = 0, target = null, path = [], lastPlan = 0, killed = false;
@@ -122,6 +125,10 @@ await sleep(300);
 if (s.dmByMe === 0) fail("killed without any damage entry from the bot");
 if (s.xp <= 0) fail("no EXP float after the kill");
 console.log(`killed ${target.mt} with ${s.dmByMe} hits, +${s.xp} EXP (exp now ${s.exp})`);
+for (let i = 0; i < 20 && !s.loot.length; i++) await sleep(100);
+const bagAfterKill = JSON.stringify(s.inv.inv), goldAfterKill = s.inv.gold;
+console.log(`loot: ${s.loot.map((l) => `+${l.gold} gold, ${l.items.map((it) => it.base).join(", ") || "no items"}`).join(" / ") || "nothing"};` +
+  ` bag ${s.inv.inv.length} stacks, ${goldAfterKill} gold`);
 const expAfterKill = s.exp;
 s.ws.close();
 
@@ -131,6 +138,7 @@ const s2 = connect(token, character.id);
 for (let i = 0; i < 50 && !s2.welcome; i++) await sleep(100);
 if (!s2.welcome) fail("no welcome on reconnect");
 if (s2.welcome.exp !== expAfterKill && s2.welcome.self.level === 1) fail(`exp not persisted: ${s2.welcome.exp} != ${expAfterKill}`);
+if (JSON.stringify(s2.welcome.inv) !== bagAfterKill || s2.welcome.gold !== goldAfterKill) fail("bag or gold not persisted");
 console.log(`reconnected: level ${s2.welcome.self.level}, exp ${s2.welcome.exp}, at ${s2.welcome.x},${s2.welcome.y}`);
 s2.ws.close();
 if (process.argv[3]) writeFileSync(process.argv[3], JSON.stringify({ token, characterId: character.id }));

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/progression"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
@@ -40,17 +41,29 @@ type Player struct {
 	xpGain     int64 // EXP shown as a float on the next snapshot
 	hpDirty    bool
 	seen       map[int64]bool
+
+	bag           item.Bag
+	potionReadyAt int64 // health potion cooldown end (ms)
+	manaReadyAt   int64 // mana potion cooldown end (ms)
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
 
 func (p *Player) progress() entities.CharacterProgress {
+	inv, _ := json.Marshal(p.bag.Inv) // plain structs: cannot fail
+	eq, _ := json.Marshal(p.bag.Eq)
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
-		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y}
+		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq}
 }
 
-// weapon is the weapon choice from the appearance blob ("weapon": index), used to pick the stat row.
-func (p *Player) weapon() int {
+// weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
+// in the appearance ("weapon": index), as the client reads it.
+func (p *Player) weapon(rules *item.Rules) int {
+	if w, ok := p.bag.Eq["weapon"]; ok {
+		if d := rules.Def(w.Base); d != nil && d.WSlot != nil {
+			return *d.WSlot
+		}
+	}
 	switch v := p.ap["weapon"].(type) {
 	case float64:
 		return int(v)
@@ -61,8 +74,45 @@ func (p *Player) weapon() int {
 	return 0
 }
 
+// recalcStats is the class row for level and weapon plus every equipped item (the client's Tz over Sle).
 func (p *Player) recalcStats(d *gamedata.Data) {
-	p.stats, _ = d.StatsFor(p.char.Job, p.weapon(), p.char.Level)
+	p.stats, _ = d.StatsFor(p.char.Job, p.weapon(d.Items), p.char.Level)
+	r := d.Items
+	for stat, v := range r.GearStats(p.bag.Eq) {
+		if f := statField(&p.stats, stat); f != nil {
+			*f = r.Round(stat, *f+v)
+		}
+	}
+	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
+}
+
+// statField maps an item stat name to the stat block field it adds to.
+func statField(s *gamedata.Stats, stat string) *float64 {
+	switch stat {
+	case "maxHp":
+		return &s.MaxHP
+	case "maxRes":
+		return &s.MaxRes
+	case "atk":
+		return &s.Atk
+	case "matk":
+		return &s.Matk
+	case "def":
+		return &s.Def
+	case "mdef":
+		return &s.Mdef
+	case "crit":
+		return &s.Crit
+	case "critDmg":
+		return &s.CritDmg
+	case "lifesteal":
+		return &s.Lifesteal
+	case "dodge":
+		return &s.Dodge
+	case "healPower":
+		return &s.HealPower
+	}
+	return nil
 }
 
 // Join puts a character into the world (taking over an existing session of it) and sends "welcome".
@@ -78,10 +128,10 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	if ch.HasPos && ch.Zone == z.def.ID && !z.def.Blocked(ch.X, ch.Y) {
 		x, y = ch.X, ch.Y
 	}
-	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}}
+	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch)}
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
+	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
 	p.recalcStats(w.deps.Data)
-	p.hp, p.res = p.stats.MaxHP, p.stats.MaxRes
 	w.players[ch.ID] = p
 	z.players[ch.ID] = p
 	w.send(c, w.welcome(p))
@@ -131,6 +181,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.send(p.conn, map[string]any{"t": "pong", "c": in.C})
 	case "chat":
 		w.chat(p, in.Text)
+	case "inv":
+		w.inventoryOp(p, in)
 	}
 }
 
@@ -176,8 +228,7 @@ func (w *World) gainExp(p *Player, amount int64) {
 	}
 	p.recalcStats(w.deps.Data)
 	p.hp, p.res, p.hpDirty = p.stats.MaxHP, p.stats.MaxRes, true
-	w.send(p.conn, map[string]any{"t": "stats", "level": p.char.Level, "stats": p.stats, "exp": p.char.Exp,
-		"next": w.deps.Data.ExpToNext(p.char.Level)})
+	w.sendStats(p)
 	p.zone.event(p.char.ID, evLevelUp, p.char.Level)
 	w.save(p.char.ID, p.progress())
 }

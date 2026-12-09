@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 )
 
 const (
@@ -113,6 +115,7 @@ type Data struct {
 	Monsters map[string]*Monster    `json:"monsters"`
 	Spawns   map[string][]SpawnArea `json:"spawns"`
 	Zones    map[string]*Zone       `json:"zones"`
+	Items    *item.Rules            `json:"items"`
 }
 
 func Load(raw []byte) (*Data, error) {
@@ -130,6 +133,12 @@ func Load(raw []byte) (*Data, error) {
 			return nil, fmt.Errorf("zone %s: bad tile grid", id)
 		}
 		z.grid, z.blocked, z.Tiles = g, &blocked, ""
+	}
+	if d.Items == nil {
+		return nil, fmt.Errorf("game data: no item rules")
+	}
+	if err := d.Items.Init(); err != nil {
+		return nil, err
 	}
 	for zone, areas := range d.Spawns {
 		for _, a := range areas {
@@ -153,6 +162,32 @@ func (d *Data) StatsFor(job string, weapon, level int) (Stats, bool) {
 	rows := j.Weapons[weapon]
 	level = max(1, min(level, len(rows)))
 	return rows[level-1], true
+}
+
+// JobName is a class's display name ("Knight"), or the id when unknown.
+func (d *Data) JobName(id string) string {
+	if j := d.Jobs[id]; j != nil {
+		return j.Name
+	}
+	return id
+}
+
+// StarterGear is a new character's equipment and bag as stored JSON: the class weapon for the chosen
+// weapon index equipped, and potions in the bag.
+func (d *Data) StarterGear(job string, weapon int) (inventory, equipment json.RawMessage, err error) {
+	w, ok, pots := d.Items.StarterKit(job, weapon)
+	bag := item.NewBag()
+	if ok {
+		w.UID = "starter-weapon"
+		bag.Eq[d.Items.Def(w.Base).Slot] = w
+	}
+	pots.UID = "starter-potions"
+	bag.Inv = append(bag.Inv, pots)
+	if inventory, err = json.Marshal(bag.Inv); err != nil {
+		return nil, nil, err
+	}
+	equipment, err = json.Marshal(bag.Eq)
+	return inventory, equipment, err
 }
 
 // HasJob reports whether id is a playable class.

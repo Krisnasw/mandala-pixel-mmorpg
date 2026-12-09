@@ -6,8 +6,8 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 )
 
-// welcome is the first message after join: the player's own state and the empty M2+ sections the
-// client expects (inventory, equipment, skills).
+// welcome is the first message after join: the player's own state, bag and equipment, and the empty
+// sections of later milestones the client expects (skills, runes, discoveries).
 func (w *World) welcome(p *Player) map[string]any {
 	c := p.char
 	return map[string]any{
@@ -17,7 +17,7 @@ func (w *World) welcome(p *Player) map[string]any {
 		"stats": p.stats, "res": p.res, "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
 		"build": map[string]any{"skills": map[string]any{},
 			"runes": map[string]any{"slots": []any{nil}, "lv": map[string]any{}, "xp": map[string]any{}}},
-		"inv": []any{}, "eq": map[string]any{}, "disc": []any{},
+		"inv": p.bag.Inv, "eq": p.bag.Eq, "disc": []any{},
 		"auto": map[string]any{"skillList": []any{}, "bar": []any{}},
 	}
 }

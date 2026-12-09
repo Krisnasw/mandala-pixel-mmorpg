@@ -2,6 +2,7 @@ package character
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
 )
@@ -15,7 +16,9 @@ type repos interface {
 	DeleteCharacter(ctx context.Context, accountID, id int64) error
 }
 
-// Classes reports which class ids exist (the game data exported from the client).
+// Classes is the class catalog (the game data exported from the client).
 type Classes interface {
 	HasJob(id string) bool
+	// StarterGear is a new character's bag and equipment as stored JSON.
+	StarterGear(job string, weapon int) (inventory, equipment json.RawMessage, err error)
 }

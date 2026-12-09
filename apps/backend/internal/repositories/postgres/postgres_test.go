@@ -122,12 +122,19 @@ func TestCharactersAndProgress(t *testing.T) {
 		t.Fatal("a new character has no position")
 	}
 	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 3, Exp: 42, Gold: 7, Zone: "eldoria",
-		PosX: 1152.5, PosY: 1208.25}, now.Add(time.Minute)); err != nil {
+		PosX: 1152.5, PosY: 1208.25, Inventory: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
+		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`)}, now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := r.Character(ctx, acc.ID, c.ID)
 	if err != nil || got.Level != 3 || got.Exp != 42 || got.Gold != 7 || got.PosX == nil || *got.PosX != 1152.5 {
 		t.Fatalf("progress round trip: %+v %v", got, err)
+	}
+	if string(got.Inventory) != `[{"qty": 3, "uid": "a", "base": "hp_potion"}]` || len(got.Equipment) < 10 {
+		t.Fatalf("bag round trip: %s / %s", got.Inventory, got.Equipment)
+	}
+	if string(c.Inventory) != "[]" || string(c.Equipment) != "{}" {
+		t.Fatalf("a character created without gear stores empty documents: %s %s", c.Inventory, c.Equipment)
 	}
 	if n, _ := r.CountCharacters(ctx, acc.ID); n != 1 {
 		t.Fatalf("count = %d", n)
