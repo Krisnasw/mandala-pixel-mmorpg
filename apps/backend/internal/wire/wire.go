@@ -11,6 +11,7 @@ import (
 	accountrepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/account"
 	gamerepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
 )
 
 // Auth builds the auth usecase on the account repository with a bcrypt hasher of the given cost.
@@ -28,3 +29,12 @@ func Auth(db *sqldb.DB, bcryptCost int) (*auth.UseCase, error) {
 
 // GameRepository is the game schema's repository on the pool (characters, progress).
 func GameRepository(db *sqldb.DB) *gamerepo.Repository { return gamerepo.New(db) }
+
+// Mail builds the mail usecase (letters that move items and gold) on the game repository.
+func Mail(db *sqldb.DB) (*mail.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) mail.Repos { return gamerepo.New(tx) })
+	if err != nil {
+		return nil, err
+	}
+	return mail.New(p, time.Now), nil
+}

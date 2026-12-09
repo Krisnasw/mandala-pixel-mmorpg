@@ -25,6 +25,7 @@ type Deps struct {
 	Data     *gamedata.Data
 	Progress progressStore
 	Social   socialStore
+	Mail     mailer
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger
@@ -36,7 +37,9 @@ type World struct {
 	zones   map[string]*zone
 	players map[int64]*Player // by character id
 	saves   sync.WaitGroup
-	fxKey   int64 // skill effect ids, unique per cast (the client pairs a field's end with its start)
+	writeMu sync.Mutex                               // guards writes
+	writes  map[int64][]func(context.Context) func() // queued per character; a key means it is draining
+	fxKey   int64                                    // skill effect ids, unique per cast (the client pairs a field's end with its start)
 
 	parties  map[int64]*party
 	partySeq int64
@@ -46,7 +49,8 @@ type World struct {
 }
 
 func New(d Deps) *World {
-	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
+	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, writes: map[int64][]func(context.Context) func(){},
+		parties: map[int64]*party{},
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
@@ -100,31 +104,58 @@ func (w *World) tick(now int64) {
 
 func (w *World) saveAll() {
 	w.mu.Lock()
-	type pending struct {
-		id int64
-		p  entities.CharacterProgress
-	}
-	all := make([]pending, 0, len(w.players))
+	defer w.mu.Unlock()
 	for _, p := range w.players {
-		all = append(all, pending{p.char.ID, p.progress()})
-	}
-	w.mu.Unlock()
-	for _, s := range all {
-		w.save(s.id, s.p)
+		w.save(p.char.ID, p.progress())
 	}
 }
 
-// save persists a copy taken under the lock, on its own goroutine with its own deadline.
+// save persists a copy taken under the lock, after every write already queued for the character.
 func (w *World) save(id int64, p entities.CharacterProgress) {
-	w.saves.Add(1)
-	go func() {
-		defer w.saves.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), saveTimout)
-		defer cancel()
+	w.persist(id, func(ctx context.Context) func() {
 		if err := w.deps.Progress.SaveProgress(ctx, id, p, w.deps.Now()); err != nil {
 			w.deps.Log.Printf("world: save character %d: %v", id, err)
 		}
-	}()
+		return nil
+	})
+}
+
+// persist queues a write for one character; writes run off the lock, one at a time, in the order they
+// were queued, so an older snapshot never lands after a newer one. Call it under the lock, right after
+// taking the snapshot. The func a write returns (if any) runs under the lock.
+func (w *World) persist(id int64, write func(ctx context.Context) func()) {
+	w.saves.Add(1)
+	w.writeMu.Lock()
+	q, draining := w.writes[id]
+	w.writes[id] = append(q, write)
+	w.writeMu.Unlock()
+	if !draining {
+		go w.drain(id)
+	}
+}
+
+func (w *World) drain(id int64) {
+	for {
+		w.writeMu.Lock()
+		q := w.writes[id]
+		if len(q) == 0 {
+			delete(w.writes, id)
+			w.writeMu.Unlock()
+			return
+		}
+		write := q[0]
+		w.writes[id] = q[1:]
+		w.writeMu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), saveTimout)
+		apply := write(ctx)
+		cancel()
+		if apply != nil {
+			w.mu.Lock()
+			apply()
+			w.mu.Unlock()
+		}
+		w.saves.Done()
+	}
 }
 
 func (w *World) send(c Conn, msg any) {

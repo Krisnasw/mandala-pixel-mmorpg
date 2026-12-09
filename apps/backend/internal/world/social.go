@@ -33,6 +33,7 @@ var (
 	errMailBody     = errors.New("The letter is too long")
 	errMailItems    = errors.New("Up to 5 items per letter")
 	errMailSelf     = errors.New("You can't mail yourself")
+	errMailReturned = errors.New("Your letter was not sent; it is back in your mailbox")
 )
 
 // mailPostage mirrors the client's pV: 30 gold plus 20 per item.
@@ -255,61 +256,85 @@ func (w *World) refreshMail(id int64) {
 	})
 }
 
-// claimMail moves a letter's gold and items into the bag. The store marks it claimed first, so it is
-// never handed out twice; if the items no longer fit, the claim is undone.
+// claimMail moves a letter's gold and items into the bag. They are added at once, so every later save
+// carries them; the store marks the letter claimed and saves that snapshot in one transaction, and if it
+// refuses (already claimed, or the store failed) the attachments are taken back out.
 func (w *World) claimMail(p *Player, mailID int64) {
 	i := slices.IndexFunc(p.mail, func(m entities.Mail) bool { return m.ID == mailID })
-	if i < 0 || p.mail[i].Claimed {
+	switch {
+	case i < 0 || p.mail[i].Claimed:
+		w.refuse(p, errNoMail)
+		return
+	case w.deps.Mail == nil:
+		w.refuse(p, errTryLater)
+		return
+	}
+	m := p.mail[i]
+	var items []item.Item
+	_ = json.Unmarshal(m.Items, &items)
+	if len(items) == 0 && m.Gold == 0 {
 		w.refuse(p, errNoMail)
 		return
 	}
-	id, st := p.char.ID, w.deps.Social
-	w.async(func(ctx context.Context) func() {
-		m, err := st.ClaimMail(ctx, id, mailID)
+	bag := p.bag.Clone()
+	if _, lost := w.deps.Data.Items.Add(&bag, items, newUID); lost > 0 {
+		w.refuse(p, item.ErrBagFull)
+		return
+	}
+	p.bag, p.char.Gold = bag, p.char.Gold+m.Gold
+	p.mail[i].Claimed = true
+	w.sendInv(p)
+	id, snap, mb := p.char.ID, p.progress(), w.deps.Mail
+	w.persist(id, func(ctx context.Context) func() {
+		err := mb.Claim(ctx, id, mailID, snap)
 		return func() {
-			switch {
-			case errors.Is(err, fault.ErrNotFound):
-				if q := w.players[id]; q != nil {
-					w.refuse(q, errNoMail)
-				}
-				return
-			case err != nil:
-				w.storeFailed(id, "mail claim", err)
+			if err == nil {
+				w.refreshMail(id)
 				return
 			}
-			q := w.players[id]
-			var items []item.Item
-			_ = json.Unmarshal(m.Items, &items)
-			var bag item.Bag
-			lost := 0
-			if q != nil {
-				bag = q.bag.Clone()
-				_, lost = w.deps.Data.Items.Add(&bag, items, newUID)
+			if !errors.Is(err, fault.ErrNotFound) {
+				w.deps.Log.Printf("world: claim mail %d for %d: %v", mailID, id, err)
 			}
-			if q == nil || lost > 0 {
-				w.async(func(ctx context.Context) func() {
-					if err := st.UnclaimMail(ctx, id, mailID); err != nil {
-						w.deps.Log.Printf("world: unclaim mail %d: %v", mailID, err)
-					}
-					return nil
-				})
-				if q != nil {
-					w.refuse(q, item.ErrBagFull)
-				}
-				return
-			}
-			q.bag = bag
-			q.char.Gold += m.Gold
-			w.sendInv(q)
-			w.save(id, q.progress())
-			w.refreshMail(id)
+			w.unclaim(id, mailID, items, m.Gold, err)
 		}
 	})
 }
 
-// sendMail checks a letter, finds the recipient, then takes the items, gold and postage and stores it.
-// shortcut: the sender's bag and the letter are saved separately, so a crash between the two can lose
-// or keep the attachments; upgrade by saving both in one transaction.
+// unclaim takes back attachments whose claim was not stored. Claimed items were restacked, so they are
+// taken back by kind and amount.
+// shortcut: if the recipient already logged off, their logout save holds the attachments while the
+// letter stays unclaimed; that needs the store to fail and then recover within one save, so it is only logged.
+func (w *World) unclaim(id, mailID int64, items []item.Item, gold int64, err error) {
+	q := w.players[id]
+	if q == nil {
+		w.deps.Log.Printf("world: claim of mail %d failed after %d left; attachments may be doubled", mailID, id)
+		return
+	}
+	short := false
+	for _, it := range items {
+		if q.bag.TakeBase(it.Base, it.Qty) != nil {
+			short = true
+		}
+	}
+	if q.char.Gold < gold {
+		short = true
+	}
+	q.char.Gold = max(0, q.char.Gold-gold)
+	if short {
+		w.deps.Log.Printf("world: claim of mail %d failed after %d used its attachments", mailID, id)
+	}
+	w.sendInv(q)
+	w.save(id, q.progress())
+	w.refreshMail(id)
+	if errors.Is(err, fault.ErrNotFound) {
+		w.refuse(q, errNoMail)
+	} else {
+		w.refuse(q, errTryLater)
+	}
+}
+
+// sendMail checks a letter, finds the recipient, then takes the items, gold and postage and stores the
+// letter together with the sender's emptier bag, so a crash keeps both or neither.
 func (w *World) sendMail(p *Player, in Input) error {
 	to := strings.TrimSpace(in.To)
 	subject := strings.TrimSpace(in.Subject)
@@ -354,6 +379,9 @@ func (w *World) sendMail(p *Player, in Input) error {
 	if _, _, err := take(p); err != nil {
 		return err
 	}
+	if w.deps.Mail == nil {
+		return errTryLater
+	}
 	id, st := p.char.ID, w.deps.Social
 	w.async(func(ctx context.Context) func() {
 		c, err := st.CharacterByName(ctx, to)
@@ -372,7 +400,7 @@ func (w *World) sendMail(p *Player, in Input) error {
 				w.refuse(q, errMailSelf)
 				return
 			}
-			bag, items, err := take(q) // the bag may have changed while the name was looked up
+			bag, items, err := take(q)
 			if err != nil {
 				w.refuse(q, err)
 				return
@@ -384,24 +412,17 @@ func (w *World) sendMail(p *Player, in Input) error {
 			from := id
 			m := entities.Mail{ToID: c.ID, FromID: &from, FromName: q.char.Name, Subject: subject, Body: in.Body,
 				Gold: afterFee(in.Gold), Items: raw, CreatedAt: w.deps.Now()}
-			w.async(func(ctx context.Context) func() {
-				err := st.SendMail(ctx, m)
+			snap, mb := q.progress(), w.deps.Mail
+			w.persist(id, func(ctx context.Context) func() {
+				err := mb.Send(ctx, m, snap)
 				return func() {
-					q := w.players[id]
 					if err != nil {
 						w.deps.Log.Printf("world: send mail from %d: %v", id, err)
-						if q == nil {
-							return // shortcut: an offline sender's refund is lost; see sendMail
-						}
-						w.deps.Data.Items.Add(&q.bag, items, newUID)
-						q.char.Gold += cost
-						w.sendInv(q)
-						w.refuse(q, errTryLater)
+						w.returnMail(id, items, cost)
 						return
 					}
-					if q != nil {
+					if q := w.players[id]; q != nil {
 						w.sys(q, "", "Mail sent to "+c.Name)
-						w.save(id, q.progress())
 					}
 					w.refreshMail(c.ID)
 				}
@@ -409,4 +430,31 @@ func (w *World) sendMail(p *Player, in Input) error {
 		}
 	})
 	return nil
+}
+
+// returnMail gives back what a letter that was not stored took: into the bag when the sender is online
+// and it fits, otherwise as a letter from the post office (the sender's saved bag no longer holds it).
+func (w *World) returnMail(id int64, items []item.Item, cost int64) {
+	if q := w.players[id]; q != nil {
+		bag := q.bag.Clone()
+		if _, lost := w.deps.Data.Items.Add(&bag, items, newUID); lost == 0 {
+			q.bag, q.char.Gold = bag, q.char.Gold+cost
+			w.sendInv(q)
+			w.save(id, q.progress())
+			w.refuse(q, errTryLater)
+			return
+		}
+		w.refuse(q, errMailReturned)
+	}
+	raw, _ := json.Marshal(items)
+	m := entities.Mail{ToID: id, FromName: "Post Office", Subject: "Returned mail",
+		Body: "Your letter could not be delivered.", Gold: cost, Items: raw, CreatedAt: w.deps.Now()}
+	st := w.deps.Social
+	w.persist(id, func(ctx context.Context) func() {
+		if err := st.SendMail(ctx, m); err != nil {
+			w.deps.Log.Printf("world: return mail to %d (%d gold, %s): %v", id, cost, raw, err)
+			return nil
+		}
+		return func() { w.refreshMail(id) }
+	})
 }

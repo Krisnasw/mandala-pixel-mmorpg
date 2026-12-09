@@ -52,7 +52,11 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 	gameRepo := wire.GameRepository(db)
 	charUC := character.New(gameRepo, gd, time.Now)
-	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Now: time.Now,
+	mailUC, err := wire.Mail(db)
+	if err != nil {
+		return err
+	}
+	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Mail: mailUC, Now: time.Now,
 		Rand: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), Log: logger})
 
 	worldCtx, stopWorld := context.WithCancel(context.Background())
