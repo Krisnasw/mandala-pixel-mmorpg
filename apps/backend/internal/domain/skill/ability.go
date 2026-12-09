@@ -3,6 +3,7 @@ package skill
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Ability is one castable skill as the client defines it (its vc/ABILITIES list), reduced to the fields
@@ -13,6 +14,7 @@ type Ability struct {
 	El            string        `json:"el"`     // runes: element
 	Unlock        int           `json:"unlock"` // runes: rune level needed
 	Proc          any           `json:"proc"`   // runes that fire on their own (not castable)
+	Els           []string      `json:"els"`    // fusions: the two rune elements
 	Job           string        `json:"job"`
 	Cost          float64       `json:"cost"`
 	CostAll       bool          `json:"costAll"`
@@ -58,9 +60,10 @@ type Hit struct {
 
 // Disp displaces the enemies a skill hits.
 type Disp struct {
-	Kind string  `json:"kind"` // push, pull
-	Dist float64 `json:"dist"`
-	At   string  `json:"at"` // pull toward "target" instead of the caster
+	Kind     string  `json:"kind"` // push, pull
+	Dist     float64 `json:"dist"`
+	At       string  `json:"at"`       // pull toward "target" instead of the caster
+	WallStun bool    `json:"wallStun"` // a push that ends against a wall stuns
 }
 
 type Field struct {
@@ -119,6 +122,9 @@ type AbilityRules struct {
 	ClericHeal      []float64            `json:"clericHeal"`      // iW: cleric heal factor per stage band
 	StageLevels     []int                `json:"stageLevels"`     // Am: level each stage band starts at
 	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
+	FusionLevel     int                  `json:"fusionLevel"`     // Wu: character level for fusions
+	FusionRuneLevel int                  `json:"fusionRuneLevel"` // yc: both runes' level for fusions
+	ClassRuneJobs   []string             `json:"classRuneJobs"`   // foe: classes with their own runes, no shared runes or fusions
 	RuneMaxLevel    int                  `json:"runeMaxLevel"`    // B0
 	RuneXpPerCast   int64                `json:"runeXpPerCast"`   // IPe
 	RuneLevelScale  float64              `json:"runeLevelScale"`  // OC: +2% per rune level above 1
@@ -301,9 +307,6 @@ type RuneOffer struct {
 	Sold  *bool `json:"sold"` // false: bosses only
 }
 
-// RuneLevel is the level a rune element casts at: owned level plus gear's runeLevel.
-func RuneLevel(b Build, el string, gear float64) int { return b.Runes.Lv[el] + int(gear) }
-
 // RuneMul mirrors the client's yta for runes: +RuneLevelScale per level above 1 (unowned counts as 1).
 func (r *AbilityRules) RuneMul(b Build, el string, gear float64) float64 {
 	lv := b.Runes.Lv[el]
@@ -331,6 +334,18 @@ func (r *AbilityRules) GainRuneXp(b *Build, el string, xp int64) int {
 	}
 	b.Runes.Xp[el] = s
 	return n
+}
+
+// SharedRunes reports whether a class casts the shared rune book and fusions (the client's !bl).
+func (r *AbilityRules) SharedRunes(job string) bool { return !slices.Contains(r.ClassRuneJobs, job) }
+
+// FusionMul mirrors the client's yta for fusions: scaled by the weaker of the two runes.
+func (r *AbilityRules) FusionMul(b Build, els []string, gear float64) float64 {
+	lo := math.Inf(1)
+	for _, el := range els {
+		lo = math.Min(lo, r.RuneMul(b, el, gear))
+	}
+	return lo
 }
 
 // RankMul mirrors the client's tooltip (yta): +RankScale per rank above 1.

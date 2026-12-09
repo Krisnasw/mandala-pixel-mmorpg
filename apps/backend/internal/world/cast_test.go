@@ -2,6 +2,8 @@ package world
 
 import (
 	"encoding/json"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
+	"math"
 	"testing"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
@@ -260,6 +262,14 @@ func TestRunesBuyCastAndLevel(t *testing.T) {
 	m := fightSpot(t, w, p, 1)[0]
 	hp := m.hp
 	w.Handle(p, Input{T: "use", A: "fireball", TID: m.id})
+	if conn.last("no")["why"] != errRuneNotSlotted.Error() || m.hp != hp {
+		t.Fatal("a rune must be slotted to cast")
+	}
+	w.Handle(p, Input{T: "rune", Slot2: 0, El: ptr("fire")})
+	w.mu.Lock()
+	p.gcdUntil = 0
+	w.mu.Unlock()
+	w.Handle(p, Input{T: "use", A: "fireball", TID: m.id})
 	if why := conn.last("no"); m.hp >= hp {
 		t.Fatalf("fireball hits: %v", why)
 	}
@@ -281,8 +291,22 @@ func TestRunesBuyCastAndLevel(t *testing.T) {
 		}
 	}
 	w.Handle(p, Input{T: "use", A: locked, TID: m.id})
-	if why, _ := conn.last("no")["why"].(string); why == "" || why[:8] != "Requires" {
-		t.Fatalf("an unowned rune element is locked: %v", why)
+	if conn.last("no")["why"] != errRuneNotSlotted.Error() {
+		t.Fatal("an unowned rune element can't be cast")
+	}
+	w.mu.Lock()
+	p.build.Runes.Lv["fire"] = 1 // slotted but below the rune's unlock level
+	w.mu.Unlock()
+	var high string
+	for _, a := range ab.List {
+		if a.Kind == "rune" && a.El == "fire" && a.Proc == nil && a.Unlock > 1 {
+			high = a.ID
+			break
+		}
+	}
+	w.Handle(p, Input{T: "use", A: high, TID: m.id})
+	if why, _ := conn.last("no")["why"].(string); len(why) < 8 || why[:8] != "Requires" {
+		t.Fatalf("a rune below its unlock level is locked: %v", why)
 	}
 }
 
@@ -305,3 +329,67 @@ func TestRuneSlotFromTheWire(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestFearAndWallStun(t *testing.T) {
+	w, _, c := setup(t)
+	p := w.Join(&fakeConn{}, c)
+	m := fightSpot(t, w, p, 1)[0]
+	ab := w.deps.Data.Abilities
+	w.mu.Lock()
+	i, fear := ab.Status("fear")
+	now := w.nowMs()
+	m.fx.add(i, fear, now+2000, 1, 0, 0, p.char.ID, now)
+	m.state, m.target = chase, p.char.ID
+	d0 := math.Hypot(m.x-p.x, m.y-p.y)
+	p.zone.tickMonster(m, now, 0.5)
+	if d := math.Hypot(m.x-p.x, m.y-p.y); d <= d0 || m.windupUntil != 0 {
+		t.Fatalf("a feared monster runs away: %v -> %v", d0, d)
+	}
+	delete(m.fx, i)
+	// push the monster into the first wall to its right
+	x := m.x
+	for !p.zone.def.Blocked(x+40, m.y) {
+		x += 4
+		if x > m.x+2000 {
+			w.mu.Unlock()
+			t.Skip("no wall nearby")
+		}
+	}
+	m.x, p.x, p.y = x, x-30, m.y
+	p.zone.displace(p, &skill.Disp{Kind: "push", Dist: 64, WallStun: true}, []int64{m.id}, 0, 0)
+	stunned := m.fx.stunned()
+	w.mu.Unlock()
+	if !stunned {
+		t.Fatal("a push into a wall stuns")
+	}
+}
+
+func TestFusionNeedsBothRunes(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job, c.Level = "mage", 60
+	c.Build = []byte(`{"skills":{},"runes":{"lv":{"fire":5,"water":4},"slots":["fire","water"]}}`)
+	conn := &fakeConn{}
+	p := w.Join(conn, c)
+	m := fightSpot(t, w, p, 1)[0]
+	hp := m.hp
+	w.Handle(p, Input{T: "use", A: "fu_steam", TID: m.id})
+	if why, _ := conn.last("no")["why"].(string); m.hp != hp || why != "Both runes need level 5" {
+		t.Fatalf("a fusion needs both runes at level 5: %q", why)
+	}
+	w.mu.Lock()
+	p.build.Runes.Lv["water"] = 5
+	w.mu.Unlock()
+	w.Handle(p, Input{T: "use", A: "fu_steam", TID: m.id})
+	if m.hp >= hp {
+		t.Fatalf("the fusion hits: %v", conn.last("no"))
+	}
+
+	k := c
+	k.ID, k.Job = 2, "knight"
+	kc := &fakeConn{}
+	kn := w.Join(kc, k)
+	w.Handle(kn, Input{T: "use", A: "fu_steam", TID: m.id})
+	if kc.last("no")["why"] != errWrongClass.Error() {
+		t.Fatal("classes with their own runes can't cast fusions")
+	}
+}

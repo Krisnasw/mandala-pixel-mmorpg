@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
@@ -61,8 +62,10 @@ func (w *World) useSkill(p *Player, in Input) {
 		switch {
 		case base == nil:
 			return errNoSkill
-		case base.Kind != "skill" && (base.Kind != "rune" || base.Proc != nil):
-			return errNotYet // shortcut: fusions, ultimates and proc runes come later
+		case base.Kind != "skill" && base.Kind != "rune" && base.Kind != "fusion", base.Proc != nil:
+			return errNotYet // shortcut: ultimates (need ascension) and proc runes come later
+		case base.Kind != "skill" && !d.Abilities.SharedRunes(p.char.Job):
+			return errWrongClass
 		case base.Job != "" && base.Job != p.char.Job:
 			return errWrongClass
 		case !p.alive() || p.fx.stunned():
@@ -70,13 +73,31 @@ func (w *World) useSkill(p *Player, in Input) {
 		}
 		ab := d.Skills.Effective(base, p.build)
 		var mul float64
-		if base.Kind == "rune" {
-			if lv := skill.RuneLevel(p.build, base.El, p.stats.RuneLevel); lv < base.Unlock {
+		switch base.Kind {
+		case "rune":
+			if !runeSlotted(p, base.El) {
+				return errRuneNotSlotted
+			}
+			if lv := runeLevel(p, base.El); lv < base.Unlock {
 				return fmt.Errorf("Requires rune level %d", base.Unlock)
 			}
 			ab.Cost = math.Round(ab.Cost * p.stats.RuneCost)
 			mul = d.Abilities.RuneMul(p.build, base.El, p.stats.RuneLevel)
-		} else {
+		case "fusion": // the client's bar check: level, both runes slotted, both at the fusion rune level
+			if p.char.Level < d.Abilities.FusionLevel {
+				return fmt.Errorf("Requires level %d", d.Abilities.FusionLevel)
+			}
+			for _, el := range base.Els {
+				if !runeSlotted(p, el) {
+					return errFusionRunes
+				}
+				if runeLevel(p, el) < d.Abilities.FusionRuneLevel {
+					return fmt.Errorf("Both runes need level %d", d.Abilities.FusionRuneLevel)
+				}
+			}
+			ab.Cost = math.Round(ab.Cost * p.stats.RuneCost)
+			mul = d.Abilities.FusionMul(p.build, base.Els, p.stats.RuneLevel)
+		default:
 			rank := skill.Rank(base, p.build, p.char.Level, max(1, p.char.Stage))
 			if rank <= 0 {
 				return errNoSkill
@@ -505,4 +526,18 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+var (
+	errRuneNotSlotted = errors.New("Slot this rune first")
+	errFusionRunes    = errors.New("Slot both runes of this fusion first")
+)
+
+func runeSlotted(p *Player, el string) bool {
+	return slices.ContainsFunc(p.build.Runes.Slots, func(s *string) bool { return s != nil && *s == el })
+}
+
+// runeLevel mirrors the client's o(el): owned level (unowned counts as 1) plus gear's runeLevel.
+func runeLevel(p *Player, el string) int {
+	return max(1, p.build.Runes.Lv[el]) + int(p.stats.RuneLevel)
 }

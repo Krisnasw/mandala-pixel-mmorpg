@@ -106,11 +106,18 @@ func (z *zone) displace(p *Player, d *skill.Disp, hit []int64, ex, ey float64) {
 		if d.Kind == "pull" {
 			step = -min(d.Dist, max(0, l-m.def.Radius-playerRadius))
 		}
-		x, y := landing(z.def, m.x, m.y, m.x+dx/l*step, m.y+dy/l*step)
+		tx, ty := m.x+dx/l*step, m.y+dy/l*step
+		x, y := landing(z.def, m.x, m.y, tx, ty)
 		if z.inTown(x, y) {
 			continue
 		}
 		m.x, m.y, m.moved = x, y, true
+		if d.WallStun && d.Kind == "push" && math.Hypot(tx-x, ty-y) > landStep {
+			if i, def := z.w.deps.Data.Abilities.Status("stun"); def != nil {
+				m.fx.add(i, def, z.w.nowMs()+int64(def.Ms), 1, def.Pow, 0, p.char.ID, z.w.nowMs())
+				m.windupUntil, m.hpDirty = 0, true
+			}
+		}
 	}
 }
 
@@ -152,4 +159,19 @@ func (w *World) grantBarrier(p *Player, ab *skill.Ability, rankMul float64) {
 		scale = p.stats.MaxHP
 	}
 	p.shield = math.Max(p.shield, math.Round(ab.BarrierShare(rankMul)*scale))
+}
+
+// flee runs a feared monster straight away from whoever scared it, without attacking.
+func (z *zone) flee(m *monster, from int64, dt float64) {
+	m.windupUntil = 0
+	p := z.players[from]
+	if p == nil {
+		return
+	}
+	dx, dy := m.x-p.x, m.y-p.y
+	l := math.Hypot(dx, dy)
+	if l < 1 {
+		dx, dy, l = 1, 0, 1
+	}
+	z.walk(m, m.x+dx/l*100, m.y+dy/l*100, m.def.Speed*dt*m.fx.moveMul())
 }

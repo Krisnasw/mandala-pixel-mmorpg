@@ -75,6 +75,10 @@ func (z *zone) tickMonster(m *monster, now int64, dt float64) {
 		if m.fx.stunned() {
 			return
 		}
+		if f := m.fx.byID("fear"); f != nil && m.state != dead {
+			z.flee(m, f.src, dt)
+			return
+		}
 	}
 	switch m.state {
 	case dead:

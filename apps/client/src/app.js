@@ -221731,6 +221731,10 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
                 } else {
                     this.off.x = this.off.y = 0;
                 }
+                if (!this.moving && p < 48) { // the server walked us (attack approach): animate it
+                    this.pushedUntil = performance.now() + 180;
+                    this.dir = Math.abs(d) >= Math.abs(h) ? d > 0 ? 1 : 2 : h > 0 ? 3 : 0;
+                }
             }
         }
         fixedStep() {
@@ -223204,7 +223208,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
                 $.ring = UZ[O.job] ?? "";
                 this.hflip = this.dir === 1 ? true : this.dir === 2 ? false : this.hflip;
                 let Z = !!this.hud.comp.riding && !this.isDead;
-                let Ea = Z ? 0 : this.moving;
+                let Ea = Z ? 0 : this.moving || (this.pushedUntil > a ? 2 : 0);
                 let ca = Z ? this.dir === 0 || this.dir === 3 ? this.dir : this.hflip ? 1 : 2 : this.dir;
                 let Ra = this.gatherKind && this.hud.cast && !Ea && !Z && !this.isDead ? this.gatherKind : "";
                 let Xa = Ra ? lve(Ra, a - this.gatherAt) : null;
@@ -224798,7 +224802,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
                 pending: this.pending.length / 4,
                 ...this.stats,
                 hud: this.hud,
-                anim: this.isDead ? "death" : this.castUntil > a ? "cast" : t(this.act, this.actAt, this.moving),
+                anim: this.isDead ? "death" : this.castUntil > a ? "cast" : t(this.act, this.actAt, this.moving || (this.pushedUntil > a ? 2 : 0)),
                 dead: this.isDead,
                 fx: this.fx.map((r)=>r.def.id),
                 targetId: this.targetId,
