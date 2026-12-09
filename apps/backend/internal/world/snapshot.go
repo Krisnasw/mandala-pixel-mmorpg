@@ -15,8 +15,8 @@ func (w *World) welcome(p *Player) map[string]any {
 		"self": map[string]any{"id": c.ID, "uuid": c.UUID, "name": c.Name, "job": c.Job, "level": c.Level,
 			"stage": c.Stage, "ap": rawJSON(c.Appearance)},
 		"stats": p.stats, "res": p.res, "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
-		"build": p.build,
-		"inv":   p.bag.Inv, "eq": p.bag.Eq, "disc": p.disc,
+		"build": p.build, "arena": p.arena,
+		"inv": p.bag.Inv, "eq": p.bag.Eq, "disc": p.disc,
 		"auto": w.autoCfg(p), "bank": p.bank.view(),
 	}
 }

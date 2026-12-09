@@ -129,7 +129,7 @@ func TestCharactersAndProgress(t *testing.T) {
 		PosX: 1152.5, PosY: 1208.25, Inventory: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
 		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`), Asc: []byte(`{"path":"warlord"}`),
 		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`), PvpKills: 7, PvpDeaths: 2, Honor: 140,
-		PvpRating: 1037, DuelsWon: 5, DuelsLost: 3},
+		PvpRating: 1037, DuelsWon: 5, DuelsLost: 3, ArenaKills: 11, BgWon: 4, BgLost: 2},
 		now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +159,15 @@ func TestCharactersAndProgress(t *testing.T) {
 	for i := 1; i < len(ranks); i++ {
 		if ranks[i].DuelsWon > ranks[i-1].DuelsWon {
 			t.Fatal("sorted by duels won")
+		}
+	}
+	if got.ArenaKills != 11 || got.BgWon != 4 || got.BgLost != 2 || c.ArenaKills != 0 || c.BgWon != 0 || c.BgLost != 0 {
+		t.Fatalf("arena record round trip: %d %d %d", got.ArenaKills, got.BgWon, got.BgLost)
+	}
+	for _, by := range []string{"arena_kills", "bg_won"} {
+		ranks, err := r.PvpRanks(ctx, by, 500)
+		if err != nil || !slices.ContainsFunc(ranks, func(x entities.PvpRank) bool { return x.ID == c.ID && x.ArenaKills == 11 && x.BgWon == 4 }) {
+			t.Fatalf("pvp ranks by %s: %v", by, err)
 		}
 	}
 	if _, err := r.PvpRanks(ctx, "gold; DROP TABLE x", 5); err == nil {

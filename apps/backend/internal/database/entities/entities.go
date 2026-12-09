@@ -58,6 +58,9 @@ type Character struct {
 	BankGold   int64           `db:"bank_gold"`
 	BankItems  json.RawMessage `db:"bank_items"` // []item.Item
 	BankLog    json.RawMessage `db:"bank_log"`   // newest first
+	ArenaKills int64           `db:"arena_kills"`
+	BgWon      int64           `db:"bg_won"`
+	BgLost     int64           `db:"bg_lost"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -84,6 +87,8 @@ type CharacterProgress struct {
 	HonorSpent          int64
 	PvpRating           int32 // duel (later arena) rating
 	DuelsWon, DuelsLost int64
+	ArenaKills          int64 // free-for-all arena kills
+	BgWon, BgLost       int64 // Shrine Clash results
 }
 
 // RankRow is one line of a leaderboard: its place, the character and the value shown (V, with V2 beside it).
@@ -121,4 +126,7 @@ type PvpRank struct {
 	Kills    int64  `db:"pvp_kills"`
 	Honor    int64  `db:"honor"`
 	DuelsWon int64  `db:"duels_won"`
+
+	ArenaKills int64 `db:"arena_kills"`
+	BgWon      int64 `db:"bg_won"`
 }

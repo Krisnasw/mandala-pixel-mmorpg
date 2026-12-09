@@ -37,6 +37,8 @@ type pvpState struct {
 	HonorSpent           int64 // spent in the honour shop; Honor stays the lifetime total
 	Rating               int
 	DuelsWon, DuelsLost  int64
+	ArenaKills           int64
+	BgWon, BgLost        int64
 }
 
 // mode is the player's PvP mode (prepared until the client says otherwise, as the client's iz).
@@ -68,6 +70,8 @@ func (w *World) pvpBlock(a, v *Player, now int64) string {
 		return errNotThere.Error()
 	case w.dueling(a, v, now): // a duel goes before any zone rule (the client's oz)
 		return ""
+	case a.arena && v.arena: // so does the arena: only teams and the just returned are safe
+		return w.arenaBlock(a, v, now)
 	}
 	if why := pvp.Block(w.fighter(a), w.fighter(v), w.pvpRule(a.zone), now); why != "" {
 		return why
@@ -141,7 +145,7 @@ func (w *World) hitPlayer(a, v *Player, hit combat.Hit, now int64) {
 	hit.Amount, extra = w.absorb(v, hit.Amount)
 	hit.Flags |= extra
 	z.damage(v.char.ID, hit, a.char.ID)
-	if w.dueling(a, v, now) { // no tags or hostility for a duel
+	if w.dueling(a, v, now) || a.arena { // no tags or hostility for a duel or in the arena
 		a.lastCombat, v.lastCombat = now, now
 	} else {
 		w.strike(a, v, now)
@@ -328,8 +332,8 @@ func (z *zone) tickBounty(now int64) {
 	z.sendBounty()
 }
 
-// pvpOp applies one "pvp" message. Only the mode and the own record exist; duels, the arena, matches and
-// rankings are refused until they are built.
+// pvpOp applies one "pvp" message: the mode, rankings, duels, the arena and matches. Anything else (the
+// honour shop) is refused until it is built.
 func (w *World) pvpOp(p *Player, in Input) {
 	switch in.Op {
 	case "pmode":
@@ -347,12 +351,14 @@ func (w *World) pvpOp(p *Player, in Input) {
 		if err := w.duelOp(p, in); err != nil {
 			w.refuse(p, err)
 		}
+	case "arena", "leave", "queue", "unqueue", "maccept", "mdecline":
+		w.arenaOp(p, in)
 	default:
 		w.refuse(p, errNotYet)
 	}
 }
 
-// rankTabs are the client's ranking tabs; the arena and battleground ones stay empty until those exist.
+// rankTabs are the client's ranking tabs.
 var rankTabs = map[string]bool{"rating": true, "kills": true, "duels_won": true, "arena_kills": true, "bg_won": true}
 
 const rankRows = 50
@@ -364,14 +370,14 @@ func (w *World) sendPvpRank(p *Player, by string) {
 		by = "rating"
 	}
 	me := map[string]any{"rating": p.pvp.Rating, "kills": p.pvp.Kills, "deaths": p.pvp.Deaths, "honor": p.pvp.Honor, "honor_spent": p.pvp.HonorSpent,
-		"duels_won": p.pvp.DuelsWon, "duels_lost": p.pvp.DuelsLost, "arena_kills": 0, "bg_won": 0, "bg_lost": 0}
+		"duels_won": p.pvp.DuelsWon, "duels_lost": p.pvp.DuelsLost, "arena_kills": p.pvp.ArenaKills, "bg_won": p.pvp.BgWon, "bg_lost": p.pvp.BgLost}
 	id := p.char.ID
 	reply := func(rows []map[string]any) {
 		if o := w.players[id]; o != nil {
 			w.send(o.conn, map[string]any{"t": "pvprank", "rows": rows, "me": me})
 		}
 	}
-	if by == "arena_kills" || by == "bg_won" || w.deps.Social == nil {
+	if w.deps.Social == nil {
 		reply([]map[string]any{})
 		return
 	}
@@ -384,7 +390,7 @@ func (w *World) sendPvpRank(p *Player, by string) {
 		for _, r := range list {
 			rows = append(rows, map[string]any{"id": r.ID, "name": r.Name, "job": r.Job, "stage": r.Stage,
 				"level": r.Level, "rating": r.Rating, "kills": r.Kills, "honor": r.Honor, "duels_won": r.DuelsWon,
-				"arena_kills": 0, "bg_won": 0})
+				"arena_kills": r.ArenaKills, "bg_won": r.BgWon})
 		}
 		return func() { reply(rows) }
 	})

@@ -65,6 +65,11 @@ type World struct {
 	wbSentAt    int64
 	duelInvites map[int64]duelInvite // by the challenged player
 
+	queue    map[int64]*qEntry   // match lines, by character id
+	proposed map[int64]*proposal // found matches waiting for answers, by character id
+	matches  map[int64]*match
+	matchSeq int64
+
 	auctions   map[int64]*auction
 	auctionSeq int64
 	claims     map[int64]*claim // by character id
@@ -76,7 +81,8 @@ func New(d Deps) *World {
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
 		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
 		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{},
-		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{}}
+		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{},
+		queue: map[int64]*qEntry{}, proposed: map[int64]*proposal{}, matches: map[int64]*match{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }
@@ -128,6 +134,7 @@ func (w *World) tick(now int64) {
 	w.tickDungeons(now)
 	w.tickWorldBosses(now)
 	w.tickDuels(now)
+	w.tickMatches(now)
 }
 
 func (w *World) saveAll() {

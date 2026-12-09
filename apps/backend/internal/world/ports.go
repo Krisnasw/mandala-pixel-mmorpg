@@ -97,6 +97,8 @@ type Character struct {
 	DuelsWon, DuelsLost int64
 	BankGold            int64
 	BankItems, BankLog  []byte // JSON: []item.Item, and the history newest first
+	ArenaKills          int64
+	BgWon, BgLost       int64
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
