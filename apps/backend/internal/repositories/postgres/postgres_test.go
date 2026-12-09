@@ -180,3 +180,83 @@ func TestTransactRollsBack(t *testing.T) {
 		t.Fatalf("nested Transact must be refused, got %v", err)
 	}
 }
+
+func TestFriendsAndMail(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "fay", []byte("h"), now)
+	r := game.New(db)
+	mk := func(name string) int64 {
+		c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: name, Job: "knight",
+			Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	a, b := mk("Ann"), mk("Ben")
+
+	if ref, err := r.CharacterByName(ctx, "BEN"); err != nil || ref.ID != b {
+		t.Fatalf("by name: %v %v", ref, err)
+	}
+	if _, err := r.CharacterByName(ctx, "nobody"); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatal("unknown name is not found")
+	}
+	if ok, err := r.RequestFriend(ctx, a, b, 100, now); !ok || err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if ok, _ := r.RequestFriend(ctx, a, b, 100, now); ok {
+		t.Fatal("asking twice changes nothing")
+	}
+	in, _ := r.Friends(ctx, b)
+	if len(in) != 1 || in[0].ID != a || !in[0].Incoming || in[0].Accepted {
+		t.Fatalf("Ben sees an incoming request: %+v", in)
+	}
+	if ok, _ := r.RequestFriend(ctx, b, a, 100, now); !ok { // asking back accepts
+		t.Fatal("asking back accepts")
+	}
+	out, _ := r.Friends(ctx, a)
+	if len(out) != 1 || !out[0].Accepted || out[0].Name != "Ben" {
+		t.Fatalf("friends: %+v", out)
+	}
+	if err := r.RemoveFriend(ctx, b, a); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := r.Friends(ctx, a); len(out) != 0 {
+		t.Fatal("removed either way")
+	}
+	if ok, _ := r.RequestFriend(ctx, a, b, 0, now); ok {
+		t.Fatal("a full list asks nobody")
+	}
+
+	err := r.SendMail(ctx, entities.Mail{ToID: b, FromID: &a, FromName: "Ann", Subject: "hi", Gold: 95,
+		Items: []byte(`[{"base":"hp_potion","qty":2}]`), CreatedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := r.ListMail(ctx, b, 50)
+	if len(list) != 1 || list[0].Gold != 95 || list[0].Read {
+		t.Fatalf("mailbox: %+v", list)
+	}
+	id := list[0].ID
+	if err := r.DeleteMail(ctx, b, id); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := r.ListMail(ctx, b, 50); len(list) != 1 {
+		t.Fatal("a letter with attachments stays until claimed")
+	}
+	m, err := r.ClaimMail(ctx, b, id)
+	if err != nil || m.Gold != 95 || !m.Claimed {
+		t.Fatalf("claim: %+v %v", m, err)
+	}
+	if _, err := r.ClaimMail(ctx, b, id); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatal("claimed only once")
+	}
+	if _, err := r.ClaimMail(ctx, a, id); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatal("only the recipient claims")
+	}
+	_ = r.DeleteMail(ctx, b, id)
+	if list, _ := r.ListMail(ctx, b, 50); len(list) != 0 {
+		t.Fatal("deleted once claimed")
+	}
+}

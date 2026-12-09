@@ -24,6 +24,7 @@ const (
 type Deps struct {
 	Data     *gamedata.Data
 	Progress progressStore
+	Social   socialStore
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger

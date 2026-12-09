@@ -29,6 +29,8 @@ func (c *fakeConn) Send(b []byte) bool {
 }
 func (c *fakeConn) Close(reason string) { c.closed = reason }
 func (c *fakeConn) last(t string) map[string]any {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	for i := len(c.msgs) - 1; i >= 0; i-- {
 		if c.msgs[i]["t"] == t {
 			return c.msgs[i]

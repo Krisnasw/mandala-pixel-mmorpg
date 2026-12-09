@@ -21,6 +21,21 @@ type progressStore interface {
 	SaveProgress(ctx context.Context, characterID int64, p entities.CharacterProgress, at time.Time) error
 }
 
+// socialStore holds friends and mail (the postgres game repository); the world calls it off the lock.
+type socialStore interface {
+	CharacterByName(ctx context.Context, name string) (entities.CharacterRef, error)
+	Friends(ctx context.Context, id int64) ([]entities.Friend, error)
+	RequestFriend(ctx context.Context, from, to int64, max int, at time.Time) (bool, error)
+	AcceptFriend(ctx context.Context, me, from int64) error
+	RemoveFriend(ctx context.Context, me, other int64) error
+	ListMail(ctx context.Context, to int64, limit int) ([]entities.Mail, error)
+	SendMail(ctx context.Context, m entities.Mail) error
+	ReadMail(ctx context.Context, to, id int64) error
+	ClaimMail(ctx context.Context, to, id int64) (entities.Mail, error)
+	UnclaimMail(ctx context.Context, to, id int64) error
+	DeleteMail(ctx context.Context, to, id int64) error
+}
+
 // Rand is the world's randomness (math/rand/v2 in production, seeded in tests).
 type Rand interface {
 	Float64() float64
@@ -113,8 +128,13 @@ type Input struct {
 	Name string  `json:"name"` // "asc" loadout save, "party" invite by name
 	Mode string  `json:"mode"` // "party" loot mode
 	Gold int64   `json:"gold"` // "trade" gold offered, "mail" gold sent
-	El   *string `json:"el"`   // "inv" buyrune, "rune" (null clears the slot)
 
-	// "obj" operations
+	// "mail" send (the recipient's name is "to", shared with "obj")
+	Subject string   `json:"subject"`
+	Body    string   `json:"body"`
+	Items   []string `json:"items"` // bag uids, whole stacks
+	El      *string  `json:"el"`    // "inv" buyrune, "rune" (null clears the slot)
+
+	// "obj" teleport target, "mail" recipient
 	To string `json:"to"`
 }

@@ -61,8 +61,10 @@ type Player struct {
 	party      int64   // party id, 0 when solo
 	allyTarget int64   // the party member an "ally" skill was aimed at
 	trade      *trade
-	combo      int   // combo steps done
-	comboAt    int64 // when the last combo step was cast
+	friends    []int64         // accepted friends, from the last list
+	mail       []entities.Mail // the last mailbox page
+	combo      int             // combo steps done
+	comboAt    int64           // when the last combo step was cast
 	quests     quest.State
 	rep        map[string]int // faction reputation
 	asc        ascState
@@ -167,6 +169,8 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.players[ch.ID] = p
 	z.players[ch.ID] = p
 	w.send(c, w.welcome(p))
+	w.refreshFriends(p.char.ID, true)
+	w.refreshMail(p.char.ID)
 	w.sendQuests(p)
 	w.sendAsc(p)
 	return p
@@ -184,6 +188,7 @@ func (w *World) Leave(p *Player) {
 func (w *World) leaveLocked(p *Player) {
 	delete(w.invites, p.char.ID)
 	delete(w.tradeInvites, p.char.ID)
+	w.presence(p, false)
 	if p.trade != nil {
 		w.endTrade(p.trade)
 	}
@@ -239,6 +244,10 @@ func (w *World) Handle(p *Player, in Input) {
 		w.partyOp(p, in)
 	case "trade":
 		w.tradeOp(p, in)
+	case "friends":
+		w.friendOp(p, in)
+	case "mail":
+		w.mailOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":
