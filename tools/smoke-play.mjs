@@ -1,8 +1,10 @@
 // Headless end-to-end check: registers on the local server, creates a character, presses Play, walks right,
 // and reports page exceptions, console errors, the HUD status and how far the hero moved. Needs chromium.
-// Usage: node scripts/smoke-play.mjs [baseUrl] [screenshot.png]
+// With SMOKE_ACCOUNT=<json from tools/smoke-combat.mjs> it plays that character instead (it stands near
+// monsters) and also presses attack, checking the HUD shows a fight.
+// Usage: node tools/smoke-play.mjs [baseUrl] [screenshot.png]
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -23,8 +25,10 @@ async function api(path, body, token) {
 }
 
 const user = `smoke${Date.now() % 1e8}`;
-const { token } = await api("/api/register", { username: user, password: "smoke-pass-1" });
-const { character: hero } = await api("/api/characters", { name: `Hero${Date.now() % 1e5}`, job: process.env.JOB || "knight", appearance: {} }, token);
+const ACCOUNT = process.env.SMOKE_ACCOUNT ? JSON.parse(readFileSync(process.env.SMOKE_ACCOUNT, "utf8")) : null;
+const { token } = ACCOUNT ?? await api("/api/register", { username: user, password: "smoke-pass-1" });
+const hero = ACCOUNT ? { id: ACCOUNT.characterId }
+  : (await api("/api/characters", { name: `Hero${Date.now() % 1e5}`, job: process.env.JOB || "knight", appearance: {} }, token)).character;
 
 // A second player watches the hero through the game socket: proves server-side movement and remote visibility.
 const w = await api("/api/register", { username: `${user}w`, password: "smoke-pass-1" });
@@ -94,6 +98,21 @@ try {
   await sleep(800);
   const after = await evaluate(state);
 
+  let fight = null;
+  if (ACCOUNT) {
+    const hud = `document.body.innerText.match(/EXP\\s*(\\d+)/)?.[1]`;
+    const expBefore = Number(await evaluate(hud));
+    await key("keyDown", "Tab", "Tab", 9); // target the nearest monster; attacking walks into range
+    await key("keyUp", "Tab", "Tab", 9);
+    for (let i = 0; i < 12; i++) {
+      await key("keyDown", "Space", " ", 32);
+      await key("keyUp", "Space", " ", 32);
+      await sleep(1000);
+    }
+    const expAfter = Number(await evaluate(hud));
+    fight = { expBefore, expAfter };
+    if (SHOT) await shoot(SHOT.replace(/\.png$/, "-fight.png"));
+  }
   watch.send(JSON.stringify({ t: "chat", text: "smoke-hello", ch: "zone" }));
   await sleep(800);
   if (!(await evaluate(`document.body.innerText.includes("smoke-hello")`))) errors.push("chat from the other player not shown");
@@ -101,7 +120,7 @@ try {
   const moved = seen.length > 1 ? Math.round(seen.at(-1)[0] - seen[0][0]) : 0;
   if (!seen.length) errors.push("watcher never saw the hero");
   else if (moved <= 0) errors.push("hero did not move right on the server");
-  console.log(JSON.stringify({ before, after, heroSeen: seen.length, movedRightPx: moved }, null, 1));
+  console.log(JSON.stringify({ before, after, heroSeen: seen.length, movedRightPx: moved, fight }, null, 1));
   console.log(errors.length ? `ERRORS (${errors.length}):\n${[...new Set(errors)].join("\n")}` : "no page errors");
   process.exitCode = errors.length || before.reconnecting || after.reconnecting || !picked ? 1 : 0;
 } finally {

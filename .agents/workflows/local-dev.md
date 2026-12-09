@@ -1,12 +1,15 @@
 # Workflow: run and verify locally
 
-1. `node --check server.mjs && node scripts/check-site.mjs`
-2. Start the backend (`node scripts/dev-backend.mjs`, in-memory on `:8081`), then `PORT=8080 node server.mjs` (backend defaults to `http://localhost:8081`; set `UPSTREAM=...` for another one).
-3. Smoke checks:
+1. Static checks:
+   `go -C apps/backend vet ./... && go -C apps/backend test ./... && node --check apps/client/server.mjs && node apps/client/scripts/check-site.mjs`
+2. Start the backend: `go -C apps/backend run ./cmd/server` (`:8081`, SQLite in `apps/backend/mythlore.db`).
+3. Start the client: `node apps/client/server.mjs` (`:8080`, proxies to `UPSTREAM`, default `http://localhost:8081`).
+4. Smoke checks:
    - `curl -sI http://127.0.0.1:8080/` → `200`, `text/html`
-   - `curl -sI http://127.0.0.1:8080/app/app.js` → `200`
-   - `curl -s http://127.0.0.1:8080/api/config` → JSON from upstream (`502` if no backend is running)
+   - `curl -s http://127.0.0.1:8080/api/config` → `{}` from the backend (`502` if it is not running)
    - `curl -sI http://127.0.0.1:8080/../server.mjs` → not `200`
-4. In a browser, open the URL and check the console for 404s (see known gaps in `docs/architecture.md`).
-5. With chromium: `node scripts/smoke-play.mjs` must print `no page errors` and exit 0.
-6. Stop the servers when done.
+5. End to end (both servers running):
+   - `node tools/smoke-combat.mjs http://127.0.0.1:8080 .smoke/bot.json` → prints `ok`
+   - with chromium: `SMOKE_ACCOUNT=.smoke/bot.json node tools/smoke-play.mjs http://127.0.0.1:8080 .smoke/play.png`
+     → prints `no page errors`, `fight.expAfter` > `fight.expBefore`, exits 0
+6. Stop both servers when done (Ctrl-C on the backend saves online characters).

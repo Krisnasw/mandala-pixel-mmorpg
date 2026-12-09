@@ -1,45 +1,52 @@
-# MYTH LORE — web client
+# MYTH LORE
 
-Browser client for **MYTH LORE**, a fantasy MMORPG (seven class stages, runes, world bosses, dungeons, guilds, pets),
-plus a zero-dependency local dev server that serves the client and proxies the game backend.
+Browser client and Go backend for **MYTH LORE**, a fantasy MMORPG (seven class stages, runes, world bosses,
+dungeons, guilds, pets).
 
 ## Quick start
 
-Requirements: Node.js 20+ (developed on 26). No `npm install`; the server uses only `node:` built-ins.
+Requirements: Go 1.25+, Node.js 20+ (developed on Go 1.27 and Node 26), and chromium for the headless checks.
+No Docker, no database server: the backend keeps its data in a local SQLite file.
 
 ```sh
-node scripts/dev-backend.mjs                      # in-memory dev backend on :8081 (town: walk + chat)
-node server.mjs                                   # http://127.0.0.1:8080, backend = http://localhost:8081
-UPSTREAM=https://playmythlore.com node server.mjs  # against production (real accounts)
-PORT=3000 UPSTREAM=http://localhost:9100 node server.mjs   # custom port / backend
+go -C apps/backend run ./cmd/server               # backend on :8081, data in apps/backend/mythlore.db
+node apps/client/server.mjs                       # client on http://127.0.0.1:8080, proxies to :8081
 ```
 
-Open the printed URL. Accounts, characters and the world come from the `UPSTREAM` backend.
+Open http://127.0.0.1:8080, register, create a character and press Play.
+
+```sh
+UPSTREAM=https://playmythlore.com node apps/client/server.mjs   # client against production (real accounts)
+PORT=3000 UPSTREAM=http://localhost:9100 node apps/client/server.mjs
+```
 
 ## Repository layout
 
 | Path | What it is |
 |------|------------|
-| `server.mjs` | Local server: static files from `site/`, `/api/*` HTTP proxy, `/ws` WebSocket relay. |
-| `site/` | The client that is served: `index.html`, `app/app.js` (bundle), `audio/`, `ref/` (sprites), PWA manifest. |
-| `src/` | Readable (beautified) copies of `app.js`, `heroworker.js`, `clock.js`. |
+| `apps/client/` | The browser client and its dev server. |
+| `apps/client/site/` | What is served: `index.html`, `app/app.js` (bundle), workers, `audio/`, `ref/` (sprites), PWA manifest. |
+| `apps/client/src/` | Readable (beautified) copies of `app.js`, `heroworker.js`, `clock.js`. |
+| `apps/client/server.mjs` | Dev server: static files from `site/`, `/api/*` proxy and `/ws` relay to `UPSTREAM`. |
+| `apps/client/scripts/check-site.mjs` | Fails if `site/` misses a file the client references or a worker drifts from `src/`. |
+| `apps/backend/` | Go backend: HTTP API, realtime world (`/ws`), SQLite storage. |
+| `apps/backend/data/game.json` | Game data exported from the client bundle (zones, monsters, spawns, class stats, EXP curve). |
+| `tools/` | `extract-data.mjs` (regenerates `game.json`), `smoke-play.mjs` and `smoke-combat.mjs` (end-to-end checks). |
 | `capture/` | Reference snapshot of a production build (bundle, sourcemap, service worker, screenshots). Read-only. |
-| `scripts/dev-backend.mjs` | In-memory dev backend on `:8081`: login, characters, and a minimal `/ws` world (one town, walking, chat). |
-| `scripts/smoke-play.mjs` | Headless end-to-end check (chromium): create a character, enter the world, walk, chat. |
-| `scripts/extract-map.mjs`, `scripts/data/` | Collision grids exported from the client's map generator for the dev backend. |
-| `scripts/check-site.mjs` | Fails if `site/` misses a file the client references or a worker drifts from `src/`. |
-| `docs/` | Architecture, infrastructure and code guide. |
+| `docs/` | Architecture, protocol, infrastructure, roadmap and code guide. |
 | `.changes/unreleased/` | One file per user-facing change; collected into `CHANGELOG.md` at release. |
 | `AGENTS.md`, `.agents/` | Instructions and workflows for AI coding agents (tool-agnostic). |
 | `CLAUDE.md`, `.claude/` | Claude Code entry point, slash commands and subagents. |
 
 ## Documentation
 
-- [Architecture](docs/architecture.md) — client modules, workers, network protocol, assets.
-- [Infrastructure](docs/infra.md) — local server, proxying, environments, deployment.
-- [Code guide](docs/code-guide.md) — conventions for editing this repo.
+- [Architecture](docs/architecture.md): client, backend packages, data flow.
+- [Protocol](docs/protocol.md): HTTP endpoints and the `/ws` message format.
+- [Infrastructure](docs/infra.md): dev servers, env vars, environments, deployment.
+- [Roadmap](docs/roadmap.md): what the backend does today and what comes next.
+- [Code guide](docs/code-guide.md): conventions for editing this repo.
 - [Changelog process](.changes/README.md)
 
 ## Known gaps
 
-See [docs/architecture.md#known-gaps](docs/architecture.md#known-gaps).
+See [docs/architecture.md#known-gaps](docs/architecture.md#known-gaps) and [docs/roadmap.md](docs/roadmap.md).

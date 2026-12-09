@@ -6,8 +6,9 @@ import https from "node:https";
 import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "site";
+const ROOT = fileURLToPath(new URL("./site", import.meta.url)); // independent of the cwd
 const PORT = Number(process.env.PORT || 8080);
 const UPSTREAM = process.env.UPSTREAM || "http://localhost:8081";
 const up = new URL(UPSTREAM);
@@ -46,7 +47,7 @@ const server = http.createServer(async (req, res) => {
   if (p.startsWith("/api/")) return proxyApi(req, res);
 
   let file = normalize(join(ROOT, p === "/" ? "index.html" : p));
-  if (!file.startsWith(normalize(ROOT))) { res.writeHead(403); return res.end(); }
+  if (!file.startsWith(normalize(ROOT + "/")) && file !== normalize(ROOT)) { res.writeHead(403); return res.end(); }
   if (!existsSync(file) || !(await stat(file)).isFile()) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   const data = await readFile(file);
   res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });

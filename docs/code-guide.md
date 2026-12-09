@@ -2,25 +2,45 @@
 
 ## General
 
-- No runtime dependencies. Use `node:` built-ins in tooling; don't add a `package.json` for a few lines.
-- ES modules (`.mjs`) for Node scripts; 2-space indent; double quotes; semicolons.
 - Comments explain *why*, one line where possible. Mark known limits as `// shortcut: <limit>, <when to upgrade>`.
-- Keep `server.mjs` a single file unless it clearly outgrows it.
+- Game data the client already defines comes from `apps/backend/data/game.json` (`tools/extract-data.mjs`); don't
+  hand-copy numbers from the bundle into Go.
+- Rules the client predicts (movement step, collision) must match the client exactly; port them, keep the client
+  function name in a comment (e.g. "mirrors the client's A2").
+
+## Node (client dev server, tools)
+
+- No runtime dependencies. Use `node:` built-ins; don't add a `package.json` for a few lines.
+- ES modules (`.mjs`); 2-space indent; double quotes; semicolons.
+- Resolve paths from `import.meta.url`, not the cwd.
+- Keep `apps/client/server.mjs` a single file unless it clearly outgrows it.
+
+## Go (backend)
+
+- Module `apps/backend`; `cmd/server` wires things, `internal/<pkg>` holds the logic. `gofmt`, `go vet` clean.
+- Dependencies only where the standard library has no answer (SQLite driver, WebSocket, bcrypt). No cgo.
+- The world is single-writer: every state change happens under `World.mu`; never block (I/O, DB) while holding it.
+  Persist with a copy of the data, outside the lock.
+- Validate every client message at the boundary (`internal/api`); the world trusts only typed `Input`.
+- Never log tokens, passwords or request bodies. Tokens are stored hashed.
+- Tests next to the code (`*_test.go`); new rules (combat, EXP, collision) get a test.
 
 ## Client bundle
 
-- `site/app/app.js` is minified; do not hand-edit it for anything beyond a hotfix. Read and diff `src/app.js`.
+- `apps/client/site/app/app.js` is minified; do not hand-edit it for anything beyond a hotfix. Read and diff
+  `apps/client/src/app.js`.
 - If you change a file in `src/`, also update the served copy in `site/` in the same change and say so in the
   changeset. (There is no build step yet; see [architecture](architecture.md#source-vs-served-files).)
+- After replacing `app.js` with a new build, rerun `tools/extract-data.mjs` and the smoke checks.
 - Never edit `capture/`; it is a reference snapshot.
 
 ## Assets
 
-- Audio: Ogg Vorbis under `site/audio/<category>/<group>/`, kebab/snake names as existing files. Register every
-  new file in `site/audio/manifest.json` (id, file, category, loop, duration, gain, bytes, `v`).
-- Art: PNG under `site/ref/<area>/<group>/`, pixel art, rendered with `image-rendering: pixelated`.
+- Audio: Ogg Vorbis under `apps/client/site/audio/<category>/<group>/`, kebab/snake names as existing files.
+  Register every new file in `site/audio/manifest.json` (id, file, category, loop, duration, gain, bytes, `v`).
+- Art: PNG under `apps/client/site/ref/<area>/<group>/`, pixel art, rendered with `image-rendering: pixelated`.
 
-## Server
+## Dev server
 
 - Validate paths at the static-file boundary (keep the `site/` prefix check).
 - Proxy bodies and frames verbatim; never log request bodies, cookies or tokens.

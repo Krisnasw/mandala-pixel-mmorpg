@@ -1,8 +1,11 @@
 // Fails when site/ is missing a file the client asks for, or when a worker in site/ drifts from src/.
 // Catches the class of bug where heroes didn't render because site/heroworker.js was never copied.
 import { readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const SITE = "site";
+const APP = fileURLToPath(new URL("..", import.meta.url)); // apps/client/
+
+const SITE = `${APP}site`;
 // Deliberately not served locally: sw.js pins /ref/* art in a cache that never refreshes during development;
 // the client swallows the failed register().
 const SKIP = new Set(["/sw.js"]);
@@ -23,7 +26,7 @@ for (const p of refs) {
 
 // Workers are served as-is, so the readable copy in src/ must match byte for byte.
 for (const w of ["heroworker.js", "clock.js"]) {
-  if (!existsSync(`${SITE}/${w}`) || read(`src/${w}`) !== read(`${SITE}/${w}`)) {
+  if (!existsSync(`${SITE}/${w}`) || read(`${APP}src/${w}`) !== read(`${SITE}/${w}`)) {
     errors.push(`out of sync: src/${w} vs ${SITE}/${w}`);
   }
 }

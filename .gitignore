@@ -1,1 +1,4 @@
 .smoke/
+*.db
+*.db-wal
+*.db-shm

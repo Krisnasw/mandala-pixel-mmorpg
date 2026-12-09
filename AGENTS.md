@@ -4,32 +4,41 @@ Instructions for AI coding agents working in this repo. Tool-specific files (`CL
 
 ## Project
 
-MYTH LORE browser MMORPG client + zero-dependency local server (`server.mjs`) that serves `site/` and proxies
-`/api/*` and `/ws` to `UPSTREAM`. Read before changing code:
+MYTH LORE browser MMORPG. `apps/client/` is the client (served by `apps/client/server.mjs`, which proxies `/api/*`
+and `/ws` to `UPSTREAM`); `apps/backend/` is the Go backend (HTTP API, realtime world, SQLite). Read before changing code:
 
 - [docs/architecture.md](docs/architecture.md)
+- [docs/protocol.md](docs/protocol.md)
 - [docs/infra.md](docs/infra.md)
 - [docs/code-guide.md](docs/code-guide.md)
+- [docs/roadmap.md](docs/roadmap.md)
 
 ## Commands
 
 ```sh
-node scripts/dev-backend.mjs          # in-memory dev backend on :8081 (login, characters, town: walk + chat)
-node scripts/smoke-play.mjs           # headless e2e against :8080 (needs chromium + both servers)
-node server.mjs                       # run locally on :8080 against local backend (localhost:8081)
-node --check server.mjs               # syntax check
-node scripts/check-site.mjs           # every file the client references exists in site/
+go -C apps/backend run ./cmd/server          # backend on :8081 (SQLite in apps/backend/mythlore.db)
+go -C apps/backend test ./...                # backend unit tests (add -race for the concurrency check)
+go -C apps/backend vet ./...
+node apps/client/server.mjs                  # client on :8080 against UPSTREAM (default localhost:8081)
+node apps/client/scripts/check-site.mjs      # every file the client references exists in site/
+node tools/smoke-combat.mjs                  # e2e bot: walk to a monster, kill it, EXP saved (needs both servers)
+node tools/smoke-play.mjs                    # e2e in headless chromium: create, play, walk, chat
+node tools/extract-data.mjs                  # regenerate apps/backend/data/game.json from the client bundle
 ```
 
-There is no test suite or build step yet; run `scripts/check-site.mjs` after touching `site/` or `src/`.
+In this environment `go` may be shadowed by a broken gvm shell function; call `/usr/bin/go` and use `go -C <dir>`
+instead of `cd` (the gvm `cd` hook can abort the command).
 
 ## Rules
 
-- `site/` is served; `src/` is the readable copy; `capture/` is read-only reference. Keep `src/` and `site/` in sync.
-- `site/app/app.js` and `src/app.js` are ~9 MB: search with `grep`/`rg`, read by line range; never load whole.
-- Default `UPSTREAM` is a local backend (`http://localhost:8081`). With `UPSTREAM` set to production, don't
-  create/delete characters or change account data without the user's say-so.
-- Never commit secrets, cookies or captured auth tokens.
+- `apps/client/site/` is served; `apps/client/src/` is the readable copy; `capture/` is read-only reference.
+  Keep `src/` and `site/` in sync.
+- `app.js` files are 4-9 MB: search with `grep`/`rg`, read by line range; never load whole.
+- Game data the client already defines (maps, monsters, spawns, stats, EXP) comes from `game.json` via
+  `tools/extract-data.mjs`. Never hand-copy it into Go.
+- Default `UPSTREAM` is the local backend. With `UPSTREAM` set to production, don't create/delete characters or
+  change account data without the user's say-so.
+- Never commit secrets, cookies, captured auth tokens or `*.db` files.
 - Every user-visible change adds a changeset: [.agents/workflows/changeset.md](.agents/workflows/changeset.md).
 - Update `docs/` in the same change that makes them outdated.
 
