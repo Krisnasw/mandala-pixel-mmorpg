@@ -139,6 +139,8 @@ func (z *zone) attack(p *Player, now int64, dt float64) {
 func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	m.hp -= dmg
 	m.hpDirty = true
+	ult := z.w.deps.Data.Abilities.Asc
+	z.w.gainUlt(by, ult.UltPerHit) // shortcut: damage over time ticks charge too
 	if m.hp > 0 {
 		if m.state != chase {
 			m.state, m.target = chase, by.char.ID
@@ -151,11 +153,13 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	z.w.gainExp(by, progression.KillExp(by.char.Level, m.def.Level, int64(m.def.Exp)))
 	z.w.giveLoot(by, m.def.Level, m.def.Elite)
 	z.w.questKill(by, m.def.ID)
+	z.w.gainUlt(by, ult.UltPerKill)
 }
 
 func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
 	p.hp -= float64(dmg)
 	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHitTaken)
+	z.w.gainUlt(p, z.w.deps.Data.Abilities.Asc.UltPerHurt)
 	p.lastCombat, p.hpDirty = now, true
 	if p.hp > 0 {
 		return

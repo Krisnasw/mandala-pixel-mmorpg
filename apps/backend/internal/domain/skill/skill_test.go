@@ -136,3 +136,21 @@ func TestEffectiveMatchesClient(t *testing.T) {
 		}
 	}
 }
+
+func TestAscensionPathScaling(t *testing.T) {
+	a := skill.Asc{Level: 70, Milestones: []int{70, 100, 130}}
+	p := &skill.Path{Mul: map[string]float64{"atk": 1.04}, Add: map[string]float64{"crit": 1}}
+	stats := map[string]*float64{"atk": new(float64), "crit": new(float64)}
+	*stats["atk"], *stats["crit"] = 1000, 5
+	a.Apply(p, 69, func(k string) *float64 { return stats[k] })
+	if *stats["atk"] != 1000 {
+		t.Fatal("no path bonus below the ascension level")
+	}
+	a.Apply(p, 100, func(k string) *float64 { return stats[k] })
+	if *stats["atk"] != 1082 || *stats["crit"] != 7 { // 1000 × 1.04², 5 + 2
+		t.Fatalf("two milestones: atk %v crit %v", *stats["atk"], *stats["crit"])
+	}
+	if a.UltScale(130) != 1.4 || a.UltScale(70) != 1 {
+		t.Fatalf("ult scale %v %v", a.UltScale(130), a.UltScale(70))
+	}
+}

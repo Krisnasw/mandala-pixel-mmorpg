@@ -122,6 +122,7 @@ type AbilityRules struct {
 	ClericHeal      []float64            `json:"clericHeal"`      // iW: cleric heal factor per stage band
 	StageLevels     []int                `json:"stageLevels"`     // Am: level each stage band starts at
 	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
+	Asc             Asc                  `json:"asc"`
 	FusionLevel     int                  `json:"fusionLevel"`     // Wu: character level for fusions
 	FusionRuneLevel int                  `json:"fusionRuneLevel"` // yc: both runes' level for fusions
 	ClassRuneJobs   []string             `json:"classRuneJobs"`   // foe: classes with their own runes, no shared runes or fusions

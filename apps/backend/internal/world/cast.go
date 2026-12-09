@@ -62,9 +62,9 @@ func (w *World) useSkill(p *Player, in Input) {
 		switch {
 		case base == nil:
 			return errNoSkill
-		case base.Kind != "skill" && base.Kind != "rune" && base.Kind != "fusion", base.Proc != nil:
-			return errNotYet // shortcut: ultimates (need ascension) and proc runes come later
-		case base.Kind != "skill" && !d.Abilities.SharedRunes(p.char.Job):
+		case base.Proc != nil:
+			return errNotYet // shortcut: proc runes fire on their own; not yet
+		case (base.Kind == "rune" || base.Kind == "fusion") && !d.Abilities.SharedRunes(p.char.Job):
 			return errWrongClass
 		case base.Job != "" && base.Job != p.char.Job:
 			return errWrongClass
@@ -83,6 +83,15 @@ func (w *World) useSkill(p *Player, in Input) {
 			}
 			ab.Cost = math.Round(ab.Cost * p.stats.RuneCost)
 			mul = d.Abilities.RuneMul(p.build, base.El, p.stats.RuneLevel)
+		case "ult": // the client's ultReady: level 70, this path's ultimate, a full gauge
+			a := &d.Abilities.Asc
+			if path := a.Path(p.asc.Path, p.char.Job); path == nil || path.Ult != base.ID || p.char.Level < a.Level {
+				return errNoSkill
+			}
+			if p.ult < a.UltMax {
+				return errUltNotReady
+			}
+			mul = a.UltScale(p.char.Level)
 		case "fusion": // the client's bar check: level, both runes slotted, both at the fusion rune level
 			if p.char.Level < d.Abilities.FusionLevel {
 				return fmt.Errorf("Requires level %d", d.Abilities.FusionLevel)
@@ -124,6 +133,10 @@ func (w *World) useSkill(p *Player, in Input) {
 			p.res -= ab.Cost
 		}
 		p.cdReady[ab.ID] = now + int64(ab.CdMs)
+		if base.Kind == "ult" {
+			p.ult = 0
+			w.send(p.conn, map[string]any{"t": "ult", "v": 0})
+		}
 		p.gcdUntil = now + int64(d.Abilities.GcdMs)
 		p.attacking = false
 		if ab.CastMs > 0 {
@@ -541,3 +554,5 @@ func runeSlotted(p *Player, el string) bool {
 func runeLevel(p *Player, el string) int {
 	return max(1, p.build.Runes.Lv[el]) + int(p.stats.RuneLevel)
 }
+
+var errUltNotReady = errors.New("Your ultimate is still charging")

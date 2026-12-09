@@ -57,8 +57,10 @@ type Player struct {
 	shield   float64 // barrier pool left
 	quests   quest.State
 	rep      map[string]int // faction reputation
-	disc     []string       // attuned waypoints
-	onPortal bool           // standing on a portal tile (it fires once per step onto it)
+	asc      ascState
+	ult      float64  // ultimate gauge, 0..UltMax; not saved
+	disc     []string // attuned waypoints
+	onPortal bool     // standing on a portal tile (it fires once per step onto it)
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -70,9 +72,10 @@ func (p *Player) progress() entities.CharacterProgress {
 	build, _ := json.Marshal(p.build)
 	quests, _ := json.Marshal(p.quests)
 	rep, _ := json.Marshal(p.rep)
+	asc, _ := json.Marshal(p.asc)
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
-		Quests: quests, Rep: rep, Stage: int16(p.char.Stage)}
+		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -102,6 +105,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 			*f = r.Round(stat, *f+v)
 		}
 	}
+	p.applyAsc(d)
 	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
 }
 
@@ -147,6 +151,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
 		fx: effects{}}
 	w.loadQuests(p)
+	w.loadAsc(p, ch.Asc)
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
@@ -155,6 +160,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	z.players[ch.ID] = p
 	w.send(c, w.welcome(p))
 	w.sendQuests(p)
+	w.sendAsc(p)
 	return p
 }
 
@@ -211,6 +217,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.respec(p)
 	case "quest":
 		w.questOp(p, in)
+	case "asc":
+		w.ascOp(p, in)
 	case "use":
 		w.useSkill(p, in)
 	case "rune":

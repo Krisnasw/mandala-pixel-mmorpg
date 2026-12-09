@@ -52,6 +52,7 @@ type Character struct {
 	Build      []byte // JSON skill.Build
 	Quests     []byte // JSON quest.State
 	Rep        []byte // JSON map[faction]points
+	Asc        []byte // JSON ascension state
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
