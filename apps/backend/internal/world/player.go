@@ -89,6 +89,12 @@ type Player struct {
 	bounty   bool             // a bounty is on this player (streak reached pvp.BountyStreak)
 	lastKill map[int64]int64  // victim id -> when this player last killed it (ms)
 	depthTo  *gamedata.Portal // the Depths portal the player was asked about, until "depth enter"
+
+	arena       bool         // in the arena or one of its matches (the welcome's arena flag)
+	match       *match       // the match being played, nil outside one
+	side        int          // the team in that match
+	shieldUntil int64        // protected from other players until then (ms); a fall in the arena sets it
+	from        *returnPoint // where the arena trip began
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -106,7 +112,8 @@ func (p *Player) progress() entities.CharacterProgress {
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
 		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life,
 		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor,
-		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost}
+		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost,
+		ArenaKills: p.pvp.ArenaKills, BgWon: p.pvp.BgWon, BgLost: p.pvp.BgLost}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -182,7 +189,8 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
 		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor,
-			Rating: cmp.Or(ch.PvpRating, startRating), DuelsWon: ch.DuelsWon, DuelsLost: ch.DuelsLost}, lastKill: map[int64]int64{}}
+			Rating: cmp.Or(ch.PvpRating, startRating), DuelsWon: ch.DuelsWon, DuelsLost: ch.DuelsLost,
+			ArenaKills: ch.ArenaKills, BgWon: ch.BgWon, BgLost: ch.BgLost}, lastKill: map[int64]int64{}}
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)
@@ -220,6 +228,7 @@ func (w *World) leaveLocked(p *Player) {
 	delete(w.invites, p.char.ID)
 	delete(w.tradeInvites, p.char.ID)
 	w.leaveDuel(p)
+	w.leaveArena(p)
 	w.presence(p, false)
 	w.guildPresence(p, false)
 	delete(w.guildInvites, p.char.ID)
@@ -270,7 +279,7 @@ func (w *World) Handle(p *Player, in Input) {
 			p.autoCfg = in.Cfg
 		}
 	case "respawn":
-		if !p.alive() {
+		if !p.alive() && !(p.arena && w.nowMs() < p.deadUntil) { // the arena sets its own delay
 			p.zone.revive(p)
 		}
 	case "ping":

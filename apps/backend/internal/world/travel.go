@@ -48,7 +48,7 @@ func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
 			}
 		}
 	}
-	if ch.HasPos && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
+	if ch.HasPos && ch.Zone != arenaZone && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
 		if z := w.zone(ch.Zone); z != nil && !z.def.Blocked(ch.X, ch.Y) {
 			return z, ch.X, ch.Y
 		}
@@ -106,6 +106,8 @@ func (w *World) checkPortal(p *Player) {
 	if w.deps.Data.Zones[pt.To] == nil {
 		if pt.To == "@exit" && p.run != nil {
 			w.leaveRun(p)
+		} else if pt.To == "@exit" && p.arena && p.match == nil {
+			w.outOfArena(p)
 		}
 		return // or a zone this build does not have
 	}
@@ -208,6 +210,9 @@ func (w *World) recall(p *Player) error {
 	}
 	if p.inCombat(w.nowMs()) {
 		return errInCombat
+	}
+	if p.arena {
+		return errors.New("You cannot recall from the arena")
 	}
 	z := p.zone.def
 	if z.Town == nil || z.Kind == "dungeon" {

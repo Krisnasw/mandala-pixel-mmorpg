@@ -86,6 +86,8 @@ type Character struct {
 	Honor               int64
 	PvpRating           int // 0 for a character from before ratings: starts at startRating
 	DuelsWon, DuelsLost int64
+	ArenaKills          int64
+	BgWon, BgLost       int64
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a

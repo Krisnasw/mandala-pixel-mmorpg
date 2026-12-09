@@ -403,9 +403,9 @@ func TestPvpOpsAndRank(t *testing.T) {
 	if me == nil || me["kills"] != float64(3) || me["deaths"] != float64(1) || me["honor"] != float64(25) {
 		t.Fatalf("pvprank: %v", conn.last("pvprank"))
 	}
-	w.Handle(p, Input{T: "pvp", Op: "arena"})
+	w.Handle(p, Input{T: "pvp", Op: "buy"})
 	if conn.last("no")["why"] != errNotYet.Error() {
-		t.Fatal("the arena is refused for now")
+		t.Fatal("the honour shop is refused for now")
 	}
 }
 

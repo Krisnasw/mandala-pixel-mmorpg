@@ -228,7 +228,11 @@ func (z *zone) hurtPlayerBy(p *Player, dmg int, now int64, by *Player) {
 	}
 	p.hp, p.deadUntil, p.attacking, p.cast, p.fx, p.shield = 0, now+autoReviveMs, false, nil, effects{}, 0
 	z.forget(p.char.ID)
-	if by != nil {
+	if by != nil && by.match != nil && by.match == p.match {
+		z.w.matchKill(p.match, by, p, now)
+	} else if by != nil && p.arena && by.arena {
+		z.w.arenaKill(by, p, now)
+	} else if by != nil {
 		z.w.pvpKill(by, p, now)
 	} else if p.streak > 0 || p.bounty { // any death ends the streak and its bounty
 		p.streak, p.bounty, z.bountyAt = 0, false, 0
@@ -243,6 +247,12 @@ func (z *zone) revive(p *Player) {
 	if r := z.run; r != nil && r.final && r.state == "active" && len(r.m.Respawn) > 0 { // at the boss's gate
 		t := r.m.Respawn[int(p.char.ID%int64(len(r.m.Respawn)))]
 		p.x, p.y = gamedata.TileCenter(t.TX), gamedata.TileCenter(t.TY)
+	}
+	if p.arena { // back in the fight: a match team returns to its base, and a moment of protection
+		if m := p.match; m != nil {
+			p.x, p.y = m.spawn(p)
+		}
+		p.shieldUntil = z.w.nowMs() + arenaShieldMs
 	}
 	p.moved, p.hpDirty = true, true
 	p.attacking, p.target = false, 0

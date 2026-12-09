@@ -54,6 +54,9 @@ type Character struct {
 	PvpRating  int32           `db:"pvp_rating"`
 	DuelsWon   int64           `db:"duels_won"`
 	DuelsLost  int64           `db:"duels_lost"`
+	ArenaKills int64           `db:"arena_kills"`
+	BgWon      int64           `db:"bg_won"`
+	BgLost     int64           `db:"bg_lost"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -79,6 +82,8 @@ type CharacterProgress struct {
 	Honor               int64
 	PvpRating           int32 // duel (later arena) rating
 	DuelsWon, DuelsLost int64
+	ArenaKills          int64 // free-for-all arena kills
+	BgWon, BgLost       int64 // Shrine Clash results
 }
 
 // PvpRank is one line of the PvP rankings.
@@ -92,4 +97,7 @@ type PvpRank struct {
 	Kills    int64  `db:"pvp_kills"`
 	Honor    int64  `db:"honor"`
 	DuelsWon int64  `db:"duels_won"`
+
+	ArenaKills int64 `db:"arena_kills"`
+	BgWon      int64 `db:"bg_won"`
 }
