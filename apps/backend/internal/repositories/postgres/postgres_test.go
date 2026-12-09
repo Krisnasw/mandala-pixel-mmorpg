@@ -409,3 +409,39 @@ func TestTradeSavesBothSides(t *testing.T) {
 		t.Fatalf("both saved: %d %d", gold(a), gold(b))
 	}
 }
+
+func TestMarketRoundTrip(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "mo", []byte("h"), now)
+	r := game.New(db)
+	c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: "Moe", Job: "knight",
+		Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := []byte(`{"base":"hp_potion","qty":3}`)
+	if err := r.SaveAuction(ctx, entities.Auction{ID: 9, SellerID: c.ID, SellerName: "Moe", Item: it, Price: 300,
+		ExpiresAt: now.Add(time.Hour), CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SaveClaim(ctx, entities.AuctionClaim{CharacterID: c.ID, Gold: 240, Items: []byte(`[]`)}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		if err := r.AddSale(ctx, entities.AuctionSale{SellerID: &c.ID, Base: "hp_potion", Item: it, Price: int64(100 * (i + 1)),
+			At: now.Add(time.Duration(i) * time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as, cs, ss, err := r.LoadMarket(ctx, 2)
+	if err != nil || len(as) != 1 || as[0].Price != 300 || len(cs) != 1 || cs[0].Gold != 240 ||
+		len(ss) != 2 || ss[0].Price != 200 || ss[1].Price != 300 || ss[0].BuyerID != nil {
+		t.Fatalf("load: %+v %+v %+v %v", as, cs, ss, err)
+	}
+	_ = r.DeleteAuction(ctx, 9)
+	_ = r.SaveClaim(ctx, entities.AuctionClaim{CharacterID: c.ID})
+	if as, cs, _, _ := r.LoadMarket(ctx, 2); len(as) != 0 || len(cs) != 0 {
+		t.Fatal("deleted listing; an empty claim removes the row")
+	}
+}

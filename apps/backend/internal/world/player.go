@@ -263,6 +263,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.mailOp(p, in)
 	case "guild":
 		w.guildOp(p, in)
+	case "eco":
+		w.marketOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":

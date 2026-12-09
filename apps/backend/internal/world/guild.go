@@ -104,6 +104,11 @@ func (w *World) persist(what string, fn func(ctx context.Context) error) {
 	if w.deps.Guilds == nil {
 		return
 	}
+	w.enqueue(what, fn)
+}
+
+// enqueue adds a write to the ordered queue; guild and market writes share it.
+func (w *World) enqueue(what string, fn func(ctx context.Context) error) {
 	w.wq.mu.Lock()
 	defer w.wq.mu.Unlock()
 	w.wq.q = append(w.wq.q, func(ctx context.Context) error {
