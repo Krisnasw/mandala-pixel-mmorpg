@@ -11,13 +11,15 @@ import (
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	marketuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 )
 
 // The market (the client's auction house, {t:"eco"}). The world loads listings and claims at start and
-// is their authority, so a buy is decided under the lock; writes go through the ordered queue.
-// shortcut: a sale's buyer bag (a progress save) and its listing/claim rows are written separately,
-// so a crash between them can lose or duplicate one sale; upgrade by saving both in one transaction.
-// No weekly gold limits or rare-move caps (the client's fairNote/rareListing) yet.
+// is their authority, so a buy is decided under the lock. Each action is one change (the market usecase)
+// that saves the listing, claim and sale rows together with the bags and gold it touched, queued behind
+// those characters' other writes.
+// shortcut: a change whose transaction fails is logged and stays applied in memory (the next periodic
+// save stores the bags); no weekly gold limits or rare-move caps (the client's fairNote/rareListing) yet.
 
 const (
 	marketMaxListings = 20          // AUCTION_MAX_LISTINGS
@@ -63,13 +65,10 @@ type sale struct {
 	at            time.Time
 }
 
-// marketStore persists the market (the postgres game repository).
+// marketStore loads the market and commits its changes (the market usecase).
 type marketStore interface {
-	LoadMarket(ctx context.Context, sales int) ([]entities.Auction, []entities.AuctionClaim, []entities.AuctionSale, error)
-	SaveAuction(ctx context.Context, a entities.Auction) error
-	DeleteAuction(ctx context.Context, id int64) error
-	SaveClaim(ctx context.Context, c entities.AuctionClaim) error
-	AddSale(ctx context.Context, s entities.AuctionSale) error
+	Load(ctx context.Context, sales int) (marketuc.Snapshot, error)
+	Commit(ctx context.Context, c marketuc.Change) error
 }
 
 type marketQuery struct {
@@ -86,10 +85,11 @@ func (w *World) LoadMarket(ctx context.Context) error {
 	if w.deps.Market == nil {
 		return nil
 	}
-	as, cs, ss, err := w.deps.Market.LoadMarket(ctx, marketSalesKept)
+	snap, err := w.deps.Market.Load(ctx, marketSalesKept)
 	if err != nil {
 		return err
 	}
+	as, cs, ss := snap.Auctions, snap.Claims, snap.Sales
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, a := range as {
@@ -194,11 +194,10 @@ func (w *World) marketList(p *Player, in Input, q *marketQuery) error {
 		expires: now.Add(time.Duration(in.Hours) * time.Hour), listedAt: now}
 	w.auctions[a.id] = a
 	w.sendInv(p)
-	w.save(p.char.ID, p.progress())
 	raw, _ := json.Marshal(a.it)
-	e := entities.Auction{ID: a.id, SellerID: a.seller, SellerName: a.name, Item: raw, Price: a.price,
-		ExpiresAt: a.expires, CreatedAt: a.listedAt}
-	w.marketWrite("list", func(ctx context.Context) error { return w.deps.Market.SaveAuction(ctx, e) })
+	w.commitMarket("list", marketuc.Change{Progress: []marketuc.Side{w.side(p)},
+		Save: &entities.Auction{ID: a.id, SellerID: a.seller, SellerName: a.name, Item: raw, Price: a.price,
+			ExpiresAt: a.expires, CreatedAt: a.listedAt}}, p.char.ID)
 	*q = marketQuery{Mine: true, Sort: "newest"}
 	return nil
 }
@@ -224,11 +223,14 @@ func (w *World) marketBuy(p *Player, id, price int64, q *marketQuery) error {
 	delete(w.auctions, a.id)
 	p.bag, p.char.Gold = bag, p.char.Gold-a.price
 	w.sendInv(p)
-	w.save(p.char.ID, p.progress())
-	w.marketWrite("buy", func(ctx context.Context) error { return w.deps.Market.DeleteAuction(ctx, a.id) })
-	w.addClaim(a.seller, a.price-a.price*marketTaxPct/100, nil)
 	s := sale{seller: a.seller, buyer: p.char.ID, it: a.it, price: a.price, at: w.deps.Now()}
 	w.recordSale(s)
+	raw, _ := json.Marshal(s.it)
+	seller, buyer := s.seller, s.buyer
+	w.commitMarket("buy", marketuc.Change{Progress: []marketuc.Side{w.side(p)}, Delete: a.id,
+		Claims: []entities.AuctionClaim{w.addClaim(a.seller, a.price-a.price*marketTaxPct/100, nil)},
+		Sale:   &entities.AuctionSale{SellerID: &seller, BuyerID: &buyer, Base: s.it.Base, Item: raw, Price: s.price, At: s.at}},
+		p.char.ID, a.seller)
 	if o := w.players[a.seller]; o != nil {
 		w.sys(o, "", "Your "+w.itemName(a.it)+" sold on the market")
 		w.sendMarket(o, marketQuery{Mine: true, Sort: "newest"})
@@ -242,15 +244,16 @@ func (w *World) marketCancel(p *Player, id int64, q *marketQuery) error {
 		return errMarketGone
 	}
 	delete(w.auctions, a.id)
-	w.marketWrite("cancel", func(ctx context.Context) error { return w.deps.Market.DeleteAuction(ctx, a.id) })
+	c := marketuc.Change{Delete: a.id}
 	bag := p.bag.Clone()
 	if _, lost := w.deps.Data.Items.Add(&bag, []item.Item{a.it}, newUID); lost > 0 {
-		w.addClaim(p.char.ID, 0, []item.Item{a.it}) // no room: it waits to be collected
-		return nil
+		c.Claims = []entities.AuctionClaim{w.addClaim(p.char.ID, 0, []item.Item{a.it})} // no room: it waits
+	} else {
+		p.bag = bag
+		w.sendInv(p)
+		c.Progress = []marketuc.Side{w.side(p)}
 	}
-	p.bag = bag
-	w.sendInv(p)
-	w.save(p.char.ID, p.progress())
+	w.commitMarket("cancel", c, p.char.ID)
 	return nil
 }
 
@@ -262,11 +265,10 @@ func (w *World) marketCollect(p *Player) {
 	}
 	left := []item.Item{}
 	for _, it := range c.items {
-		if added, lost := w.deps.Data.Items.Add(&p.bag, []item.Item{it}, newUID); lost > 0 {
+		if _, lost := w.deps.Data.Items.Add(&p.bag, []item.Item{it}, newUID); lost > 0 {
 			rest := it
 			rest.Qty = lost
 			left = append(left, rest)
-			_ = added
 		}
 	}
 	p.char.Gold += c.gold
@@ -275,8 +277,8 @@ func (w *World) marketCollect(p *Player) {
 		w.refuse(p, item.ErrBagFull)
 	}
 	w.sendInv(p)
-	w.save(p.char.ID, p.progress())
-	w.saveClaim(p.char.ID)
+	w.commitMarket("collect", marketuc.Change{Progress: []marketuc.Side{w.side(p)},
+		Claims: []entities.AuctionClaim{w.claimRow(p.char.ID)}}, p.char.ID)
 }
 
 // expireAuctions returns ended listings to their sellers' claims.
@@ -287,12 +289,13 @@ func (w *World) expireAuctions() {
 			continue
 		}
 		delete(w.auctions, id)
-		w.marketWrite("expire", func(ctx context.Context) error { return w.deps.Market.DeleteAuction(ctx, id) })
-		w.addClaim(a.seller, 0, []item.Item{a.it})
+		w.commitMarket("expire", marketuc.Change{Delete: id,
+			Claims: []entities.AuctionClaim{w.addClaim(a.seller, 0, []item.Item{a.it})}}, a.seller)
 	}
 }
 
-func (w *World) addClaim(id, gold int64, items []item.Item) {
+// addClaim adds to what id has waiting and returns the row to store.
+func (w *World) addClaim(id, gold int64, items []item.Item) entities.AuctionClaim {
 	c := w.claims[id]
 	if c == nil {
 		c = &claim{}
@@ -300,10 +303,11 @@ func (w *World) addClaim(id, gold int64, items []item.Item) {
 	}
 	c.gold += gold
 	c.items = append(c.items, items...)
-	w.saveClaim(id)
+	return w.claimRow(id)
 }
 
-func (w *World) saveClaim(id int64) {
+// claimRow is what id has waiting, as stored; nothing waiting forgets the claim (and deletes its row).
+func (w *World) claimRow(id int64) entities.AuctionClaim {
 	c := w.claims[id]
 	e := entities.AuctionClaim{CharacterID: id, Items: json.RawMessage("[]")}
 	if c != nil {
@@ -315,7 +319,7 @@ func (w *World) saveClaim(id int64) {
 			delete(w.claims, id)
 		}
 	}
-	w.marketWrite("claim", func(ctx context.Context) error { return w.deps.Market.SaveClaim(ctx, e) })
+	return e
 }
 
 func (w *World) recordSale(s sale) {
@@ -323,16 +327,33 @@ func (w *World) recordSale(s sale) {
 	if len(w.sales) > marketSalesKept {
 		w.sales = slices.Clone(w.sales[len(w.sales)-marketSalesKept:])
 	}
-	raw, _ := json.Marshal(s.it)
-	seller, buyer := s.seller, s.buyer
-	e := entities.AuctionSale{SellerID: &seller, BuyerID: &buyer, Base: s.it.Base, Item: raw, Price: s.price, At: s.at}
-	w.marketWrite("sale", func(ctx context.Context) error { return w.deps.Market.AddSale(ctx, e) })
 }
 
-func (w *World) marketWrite(what string, fn func(ctx context.Context) error) {
-	if w.deps.Market != nil {
-		w.enqueue("market "+what, fn)
+func (w *World) side(p *Player) marketuc.Side {
+	return marketuc.Side{ID: p.char.ID, Progress: p.progress()}
+}
+
+// commitMarket queues a change behind the writes of the characters it touches (one, or buyer and seller).
+// Call it under the lock, right after the change is made in memory.
+func (w *World) commitMarket(what string, c marketuc.Change, ids ...int64) {
+	if w.deps.Market == nil {
+		for _, s := range c.Progress {
+			w.save(s.ID, s.Progress)
+		}
+		return
 	}
+	m := w.deps.Market
+	write := func(ctx context.Context) func() {
+		if err := m.Commit(ctx, c); err != nil {
+			w.deps.Log.Printf("world: market %s: %v", what, err)
+		}
+		return nil
+	}
+	if len(ids) == 2 && ids[0] != ids[1] {
+		w.persistPair(ids[0], ids[1], write)
+		return
+	}
+	w.persistChar(ids[0], write)
 }
 
 func (w *World) itemName(it item.Item) string {

@@ -60,7 +60,7 @@ data/game.json                   exported from the client bundle by tools/extrac
   fill them. Only a usecase decides what is atomic, through `persistence.Provider.Transact` (register creates
   the account and its first session in one transaction). `internal/domain` imports no I/O package and is
   tested with plain case tables. The world takes its collaborators (`Deps`: data, progress store, social
-  store, the mail and trade usecases, clock, randomness, logger) so its tests need no database.
+  store, the mail, trade and market usecases, clock, randomness, logger) so its tests need no database.
 
 - **One game loop.** `World.Run` ticks every 50 ms (the client's `fixedStep`). Each tick updates players
   (regen, attack swings, walking into range) and monsters (wander, aggro, chase, leash, wind-up and hit, death,
@@ -79,7 +79,9 @@ data/game.json                   exported from the client bundle by tools/extrac
   snapshot in one transaction (the `mail` usecase), so a crash cannot lose or double attachments; a letter
   that fails to send is returned (into the bag, or as a "Returned mail" letter from the Post Office). A
   finished trade saves both players in one transaction (the `trade` usecase), queued in both players' write
-  queues at once (`World.persistPair`).
+  queues at once (`World.persistPair`). Each market action (list, buy, cancel, collect, expiry) saves its
+  listing, claim and sale rows with the bags and gold it touched in one transaction (the `market` usecase);
+  a sale is queued in both the buyer's and the seller's write queues.
 
 ## Source vs served files
 

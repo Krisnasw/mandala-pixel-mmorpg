@@ -9,59 +9,57 @@ import (
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	marketuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 )
 
-// fakeMarket is the market store in memory.
+// fakeMarket is the market usecase in memory: a change applies whole, like a transaction.
 type fakeMarket struct {
 	mu       sync.Mutex
 	auctions map[int64]entities.Auction
 	claims   map[int64]entities.AuctionClaim
 	sales    []entities.AuctionSale
+	progress map[int64]entities.CharacterProgress
 }
 
 func newFakeMarket() *fakeMarket {
-	return &fakeMarket{auctions: map[int64]entities.Auction{}, claims: map[int64]entities.AuctionClaim{}}
+	return &fakeMarket{auctions: map[int64]entities.Auction{}, claims: map[int64]entities.AuctionClaim{},
+		progress: map[int64]entities.CharacterProgress{}}
 }
 
-func (f *fakeMarket) LoadMarket(context.Context, int) ([]entities.Auction, []entities.AuctionClaim, []entities.AuctionSale, error) {
+func (f *fakeMarket) Load(context.Context, int) (marketuc.Snapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var as []entities.Auction
-	var cs []entities.AuctionClaim
+	var s marketuc.Snapshot
 	for _, a := range f.auctions {
-		as = append(as, a)
+		s.Auctions = append(s.Auctions, a)
 	}
 	for _, c := range f.claims {
-		cs = append(cs, c)
+		s.Claims = append(s.Claims, c)
 	}
-	return as, cs, f.sales, nil
+	s.Sales = f.sales
+	return s, nil
 }
-func (f *fakeMarket) SaveAuction(_ context.Context, a entities.Auction) error {
+
+func (f *fakeMarket) Commit(_ context.Context, c marketuc.Change) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.auctions[a.ID] = a
-	return nil
-}
-func (f *fakeMarket) DeleteAuction(_ context.Context, id int64) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.auctions, id)
-	return nil
-}
-func (f *fakeMarket) SaveClaim(_ context.Context, c entities.AuctionClaim) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if c.Gold == 0 && string(c.Items) == "[]" {
-		delete(f.claims, c.CharacterID)
-	} else {
-		f.claims[c.CharacterID] = c
+	for _, s := range c.Progress {
+		f.progress[s.ID] = s.Progress
 	}
-	return nil
-}
-func (f *fakeMarket) AddSale(_ context.Context, s entities.AuctionSale) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.sales = append(f.sales, s)
+	if c.Save != nil {
+		f.auctions[c.Save.ID] = *c.Save
+	}
+	delete(f.auctions, c.Delete)
+	for _, cl := range c.Claims {
+		if cl.Gold == 0 && string(cl.Items) == "[]" {
+			delete(f.claims, cl.CharacterID)
+		} else {
+			f.claims[cl.CharacterID] = cl
+		}
+	}
+	if c.Sale != nil {
+		f.sales = append(f.sales, *c.Sale)
+	}
 	return nil
 }
 
@@ -159,6 +157,9 @@ func TestMarketListBuyAndCollect(t *testing.T) {
 	w.saves.Wait()
 	if len(store.sales) != 1 || len(store.auctions) != 0 || len(store.claims) != 0 {
 		t.Fatalf("the store agrees: %+v", store)
+	}
+	if store.progress[b.char.ID].Gold != 700 || store.progress[a.char.ID].Gold != 240 {
+		t.Fatal("the bags and gold were saved with the market rows")
 	}
 }
 
