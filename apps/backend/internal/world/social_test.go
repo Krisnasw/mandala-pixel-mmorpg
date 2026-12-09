@@ -22,6 +22,8 @@ type fakeSocial struct {
 	friends  map[[2]int64]bool // [from, to] -> accepted
 	mail     []entities.Mail
 	ranks    []entities.PvpRank
+	board    []entities.RankRow
+	cards    map[int64]entities.RankCard
 	rankedBy string
 }
 
@@ -379,6 +381,20 @@ func TestPersistCharRunsWritesInOrder(t *testing.T) {
 	if !slices.Equal(order, []int{0, 1, 2}) {
 		t.Fatalf("order %v", order)
 	}
+}
+
+func (f *fakeSocial) Ranks(_ context.Context, cat, filter string, _ int64, _ int) ([]entities.RankRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rankedBy = cat + ":" + filter
+	return f.board, nil
+}
+
+func (f *fakeSocial) RankCard(_ context.Context, id int64) (entities.RankCard, error) {
+	if c, ok := f.cards[id]; ok {
+		return c, nil
+	}
+	return entities.RankCard{}, fault.ErrNotFound
 }
 
 func (f *fakeSocial) PvpRanks(_ context.Context, by string, _ int) ([]entities.PvpRank, error) {

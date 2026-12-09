@@ -58,6 +58,7 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `auto` | `on, cfg?` | Auto hunting runs in the client (unlocked at level 3). The server keeps the last valid `cfg` (an object with `attack`, `skillList` and `bar`, at most 8 KB) and returns it in later welcomes this session; it is not saved across logins yet. |
 
 | `pvp` | `op, mode?, by?` | `pmode` (`mode`: `peaceful`, `prepared` or `predator`; anything else is ignored; the client resends it on every welcome, the server keeps it in memory only; prepared until then). `rank` (`by`: `rating`, `kills`, `duels_won`, `arena_kills` or `bg_won`; else rating) answers with `pvprank`: the top 50 by that column as last saved, and the player's own live record. The arena and battleground tabs are empty until those exist. `duel` (`id` a player within 300 px; one challenge per 5 s) sends them `dinv`; they answer `accept` or `decline` within 15 s; `forfeit` gives up. Every other op (arena, matches, queues) is refused with a `no` "Not available yet". |
+| `rank` | `op, cat?, f?, id?` | The general leaderboards. `view` (`cat` a board id, `f` its filter) answers `rank`; `card` (`id` a character) answers `rankcard`; `gcard` (`id` a guild) answers `rankguild`. Unknown boards are ignored. Player boards read the saved characters: `level` (filter `all` or a class), `stage` (a class), `pvp` (rating), `honor` (`all`), `wealth` (gold), `life` (a profession). Guild boards `glevel` and `gmembers` come from the guilds in memory, ordered by members. Every other board answers with no rows. |
 | `depth` | `op: "enter"` | Confirms the Depths portal the last `depthask` named. Ignored with nothing pending, when the player left the portal, or died. The level gate is checked again. |
 
 Other types the client sends (`comp`, …) are ignored until implemented.
@@ -107,6 +108,9 @@ Other types the client sends (`comp`, …) are ignored until implemented.
 | `depthask` | `zone, level` | The player stepped on a portal into a Depths map and may enter (`level` is the minimum). The client answers with `depth enter` or stays out. A player below the level gets a `no` ("The Depths open at level N") instead. |
 | `bounty` | `marks` | `[{id, name, n, x, y}]`: who has a bounty in this Depths map, their kill streak `n` and position (pixels). Sent on arrival, when a bounty starts or ends, and every 5 s while one stands; an empty list clears. |
 | `pvprank` | `rows, me` | `rows` is always `[]` for now; `me` is `{rating, kills, deaths, honor, duels_won, duels_lost, arena_kills, bg_won, bg_lost}` with the real kills, deaths and honour and zeros (`rating` 1000) for what is not built. |
+| `rank` | `v` | `{cat, f, rows, me, total, ends}`: up to 100 rows `{r, id, name, job, stage, v, v2, badges}` (guild rows carry `tag` instead of `job`), the asker's own row `me` (or `null`), the number of ranked entries and `ends` (0: no reset). |
+| `rankcard` | `card` | `{name, job, stage, level, uuid, path, guild, tag, online, power, badges}`; `power` is 0 and `badges` empty for now. |
+| `rankguild` | `g, held, badges` | `{id, name, tag, emblem, desc, recruit, minLevel, level, members, capacity, gpWeek}`; `held` 0, `badges` empty. |
 | `pong` | `c` | Reply to `ping`. |
 | `kick` | `reason` | The client shows the reason and stops reconnecting. Sent before the server closes. |
 
