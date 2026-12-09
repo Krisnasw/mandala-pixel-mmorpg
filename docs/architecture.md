@@ -38,7 +38,7 @@ cmd/migrate                      applies pending migrations and exits
 internal/domain/{movement,combat,progression,item}
                                  pure rules: client step/collision ports, damage roll, EXP and levels, items
                                  (rolls, loot, gear stats, bag); item is checked against client test vectors
-internal/usecase/{auth,character,mail}
+internal/usecase/{auth,character,mail,trade}
                                  one file per operation; declares its own ports; returns views, never rows
 internal/world                   the realtime game: players, monsters, AI, 20 Hz snapshots (uses domain rules)
 internal/gamedata                static catalog loaded from data/game.json (zones, monsters, spawns, stats, EXP)
@@ -59,7 +59,7 @@ data/game.json                   exported from the client bundle by tools/extrac
   fill them. Only a usecase decides what is atomic, through `persistence.Provider.Transact` (register creates
   the account and its first session in one transaction). `internal/domain` imports no I/O package and is
   tested with plain case tables. The world takes its collaborators (`Deps`: data, progress store, social
-  store, the mail usecase, clock, randomness, logger) so its tests need no database.
+  store, the mail and trade usecases, clock, randomness, logger) so its tests need no database.
 
 - **One game loop.** `World.Run` ticks every 50 ms (the client's `fixedStep`). Each tick updates players
   (regen, attack swings, walking into range) and monsters (wander, aggro, chase, leash, wind-up and hit, death,
@@ -75,7 +75,9 @@ data/game.json                   exported from the client bundle by tools/extrac
   character's writes run one at a time in the order they were queued (`World.persistChar`), so an older snapshot
   never overwrites a newer one. Sending a letter and claiming one commit the letter and that character's
   snapshot in one transaction (the `mail` usecase), so a crash cannot lose or double attachments; a letter
-  that fails to send is returned (into the bag, or as a "Returned mail" letter from the Post Office).
+  that fails to send is returned (into the bag, or as a "Returned mail" letter from the Post Office). A
+  finished trade saves both players in one transaction (the `trade` usecase), queued in both players' write
+  queues at once (`World.persistPair`).
 
 ## Source vs served files
 
