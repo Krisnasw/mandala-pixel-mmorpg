@@ -60,6 +60,7 @@ type World struct {
 	runSeq     int64
 	runOfParty map[int64]int64       // party id -> its dungeon run
 	ready      map[int64]*readyCheck // by party id
+	wbSentAt   int64
 
 	auctions   map[int64]*auction
 	auctionSeq int64
@@ -122,6 +123,7 @@ func (w *World) tick(now int64) {
 		z.broadcast(now)
 	}
 	w.tickDungeons(now)
+	w.tickWorldBosses(now)
 }
 
 func (w *World) saveAll() {

@@ -198,6 +198,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.sendQuests(p)
 	w.sendAsc(p)
 	w.sendLife(p)
+	w.sendWorldBosses(p)
 	return p
 }
 

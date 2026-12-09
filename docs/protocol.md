@@ -79,6 +79,7 @@ Other types the client sends (`comp`, …) are ignored until implemented.
 | `asc` | `asc, ult` | Ascension (`{path, mastery, extra, loadouts, awake}`) and the ultimate gauge. Sent on join and after a path change. |
 | `party` | `party` | `{leader, loot, members: [{id, name, level, job, stage, hp, mhp, on, zone, fx}]}`, or `null` after leaving. Sent to every member on each change. |
 | `dng` | `run` | The run tracker, sent on every change and once a second: `{id, diff, stage, stages, stageName, left, elapsed (s), state: active/cleared, final, locked, seal, closeIn (s, once cleared), boss, bossLevel}`, or `null` after leaving. |
+| `wbosses` | `list` | World bosses, on join and every 5 s: `[{type, zone, alive, hp (0-1), pvp}]` (`pvp` for the Depths' bosses). Whoever dealt at least 1% of a boss's health gets a reward when it falls, 3 a day (counted in `life.rw.wb`, reset at UTC midnight). |
 | `dready` | `id, diff, from, ms, ok, wait` | A party's ready check (`ok` and `wait` are character ids); `id: null` ends it. |
 | `ah` | `list, total, page, claims, rates` | A market page: `[{id, item, price, seller, mine, expires}]`, `claims {gold, items}` waiting for you, `rates {feePct: 0, taxPct: 20}`. |
 | `ahhist` | `rows` | Your last 50 sales and purchases: `[{item, qty, price, sold, at}]` (`price` after tax for sales). |

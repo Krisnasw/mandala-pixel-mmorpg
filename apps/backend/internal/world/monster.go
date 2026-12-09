@@ -32,8 +32,10 @@ type monster struct {
 	id               int64
 	def              *gamedata.Monster
 	area             gamedata.SpawnArea
-	stage            int // a dungeon run's stage + 1; 0 elsewhere
-	swings           int // attacks made: steps through a boss's pattern
+	stage            int           // a dungeon run's stage + 1; 0 elsewhere
+	swings           int           // attacks made: steps through a boss's pattern
+	world            bool          // a world boss
+	dmg              map[int64]int // world boss: damage dealt by each character this life
 	x, y             float64
 	homeX, homeY     float64
 	dir              int
@@ -66,7 +68,7 @@ func (z *zone) spawn(m *monster) {
 	m.wanderX, m.wanderY = m.x, m.y
 	m.hp, m.state, m.target, m.visible = m.def.HP, idle, 0, true
 	m.windupUntil, m.nextAttack = 0, 0
-	m.fx = effects{}
+	m.fx, m.dmg = effects{}, nil
 	m.moved, m.hpDirty = true, true // viewers that never saw it die get its new place and full HP
 }
 

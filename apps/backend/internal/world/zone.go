@@ -46,6 +46,15 @@ func newZone(w *World, def *gamedata.Zone) *zone {
 			z.monsters[m.id] = m
 		}
 	}
+	wb := w.deps.Data.WorldBosses
+	for _, b := range wb.List {
+		if md := w.deps.Data.Monsters[b.Type]; b.Zone == def.ID && md != nil {
+			next++
+			m := &monster{id: next, def: md.Scaled(wb.HPMul, 1, 1, 1, 0), area: gamedata.SpawnArea{Type: b.Type, Count: 1, TX: b.TX, TY: b.TY}, world: true}
+			z.spawn(m)
+			z.monsters[m.id] = m
+		}
+	}
 	return z
 }
 
@@ -165,6 +174,12 @@ func (z *zone) attack(p *Player, now int64, dt float64) {
 func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	m.hp -= dmg
 	m.hpDirty = true
+	if m.world {
+		if m.dmg == nil {
+			m.dmg = map[int64]int{}
+		}
+		m.dmg[by.char.ID] += dmg
+	}
 	ult := z.w.deps.Data.Abilities.Asc
 	z.w.gainUlt(by, ult.UltPerHit) // shortcut: damage over time ticks charge too
 	if m.hp > 0 {
@@ -189,6 +204,9 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	z.w.gainUlt(by, ult.UltPerKill)
 	if z.run != nil {
 		z.w.dungeonKill(z.run)
+	}
+	if m.world {
+		z.w.worldBossDown(z, m, share)
 	}
 }
 

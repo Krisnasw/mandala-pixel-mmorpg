@@ -146,3 +146,15 @@ func (d *Data) DungeonByZone(zone string) *Dungeon {
 	}
 	return nil
 }
+
+// WorldBosses is the client's WORLD_BOSSES with WORLD_BOSS_HP_MUL and the daily reward cap.
+type WorldBosses struct {
+	List []struct {
+		Type string `json:"type"`
+		Zone string `json:"zone"`
+		TX   int    `json:"tx"`
+		TY   int    `json:"ty"`
+	} `json:"list"`
+	HPMul         float64 `json:"hpMul"`
+	RewardsPerDay int     `json:"rewardsPerDay"`
+}

@@ -27,6 +27,10 @@ type lifeState struct {
 		Day int64 `json:"day"`
 	} `json:"energy"`
 	Food map[string]profession.Eaten `json:"food"`
+	RW   struct {
+		Day int64 `json:"day"`
+		WB  int   `json:"wb"` // world boss rewards taken that day
+	} `json:"rw"`
 }
 
 const (
@@ -105,6 +109,9 @@ func (w *World) sendLife(p *Player) {
 		return
 	}
 	out["prof"], out["energy"], out["food"] = p.life.Prof, p.life.Energy, p.life.Food
+	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
+		rw["day"], rw["wb"] = p.life.RW.Day, p.life.RW.WB
+	}
 	w.send(p.conn, map[string]any{"t": "life", "life": out})
 }
 
