@@ -34,6 +34,9 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 - Mail is atomic per letter, but a claim whose transaction fails after the recipient logged off is only
   logged (their logout save already holds the attachments). A trade whose transaction fails stays done in
   memory and is saved one player at a time afterwards.
+- World map zone colours and tiers are a hand edit of the client bundle (no build step): tier = one per 25 levels from a
+  region's lowest level (T1-T8), blue = T1, yellow = other regions, black = the Depths. These are the project's own
+  choices; the colours only describe the current PvP rules (open PvP in the Depths only).
 - Every monster in a zone is visible to every player in it (no interest management).
 - Open PvP (the Depths) follows the client's rules (`oz`, `lz`, `iz`, PVP_DAMAGE, honour per kill, repeat window, weak victim,
   bounty streak, tag, status nerf). Duels, the arena, matches, queues, rankings, rating and the honour shop are not implemented

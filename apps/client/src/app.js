@@ -255572,7 +255572,7 @@ ${y("gear.roll", {
                     here: _t
                 });
                 let Yt = Je.name;
-                let wr = y("common.lvRange", {
+                let wr = "T" + Math.min(8,1+Math.floor((Je.level[0]-1)/25)) + " \xB7 " + y("common.lvRange", {
                     a: Je.level[0],
                     b: Je.level[1]
                 });
@@ -255717,7 +255717,7 @@ ${y("gear.roll", {
                     top: ne(he.y)
                 }
             }, Ct.default.createElement("button", {
-                className: `region node ${he.kind}${Oe ? " open" : " locked"}${Je ? " on" : ""}${Ue ? " here" : ""}${_t ? " rec" : ""}${dt ? " low" : ""}${Ee.depth ? " depth" : ""}`,
+                className: `region node ${he.kind}${Oe ? " open" : " locked"}${Je ? " on" : ""}${Ue ? " here" : ""}${_t ? " rec" : ""}${dt ? " low" : ""}${Ee.depth ? " depth" : ""} zc-${(Ee.depth?"black":Ee.level[0]<=25?"blue":"yellow")}`,
                 style: {
                     width: wr * 2,
                     height: wr * 2,
@@ -256662,7 +256662,7 @@ ${y("gear.roll", {
             return Ze.default.createElement("li", {
                 key: i
             }, Ze.default.createElement("button", {
-                className: `mapitem${sel === i ? " on" : ""}${here === i ? " here" : ""}${u ? "" : " locked"}${l.depth ? " depth" : ""}${m ? " rec" : ""}`,
+                className: `mapitem${sel === i ? " on" : ""}${here === i ? " here" : ""}${u ? "" : " locked"}${l.depth ? " depth" : ""}${m ? " rec" : ""} zc-${(l.depth?"black":l.level[0]<=25?"blue":"yellow")}`,
                 "aria-pressed": sel === i,
                 "aria-label": `${y("map.list")}: ${l.name}, ${y("common.lvRange", {
                     a: l.level[0],
@@ -256676,7 +256676,7 @@ ${y("gear.roll", {
                 className: "inl"
             }), Ze.default.createElement("span", {
                 className: "mn"
-            }, l.name), Ze.default.createElement("small", null, y("common.lvRange", {
+            }, l.name), Ze.default.createElement("small", null, "T" + Math.min(8,1+Math.floor((l.level[0]-1)/25)) + " \xB7 ", y("common.lvRange", {
                 a: l.level[0],
                 b: l.level[1]
             }), m && Ze.default.createElement("em", {
