@@ -395,3 +395,6 @@ func Forgeable(r *item.Rules, base, job string) bool {
 	}
 	return d.Jobs == nil || slices.Contains(d.Jobs, job)
 }
+
+// ZoneTier is the material tier of a zone from its minimum level: one tier per 20 levels, up to 10 (A_, V2).
+func ZoneTier(minLevel int) int { return min(10, 1+max(0, minLevel)/20) }

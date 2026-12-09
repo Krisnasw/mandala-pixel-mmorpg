@@ -26,7 +26,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   when you land the kill. The hidden cache reward is
   the backend's own. Faction shops are closed.
 - Life (professions, cooking, workshop, forge): only `prof`, `energy` and `food` are stored (column `life`); the rest of the
-  client's life object (home, garden, season, cosmetics, activity) is sent as defaults and not implemented. The client's `life fish` op is not implemented (no fishing nodes either), so fishing never levels and fish, which every dish needs, cannot be obtained yet; dish and forge numbers come from `game.json`. Forge order
+  client's life object (home, garden, season, cosmetics, activity) is sent as defaults and not implemented. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order
   of random rolls (rarity, then picks, then values) and flat food buffs applied after gear and the ascension path are the
   backend's own. A profession at level 50 stops gaining XP.
 - Party EXP split (`+10%` per extra member, split evenly) is the backend's own; `contribution` loot goes to the killer.

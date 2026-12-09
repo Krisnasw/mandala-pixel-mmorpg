@@ -313,3 +313,11 @@ func TestWorkshopMakes(t *testing.T) {
 		t.Errorf("at most 99 at a time, got %d", got)
 	}
 }
+
+func TestZoneTier(t *testing.T) {
+	for _, c := range []struct{ lv, want int }{{-5, 1}, {0, 1}, {1, 1}, {19, 1}, {20, 2}, {39, 2}, {40, 3}, {180, 10}, {200, 10}, {999, 10}} {
+		if got := profession.ZoneTier(c.lv); got != c.want {
+			t.Errorf("profession.ZoneTier(%d) = %d, want %d", c.lv, got, c.want)
+		}
+	}
+}

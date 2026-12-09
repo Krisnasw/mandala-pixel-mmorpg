@@ -50,32 +50,33 @@ type Player struct {
 	potionReadyAt int64 // health potion cooldown end (ms)
 	manaReadyAt   int64 // mana potion cooldown end (ms)
 
-	build      skill.Build
-	cdReady    map[string]int64 // skill cooldown ends (ms)
-	nodeCd     map[string]int64 // gathered node regrowth ends (ms)
-	gcdUntil   int64
-	cast       *pendingCast
-	fx         effects
-	shield     float64 // barrier pool left
-	auraAt     int64   // next aura tick
-	cleanseAt  int64   // next purity cleanse
-	party      int64   // party id, 0 when solo
-	allyTarget int64   // the party member an "ally" skill was aimed at
-	trade      *trade
-	marketBusy bool            // a market action of this player is in flight; one at a time
-	friends    []int64         // accepted friends, from the last list
-	mail       []entities.Mail // the last mailbox page
-	combo      int             // combo steps done
-	comboAt    int64           // when the last combo step was cast
-	quests     quest.State
-	rep        map[string]int // faction reputation
-	asc        ascState
-	life       lifeState
-	buffs      []profession.Buff // stat effects of the dishes being eaten
-	ult        float64           // ultimate gauge, 0..UltMax; not saved
-	disc       []string          // attuned waypoints
-	onPortal   bool              // standing on a portal tile (it fires once per step onto it)
-	autoCfg    json.RawMessage   // auto-hunt settings the client last sent; nil until then
+	build       skill.Build
+	cdReady     map[string]int64 // skill cooldown ends (ms)
+	nodeCd      map[string]int64 // gathered node regrowth ends (ms)
+	fishReadyAt int64            // next cast allowed (ms), the client's FISH_COOLDOWN_MS; in memory only
+	gcdUntil    int64
+	cast        *pendingCast
+	fx          effects
+	shield      float64 // barrier pool left
+	auraAt      int64   // next aura tick
+	cleanseAt   int64   // next purity cleanse
+	party       int64   // party id, 0 when solo
+	allyTarget  int64   // the party member an "ally" skill was aimed at
+	trade       *trade
+	marketBusy  bool            // a market action of this player is in flight; one at a time
+	friends     []int64         // accepted friends, from the last list
+	mail        []entities.Mail // the last mailbox page
+	combo       int             // combo steps done
+	comboAt     int64           // when the last combo step was cast
+	quests      quest.State
+	rep         map[string]int // faction reputation
+	asc         ascState
+	life        lifeState
+	buffs       []profession.Buff // stat effects of the dishes being eaten
+	ult         float64           // ultimate gauge, 0..UltMax; not saved
+	disc        []string          // attuned waypoints
+	onPortal    bool              // standing on a portal tile (it fires once per step onto it)
+	autoCfg     json.RawMessage   // auto-hunt settings the client last sent; nil until then
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }

@@ -143,7 +143,7 @@ func (w *World) refuseLife(p *Player, err error) {
 	w.send(p.conn, map[string]any{"t": "no", "why": err.Error(), "a": lifeCue}) // "a" ties it to the client's pending cook/forge
 }
 
-// lifeOp handles {t:"life", op}: "cook" (food, tier) and "forge" (base, ilvl, stats, proofs).
+// lifeOp handles {t:"life", op}: "cook" (food, tier), "forge" (base, ilvl, stats, proofs) and "fish" (no params).
 func (w *World) lifeOp(p *Player, in Input) {
 	var err error
 	switch in.Op {
@@ -151,6 +151,8 @@ func (w *World) lifeOp(p *Player, in Input) {
 		err = w.cook(p, in.Food, in.Tier)
 	case "forge":
 		err = w.forge(p, in)
+	case "fish":
+		err = w.fish(p)
 	default:
 		err = errNotUsable
 	}

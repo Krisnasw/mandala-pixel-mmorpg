@@ -524,3 +524,163 @@ func TestLifeSurvivesLeaveAndRejoin(t *testing.T) {
 		t.Fatalf("fishing after rejoin = %+v", v)
 	}
 }
+
+// toWater puts the player on the walkable tile of the start zone nearest to water (or far from it when away).
+func toWater(t *testing.T, w *World, p *Player, away bool) {
+	t.Helper()
+	z := p.zone.def
+	for ty := 3; ty < z.H-3; ty++ {
+		for tx := 3; tx < z.W-3; tx++ {
+			x, y := gamedata.TileCenter(tx), gamedata.TileCenter(ty)
+			if !z.Blocked(x, y) && atWater(z, x, y) != away {
+				p.x, p.y = x, y
+				return
+			}
+		}
+	}
+	t.Fatal("no such tile")
+}
+
+func TestFishCatchRules(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		life    string
+		away    bool
+		wantErr string
+		energy  int
+	}{
+		{"catches the tier 1 fish", `{}`, false, "", 198},
+		{"needs water", `{}`, true, "Stand at the water to fish", 200},
+		{"needs energy", `{"energy":{"n":1,"day":0}}`, false, "Not enough energy: this takes 2, you have 1 (it fills again tomorrow)", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, p, conn, _, fp := joinLife(t, c.life)
+			toWater(t, w, p, c.away)
+			w.Handle(p, Input{T: "life", Op: "fish"})
+			mat := w.deps.Data.Life.Mat("fishing", 1)
+			if c.wantErr != "" {
+				if no := conn.last("no"); no == nil || no["why"] != c.wantErr || no["a"] != "life" {
+					t.Fatalf("refusal = %v, want %q", no, c.wantErr)
+				}
+				if p.bag.CountBase(mat) != 0 || p.life.Prof["fishing"].Xp != 0 {
+					t.Fatal("a refused cast gives nothing")
+				}
+				return
+			}
+			if p.bag.CountBase(mat) != 1 || p.life.Energy.N != c.energy || p.life.Prof["fishing"].Xp != 30 {
+				t.Fatalf("fish %d energy %d xp %+v (no: %v)", p.bag.CountBase(mat), p.life.Energy.N, p.life.Prof["fishing"], conn.last("no"))
+			}
+			if conn.last("loot") == nil || conn.last("inv") == nil || conn.last("life") == nil {
+				t.Fatal("a catch sends loot, inv and life")
+			}
+			w.saves.Wait()
+			if fp.saves[1].Life == nil {
+				t.Fatal("the catch is saved")
+			}
+		})
+	}
+}
+
+func TestFishCooldownLevelAndHaul(t *testing.T) {
+	w, p, conn, now, _ := joinLife(t, `{"prof":{"fishing":{"lv":50,"xp":0}}}`)
+	w.deps.Rand = constRand(0) // best haul roll: x4
+	toWater(t, w, p, false)
+	mat := w.deps.Data.Life.Mat("fishing", 1)
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	if p.bag.CountBase(mat) != 4 {
+		t.Fatalf("level 50 haul = %d, want 4", p.bag.CountBase(mat))
+	}
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	if no := conn.last("no"); no == nil || no["why"] != errFishCooling.Error() || p.bag.CountBase(mat) != 4 {
+		t.Fatalf("a second cast within 4 s is refused: %v", no)
+	}
+	now.Add(3999 * time.Millisecond)
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	if p.bag.CountBase(mat) != 4 {
+		t.Fatal("still cooling at 3999 ms")
+	}
+	now.Add(1 * time.Millisecond)
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	if p.bag.CountBase(mat) != 8 {
+		t.Fatal("cast again after 4 s")
+	}
+}
+
+func TestFishLevelsUpAndRefusesBagFullAndOtherZones(t *testing.T) {
+	w, p, conn, _, _ := joinLife(t, `{"prof":{"fishing":{"lv":1,"xp":30}}}`)
+	toWater(t, w, p, false)
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	if v := p.life.Prof["fishing"]; v.Lv != 2 || v.Xp != 20 {
+		t.Fatalf("30 + 30 xp = level 2 with 20 left over, got %+v", v)
+	}
+
+	w, p, conn, now, _ := joinLife(t, `{}`)
+	toWater(t, w, p, false)
+	fillBag(w, p, 1000)
+	before := p.life.Energy
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	if no := conn.last("no"); no == nil || no["why"] != item.ErrBagFull.Error() || p.life.Energy != before || p.life.Prof["fishing"].Xp != 0 {
+		t.Fatalf("a full bag refuses and spends nothing: %v", no)
+	}
+	_ = now
+
+	// Only field zones have fishing; a dungeon (or the prologue) does not.
+	w2, p2, conn2, _, _ := joinLife(t, `{}`)
+	toWater(t, w2, p2, false)
+	for id, z := range w2.deps.Data.Zones {
+		if z.Kind == "dungeon" {
+			p2.zone = w2.zone(id)
+			break
+		}
+	}
+	w2.Handle(p2, Input{T: "life", Op: "fish"})
+	if no := conn2.last("no"); no == nil || no["why"] != errNoFishing.Error() {
+		t.Fatalf("dungeons have no fishing: %v", no)
+	}
+	_ = conn
+}
+
+func TestFishGateAtHigherTier(t *testing.T) {
+	w, p, conn, _, _ := joinLife(t, `{}`)
+	p.zone = w.zone("verdant") // level 4..10: tier 1; use a level-20+ field for tier 2
+	for id, z := range w.deps.Data.Zones {
+		if z.Kind == "field" && z.Level[0] >= 20 && z.Level[0] < 40 {
+			p.zone = w.zone(id)
+			break
+		}
+	}
+	toWater(t, w, p, false)
+	w.Handle(p, Input{T: "life", Op: "fish"})
+	want := "Requires Fishing level 5 to catch " + w.deps.Data.Items.Def(w.deps.Data.Life.Mat("fishing", 2)).Name + " (tier 2). Your Fishing is level 1."
+	if no := conn.last("no"); no == nil || no["why"] != want {
+		t.Fatalf("refusal = %v, want %q", no, want)
+	}
+}
+
+func TestFishThenCookEndToEnd(t *testing.T) {
+	w, p, conn, now, _ := joinLife(t, `{}`)
+	toWater(t, w, p, false)
+	herb := w.deps.Data.Life.Mat("herbalism", 1)
+	for i := 0; i < 5; i++ {
+		w.Handle(p, Input{T: "life", Op: "fish"})
+		now.Add(fishCooldownMs * time.Millisecond)
+	}
+	fish := w.deps.Data.Life.Mat("fishing", 1)
+	if p.bag.CountBase(fish) != 5 {
+		t.Fatalf("5 casts, %d fish (no: %v)", p.bag.CountBase(fish), conn.last("no"))
+	}
+	for i := 0; i < 5; i++ { // gather the herbs from a node, as a player would
+		id := addNode(t, w, p, herb)
+		w.Handle(p, Input{T: "obj", Op: "gather", Key: id})
+		now.Add(time.Minute)
+		w.deps.Data.Objects[StartZone] = w.deps.Data.Objects[StartZone][:len(w.deps.Data.Objects[StartZone])-1]
+		delete(p.nodeCd, id)
+	}
+	if p.bag.CountBase(herb) != 5 {
+		t.Fatalf("herbs = %d (no: %v)", p.bag.CountBase(herb), conn.last("no"))
+	}
+	w.Handle(p, Input{T: "life", Op: "cook", Food: "steak", Tier: 1})
+	if p.bag.CountBase("dish_steak_1") != 1 || p.bag.CountBase(fish) != 0 || p.bag.CountBase(herb) != 0 {
+		t.Fatalf("cooked: dish %d fish %d herb %d (no: %v)", p.bag.CountBase("dish_steak_1"), p.bag.CountBase(fish), p.bag.CountBase(herb), conn.last("no"))
+	}
+}
