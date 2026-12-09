@@ -2,7 +2,7 @@
 // maps, monsters, spawn tables, class stats and EXP curve instead of a hand-copied (and drifting) version.
 // Loads the page in headless chromium with app.js patched to expose bundle-scope values on window.
 // Usage: node tools/extract-data.mjs   (apps/client/server.mjs must be running on BASE, default :8080; needs chromium)
-// Writes apps/backend/data/game.json and the item rule test vectors in internal/domain/item/testdata/.
+// Writes apps/backend/data/game.json and the client-computed test vectors in apps/backend/data/testdata/.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ const EXPOSE = "window.__ml={zone:(z)=>I0(z),te:()=>te,qr:()=>qr,fe:()=>fe,Ve:()
   "upMul:yle,divine:Tc,setFrom:Wz,maxIlvl:Oz,slots:$r,loot:H5,goldMul:x3,scrollChance:TT,potions:xT,potionCdMs:vl," +
   "rageFromPotion:Iz,bagSize:Bd,sets:fle,merchantRange:Dz,essenceChance:_T," +
   "essences:{always:AT,banded:Lz.map((i)=>({id:i,band:on[i.slice(4)].band}))}}),vr:(z)=>vr(z),y3:(r,b,l,n)=>y3(r,b,l,n)," +
-  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s)};";
+  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),quests:()=>JSON.parse(JSON.stringify(em)),questRules:()=>({maxActive:mx,dailyMax:nf,repTiers:zl,repCap:I_,factions:D_}),J2:(q,st,l,rep,now,job)=>J2(js[q],st,l,rep,now,job),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s)};";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const bundle = readFileSync(`${ROOT}apps/client/site/app/app.js`, "utf8");
@@ -139,10 +139,30 @@ const COLLECT = `(() => {
     }
     return out;
   }
+  // The client's accept check (J2) on random quest logs, reputations and days.
+  function acceptCases() {
+    const out = [], list = quests.list, jobsList = Object.keys(Ve), now = 1_765_000_000_000, today = Math.floor(now / 864e5);
+    const pickQ = () => list[Math.floor(next() * list.length)];
+    for (let i = 0; i < 600; i++) {
+      const st = { active: {}, done: {} };
+      const nActive = next() < 0.1 ? 15 : Math.floor(next() * 5);
+      for (let k = 0; k < nActive; k++) st.active[pickQ().id] = { p: [] };
+      const nDone = Math.floor(next() * 40);
+      for (let k = 0; k < nDone; k++) st.done[pickQ().id] = { n: 1, day: next() < 0.5 ? today : today - 1 };
+      if (next() < 0.2) for (const q of list.filter((q) => q.type === "daily").slice(0, 10)) st.done[q.id] = { n: 1, day: today };
+      const rep = {};
+      for (const f of Object.keys(ml.questRules().factions)) if (next() < 0.5) rep[f] = Math.floor(next() * 12000);
+      const q = next() < 0.3 ? list.filter((x) => x.rep || x.type === "daily" || x.type === "class")[Math.floor(next() * 200)] ?? pickQ() : pickQ();
+      const job = jobsList[i % jobsList.length], level = 1 + Math.floor(next() * 200);
+      out.push({ q: q.id, st, level, rep, now, job, why: ml.J2(q.id, JSON.parse(JSON.stringify(st)), level, rep, now, job) });
+    }
+    return out;
+  }
+  const quests = { ...ml.questRules(), list: ml.quests() };
   const vectors = { rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
-    learn: learnCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
+    learn: learnCases(), accept: acceptCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
 
-  return { maxLevel, blocking, expNext, jobs, monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, skills, vectors, failed };
+  return { maxLevel, blocking, expNext, jobs, monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, skills, quests, vectors, failed };
 })()`;
 
 const profile = mkdtempSync(join(tmpdir(), "mythlore-data-"));

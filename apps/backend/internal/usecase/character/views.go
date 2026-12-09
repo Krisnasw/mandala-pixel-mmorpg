@@ -29,6 +29,8 @@ type PlayView struct {
 	Equipment  json.RawMessage
 	Discovered json.RawMessage
 	Build      json.RawMessage
+	Quests     json.RawMessage
+	Rep        json.RawMessage
 }
 
 func toView(c entities.Character) View {
@@ -38,7 +40,7 @@ func toView(c entities.Character) View {
 
 func toPlayView(c entities.Character) PlayView {
 	v := PlayView{View: toView(c), Exp: c.Exp, Gold: c.Gold, Zone: c.Zone, Inventory: c.Inventory, Equipment: c.Equipment,
-		Discovered: c.Discovered, Build: c.Build}
+		Discovered: c.Discovered, Build: c.Build, Quests: c.Quests, Rep: c.Rep}
 	if c.PosX != nil && c.PosY != nil {
 		v.X, v.Y, v.HasPos = *c.PosX, *c.PosY, true
 	}

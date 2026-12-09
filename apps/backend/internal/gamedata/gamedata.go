@@ -10,6 +10,7 @@ import (
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
 )
 
@@ -118,6 +119,7 @@ type Data struct {
 	Zones    map[string]*Zone       `json:"zones"`
 	Items    *item.Rules            `json:"items"`
 	Skills   *skill.Rules           `json:"skills"`
+	Quests   *quest.Rules           `json:"quests"`
 	Objects  map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
 	Travel   struct {
 		Gated         []string `json:"gated"`         // ct: zones with a minimum level
@@ -162,6 +164,12 @@ func Load(raw []byte) (*Data, error) {
 		return nil, fmt.Errorf("game data: no item rules")
 	}
 	if err := d.Items.Init(); err != nil {
+		return nil, err
+	}
+	if d.Quests == nil {
+		return nil, fmt.Errorf("game data: no quests")
+	}
+	if err := d.Quests.Init(); err != nil {
 		return nil, err
 	}
 	if d.Skills == nil {
@@ -263,6 +271,16 @@ func (d *Data) InTown(zone string, x, y float64) bool {
 		}
 	}
 	return z.Town != nil && math.Hypot(x/TileSize-float64(z.Town.TX), y/TileSize-float64(z.Town.TY)) <= d.Travel.TownRadius
+}
+
+// ObjectByID finds an NPC or interactable of a zone by its client id ("lorekeeper:eldoria").
+func (d *Data) ObjectByID(zone, id string) *Object {
+	for i, o := range d.Objects[zone] {
+		if o.ID == id {
+			return &d.Objects[zone][i]
+		}
+	}
+	return nil
 }
 
 // TeleportCost mirrors the client's Y2: a waykeeper trip costs five gold per minimum level of the target.

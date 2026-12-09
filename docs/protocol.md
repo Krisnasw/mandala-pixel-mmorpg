@@ -42,8 +42,9 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `obj` | `op: "tp", to` \| `op: "recall"` | Travel. `tp`: standing by this zone's waykeeper, to an attuned zone's waykeeper, costs `level[0] × 5` gold, arrives just below it. `recall`: to this region's town (Eldoria from dungeons). Both refused in combat (5 s after a hit) and for zones above your level. |
 | `learn` | `id` (string) | Learn the next rank of a skill or evolution, or pick a talent (`talent.<slot>.<choice>`). Checked with the client's own rule (level, stage, prerequisites, skill points per tier); refusal is `no` with the client's message, success resends `build`. |
 | `respec` | | Refund every skill point (talents kept); free, out of combat only. |
+| `quest` | `op` + `accept {id}`, `abandon {id}`, `turnin {id}`, `talk {npc}` | Quests. Accept and turn-in need the quest giver within reach; accept uses the client's own check (level, class, prerequisites, reputation, max 15 active, 10 dailies a day). `talk` credits "talk" objectives for an NPC you stand by. Turn-in pays EXP, gold, items (refused if the bag can't hold them) and reputation; "always" quests pay reputation only. Class trials raise the class stage. `shop` is refused for now. |
 
-Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, `quest`, …) are ignored until implemented.
+Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, …) are ignored until implemented.
 
 ### Server → client
 
@@ -56,6 +57,8 @@ Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, `quest`, �
 | `loot` | `gold, items` | What a kill gave (auto-collected into the bag). |
 | `build` | `build` | Learned skills after `learn`/`respec` (`{skills: {id: rank}, runes}`). |
 | `disc` | `list` | Attuned waypoints (`wp:<zone>`), sent when you first stand by a waykeeper. |
+| `quests` | `q, prog, rep` | The quest log (`{active: {id: {p, at}}, done: {id: {n, day}}, hist, fs}`), progress per active quest (`{id: [n, …]}`) and reputation (`{faction: points}`). Sent on join and after every change. |
+| `sys` | `cue, text` | A system line in chat with a sound cue (`quest` accepted, `questdone`). |
 | `no` | `why` | A refused action; the client shows `why`. |
 | `chat` | `ch, from, id, text` | A chat line. |
 | `pong` | `c` | Reply to `ping`. |

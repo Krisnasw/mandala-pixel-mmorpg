@@ -44,6 +44,8 @@ type Character struct {
 	Equipment  json.RawMessage `db:"equipment"`
 	Discovered json.RawMessage `db:"discovered"`
 	Build      json.RawMessage `db:"build"`
+	Quests     json.RawMessage `db:"quests"`
+	Rep        json.RawMessage `db:"rep"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -59,4 +61,7 @@ type CharacterProgress struct {
 	Equipment  json.RawMessage // map[slot]item.Item
 	Discovered json.RawMessage // []string
 	Build      json.RawMessage // skill.Build
+	Quests     json.RawMessage // quest.State
+	Rep        json.RawMessage // map[faction]points
+	Stage      int16           // class stage, raised by class trials
 }

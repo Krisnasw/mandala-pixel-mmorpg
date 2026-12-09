@@ -50,6 +50,8 @@ type Character struct {
 	Equipment  []byte // JSON map[slot]item.Item
 	Discovered []byte // JSON []string of waypoint ids
 	Build      []byte // JSON skill.Build
+	Quests     []byte // JSON quest.State
+	Rep        []byte // JSON map[faction]points
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key: the client uses both.
@@ -90,6 +92,8 @@ type Input struct {
 	Base string   `json:"base"`
 	Qty  int      `json:"qty"`
 	By   string   `json:"by"`
+
+	NPC string `json:"npc"` // "quest" talk
 
 	// "obj" operations
 	To string `json:"to"`

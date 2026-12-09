@@ -98,6 +98,7 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 	}
 	p.regen(now, dt)
 	z.w.attune(p)
+	z.w.questVisit(p)
 	z.w.checkPortal(p) // last: it may move the player to another zone
 }
 
@@ -145,6 +146,7 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	by.attacking = false
 	z.w.gainExp(by, progression.KillExp(by.char.Level, m.def.Level, int64(m.def.Exp)))
 	z.w.giveLoot(by, m.def.Level, m.def.Elite)
+	z.w.questKill(by, m.def.ID)
 }
 
 func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
