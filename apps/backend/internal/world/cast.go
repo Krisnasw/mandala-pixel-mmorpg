@@ -171,6 +171,13 @@ func (w *World) checkTarget(p *Player, c *pendingCast) error {
 	if ab.Target != "enemy" {
 		return nil
 	}
+	if v := p.zone.players[c.tid]; v != nil && w.pvpBlock(p, v, w.nowMs()) == "" { // a player the rules let it hit
+		if math.Hypot(v.x-p.x, v.y-p.y) > ab.Range+playerRadius+castRangeSlack {
+			return errOutOfRange
+		}
+		p.target = v.char.ID
+		return nil
+	}
 	m := p.zone.monsters[c.tid]
 	if m == nil || !m.alive() {
 		m = p.zone.nearestMonster(p.x, p.y, ab.Range+40)
@@ -212,13 +219,14 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 		ex, ey = c.ax, c.ay
 	} else if m := z.monsters[c.tid]; m != nil && ab.Target == "enemy" {
 		ex, ey = m.x, m.y
+	} else if v := z.players[c.tid]; v != nil && v != p && ab.Target == "enemy" {
+		ex, ey = v.x, v.y
 	}
 	mul := c.mul
 	var hitIDs []int64
 	if ab.Hit != nil {
 		hitIDs = z.skillTargets(p, c, ex, ey)
 		for i, id := range hitIDs {
-			m := z.monsters[id]
 			share := 1.0
 			if ab.Hit.Splash > 0 && i > 0 {
 				share = ab.Hit.SplashMul
@@ -226,12 +234,19 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 					share = splashMulDef
 				}
 			}
-			z.skillHit(p, m, ab.Hit, hitElement(ab), mul*share, now)
+			if m := z.monsters[id]; m != nil {
+				z.skillHit(p, m, ab.Hit, hitElement(ab), mul*share, now)
+			} else if v := z.players[id]; v != nil {
+				z.skillHitPlayer(p, v, ab.Hit, hitElement(ab), mul*share, now)
+			}
 		}
 	}
 	if ab.Field != nil && ab.Field.Hit != nil { // shortcut: a lingering field hits once, when placed
 		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
 			z.skillHit(p, m, ab.Field.Hit, hitElement(ab), mul, now)
+		}
+		for _, v := range z.playersNear(p, ex, ey, ab.Field.R, 0, now) {
+			z.skillHitPlayer(p, v, ab.Field.Hit, hitElement(ab), mul, now)
 		}
 	}
 	if ab.Heal > 0 || (ab.Field != nil && ab.Field.Heal > 0) {
@@ -251,6 +266,9 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 		var in []int64
 		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
 			in = append(in, m.id)
+		}
+		for _, v := range z.playersNear(p, ex, ey, ab.Field.R, 0, now) {
+			in = append(in, v.char.ID)
 		}
 		w.applyStatuses(p, ab, ab.Field.Status, in, ex, ey, now)
 	}
@@ -311,16 +329,57 @@ func (z *zone) skillTargets(p *Player, c *pendingCast, ex, ey float64) []int64 {
 			out = z.monstersNear(p.x, p.y, ab.Range, 0)
 		}
 	}
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
-	}
 	ids := make([]int64, 0, len(out))
 	for _, m := range out {
 		if !z.inTown(m.x, m.y) {
 			ids = append(ids, m.id)
 		}
 	}
+	players := z.skillPlayers(p, c, ex, ey)              // the PvP rules decide who counts
+	if len(players) > 0 && players[0].char.ID == c.tid { // the primary target is a player: it goes first
+		ids = append([]int64{c.tid}, ids...)
+		players = players[1:]
+	}
+	for _, o := range players {
+		ids = append(ids, o.char.ID)
+	}
+	if limit > 0 && len(ids) > limit {
+		ids = ids[:limit]
+	}
 	return ids
+}
+
+// skillPlayers are the players a skill hit reaches, by the same shapes as monsters; a chain does not
+// jump from a player (shortcut), and the primary target, when it is one, comes first.
+func (z *zone) skillPlayers(p *Player, c *pendingCast, ex, ey float64) []*Player {
+	h, ab := c.ab.Hit, &c.ab
+	now := z.w.nowMs()
+	var out []*Player
+	switch {
+	case h.Cone > 0:
+		ang := math.Atan2(ey-p.y, ex-p.x)
+		if ex == p.x && ey == p.y {
+			ang = facingAngle(p.dir)
+		}
+		for _, o := range z.playersNear(p, p.x, p.y, ab.Range, 0, now) {
+			if math.Abs(angleDiff(math.Atan2(o.y-p.y, o.x-p.x), ang)) <= h.Cone || math.Hypot(o.x-p.x, o.y-p.y) < playerRadius {
+				out = append(out, o)
+			}
+		}
+	case h.AoeSelf > 0:
+		out = z.playersNear(p, p.x, p.y, h.AoeSelf, 0, now)
+	case h.Aoe > 0:
+		out = z.playersNear(p, ex, ey, h.Aoe, c.tid, now)
+	case h.Splash > 0:
+		out = z.playersNear(p, ex, ey, h.Splash, c.tid, now)
+	default:
+		if v := z.players[c.tid]; v != nil && z.w.pvpBlock(p, v, now) == "" {
+			out = []*Player{v}
+		} else if ab.Target == "self" && h.Chain == 0 {
+			out = z.playersNear(p, p.x, p.y, ab.Range, 0, now)
+		}
+	}
+	return out
 }
 
 // monstersNear lists live monsters whose body is within r of a point, nearest first; first, when set,
@@ -396,6 +455,26 @@ func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, el string, mul floa
 		z.damage(m.id, hit, p.char.ID)
 		z.hurtMonster(m, p, hit.Amount, now)
 		z.w.afterHit(p, m, hit.Amount, now)
+	}
+}
+
+// skillHitPlayer is skillHit on a player: the same roll, scaled by the PvP damage factor.
+func (z *zone) skillHitPlayer(p, v *Player, h *skill.Hit, el string, mul float64, now int64) {
+	atk := p.stats.Atk
+	if h.Magic {
+		atk = p.stats.Matk
+	}
+	if h.ExecuteBelow > 0 && v.hp < h.ExecuteBelow*v.stats.MaxHP {
+		mul *= h.ExecuteMul
+	}
+	for range max(1, h.Hits) {
+		if !v.alive() || z.w.pvpBlock(p, v, now) != "" {
+			return
+		}
+		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * v.fx.takeMul(el), Mul: h.Mul * mul,
+			CritPct: p.stats.Crit + h.CritAdd + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
+			v.stats.Def*v.fx.defMul(), z.w.deps.Rand)
+		z.w.hitPlayer(p, v, hit, now)
 	}
 }
 

@@ -35,9 +35,10 @@ cmd/server/config                Config from env + Validate (a bad setting stops
 cmd/server/wiring                composition root: pool, migrations, repository -> usecase -> handler, world loop
 cmd/server/handler               transport: /api/* handlers, /ws upgrade, join handshake, per-connection send queue
 cmd/migrate                      applies pending migrations and exits
-internal/domain/{movement,combat,progression,item,profession}
+internal/domain/{movement,combat,progression,item,profession,pvp}
                                  pure rules: client step/collision ports, damage roll, EXP and levels, items
-                                 (rolls, loot, gear stats, bag); item is checked against client test vectors
+                                 (rolls, loot, gear stats, bag); item is checked against client test vectors;
+                                 pvp is the client's open-PvP rules (who may attack whom, honour, bounty streak)
 internal/usecase/{auth,character,mail,trade}
                                  one file per operation; declares its own ports; returns views, never rows
 internal/world                   the realtime game: players, monsters, AI, 20 Hz snapshots (uses domain rules)
@@ -63,14 +64,15 @@ data/game.json                   exported from the client bundle by tools/extrac
 
 - **One game loop.** `World.Run` ticks every 50 ms (the client's `fixedStep`). Each tick updates players
   (regen, attack swings, walking into range) and monsters (wander, aggro, chase, leash, wind-up and hit, death,
-  respawn), then sends each player one `snap`. Connection goroutines apply inputs under the same mutex.
+  respawn), then sends each player one `snap`. `internal/world/pvp.go` holds the open-PvP flow (attacks on players,
+  kills, honour, bounty, Depths entry); a Depths map is an ordinary zone with `depth` set in `game.json`. Connection goroutines apply inputs under the same mutex.
 - **Same rules as the client.** The client predicts its own movement with `f3`/`h3` and collision `A2` on a
   grid its map generator builds from a seed. The server runs a Go port of those functions on the identical grid
   (exported, not regenerated), so predictions match and corrections are rare.
 - **Data comes from the client.** Class stats per level (the client's `up()`), the EXP curve (`AC()`), monster
   definitions (`fe`), spawn tables (`qr`) and zones (`te` + generated tiles) are read from the running bundle,
   not copied by hand: the runtime values differ from the source (tuning is applied at load).
-- **Persistence.** Level, EXP, gold, position, bag and equipment are saved on leave, level-up, every 30 s and
+- **Persistence.** Level, EXP, gold, position, PvP kills, deaths and honour (columns `pvp_kills`, `pvp_deaths`, `honor`), bag and equipment are saved on leave, level-up, every 30 s and
   on shutdown. Bag and equipment are JSON documents on the character row (read and written whole), as are ascension and life (profession levels, energy, food). Each
   character's writes run one at a time in the order they were queued (`World.persistChar`), so an older snapshot
   never overwrites a newer one. Sending a letter and claiming one commit the letter and that character's

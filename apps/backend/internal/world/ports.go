@@ -80,6 +80,9 @@ type Character struct {
 	Rep        []byte // JSON map[faction]points
 	Asc        []byte // JSON ascension state
 	Life       []byte // JSON life state (professions, energy, food)
+	PvpKills   int64  // open PvP record
+	PvpDeaths  int64
+	Honor      int64
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a

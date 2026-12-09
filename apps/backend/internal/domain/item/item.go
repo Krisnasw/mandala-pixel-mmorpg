@@ -236,21 +236,22 @@ type Drop struct {
 	Items []Item
 }
 
-// Loot mirrors the client's wBe (rate and gold multipliers 1): gold, maybe equipment of about the
-// monster's level, a potion, an upgrade stone, an essence (elites) and a skill scroll.
-func (r *Rules) Loot(rng Rand, level int, elite bool, job string, rage bool) Drop {
+// Loot mirrors the client's wBe: gold (times goldMul), maybe equipment of about the monster's level, a
+// potion, an upgrade stone, an essence (elites) and a skill scroll; every chance is times rate. The
+// Depths pass 1.1 for both; elsewhere both are 1.
+func (r *Rules) Loot(rng Rand, level int, elite bool, job string, rage bool, rate, goldMul float64) Drop {
 	kind := "normal"
 	if elite {
 		kind = "elite"
 	}
 	t := r.LootTables[kind]
-	g := (t.Gold[0] + rng.Float64()*(t.Gold[1]-t.Gold[0])) * float64(level) * r.GoldMul
+	g := (t.Gold[0] + rng.Float64()*(t.Gold[1]-t.Gold[0])) * float64(level) * goldMul * r.GoldMul
 	gold := int64(math.Floor(g))
 	if rng.Float64() < g-math.Floor(g) {
 		gold++
 	}
 	var items []Item
-	if rng.Float64() < t.Equip {
+	if rng.Float64() < t.Equip*rate {
 		var mine []*Def
 		for _, d := range r.equip {
 			if d.usableBy(job) {
@@ -265,21 +266,21 @@ func (r *Rules) Loot(rng Rand, level int, elite bool, job string, rage bool) Dro
 		ilvl := level + int(math.Floor(rng.Float64()*3)) - 1
 		items = append(items, r.Roll(rng, d.ID, ilvl, pick(rng, t.Rar)))
 	}
-	if rng.Float64() < t.Potion {
+	if rng.Float64() < t.Potion*rate {
 		base := "mana_potion"
 		if rage || rng.Float64() < 0.6 {
 			base = "hp_potion"
 		}
 		items = append(items, plain(base, 1))
 	}
-	if rng.Float64() < t.Stone {
+	if rng.Float64() < t.Stone*rate {
 		items = append(items, plain("upgrade_stone", 1))
 	}
-	if elite && rng.Float64() < r.EssenceRate {
+	if elite && rng.Float64() < r.EssenceRate*rate {
 		pool := r.essencesFor(level)
 		items = append(items, plain(pool[int(math.Floor(rng.Float64()*float64(len(pool))))], 1))
 	}
-	if rng.Float64() < r.ScrollChance[kind] {
+	if rng.Float64() < r.ScrollChance[kind]*rate {
 		items = append(items, plain("scroll_random", 1))
 	}
 	return Drop{Gold: gold, Items: items}

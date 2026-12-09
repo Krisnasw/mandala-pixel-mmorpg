@@ -33,17 +33,32 @@ type Portal struct {
 	ToTY int    `json:"toTy"`
 }
 
+// Depth marks a Depths map and names the region above it (the client's `depth: {host}`).
+type Depth struct {
+	Host string `json:"host"`
+}
+
+// Sanctuary is a circle, in tiles, where nobody may be attacked (the client's `sanctuary`).
+type Sanctuary struct {
+	TX int     `json:"tx"`
+	TY int     `json:"ty"`
+	R  float64 `json:"r"`
+}
+
 type Zone struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Kind    string   `json:"kind"`
-	Level   []int    `json:"level"`
-	W       int      `json:"w"`
-	H       int      `json:"h"`
-	Spawn   Tile     `json:"spawn"`
-	Town    *Tile    `json:"town"`
-	Portals []Portal `json:"portals"`
-	Tiles   string   `json:"tiles"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Level []int  `json:"level"`
+	W     int    `json:"w"`
+	H     int    `json:"h"`
+	Spawn Tile   `json:"spawn"`
+	Town  *Tile  `json:"town"`
+	// Depth is set on a Depths map (open PvP): its host region. Sanctuary is the safe circle at its entrance.
+	Depth     *Depth     `json:"depth"`
+	Sanctuary *Sanctuary `json:"sanctuary"`
+	Portals   []Portal   `json:"portals"`
+	Tiles     string     `json:"tiles"`
 
 	grid    []byte
 	blocked *[256]bool
@@ -73,6 +88,39 @@ type Monster struct {
 	RespawnMs  int      `json:"respawnMs"`
 	Pattern    []Attack `json:"pattern"`
 	Boss       any      `json:"boss"`
+
+	// Drop and gold multipliers of a Depths monster (the client's DEPTH_MONSTER); 0 means 1.
+	DropMul, GoldMul float64 `json:"-"`
+}
+
+// DepthMonster mirrors the client's DEPTH_MONSTER: what the Depths add to every monster of their host.
+var DepthMonster = struct {
+	HP, Atk, Exp, Gold, Drop float64
+	Level                    int
+}{HP: 1.6, Atk: 1.35, Level: 3, Exp: 1.1, Gold: 1.1, Drop: 1.1}
+
+// InDepths returns the monster as it spawns in a Depths map: tougher, worth and dropping more. The shared
+// definition is left untouched.
+func (m *Monster) InDepths() *Monster {
+	c := *m
+	c.HP = int(math.Round(float64(m.HP) * DepthMonster.HP))
+	c.Atk = m.Atk * DepthMonster.Atk
+	c.Level = m.Level + DepthMonster.Level
+	c.Exp = int(math.Round(float64(m.Exp) * DepthMonster.Exp))
+	c.GoldMul, c.DropMul = DepthMonster.Gold, DepthMonster.Drop
+	return &c
+}
+
+// Rates are the gold and drop-rate multipliers a kill of this monster applies (1 outside the Depths).
+func (m *Monster) Rates() (gold, drop float64) {
+	gold, drop = m.GoldMul, m.DropMul
+	if gold == 0 {
+		gold = 1
+	}
+	if drop == 0 {
+		drop = 1
+	}
+	return gold, drop
 }
 
 type SpawnArea struct {
@@ -270,10 +318,29 @@ func (d *Data) CanEnter(zone string, level int) string {
 		return "There is no way there"
 	case z.Kind == "dungeon":
 		return "Dungeons are entered from their gate"
+	case z.Depth != nil: // Ene: the Depths open at their host region's minimum level
+		if host := d.Zones[z.Depth.Host]; host != nil && level < host.Level[0] {
+			return fmt.Sprintf("The Depths open at level %d", host.Level[0])
+		}
 	case d.gated[zone] && len(z.Level) > 0 && level < z.Level[0]:
 		return fmt.Sprintf("%s requires level %d", z.Name, z.Level[0])
 	}
 	return ""
+}
+
+// IsDepths reports whether a zone is a Depths map (open PvP).
+func (d *Data) IsDepths(zone string) bool {
+	z := d.Zones[zone]
+	return z != nil && z.Depth != nil
+}
+
+// InSanctuary mirrors the client's sB: within the sanctuary circle of a zone (pixels, tile units inside).
+func (d *Data) InSanctuary(zone string, x, y float64) bool {
+	z := d.Zones[zone]
+	if z == nil || z.Sanctuary == nil {
+		return false
+	}
+	return math.Hypot(x/TileSize-float64(z.Sanctuary.TX), y/TileSize-float64(z.Sanctuary.TY)) <= z.Sanctuary.R
 }
 
 // InTown mirrors the client's dT: inside Eldoria's walls, or within TownRadius tiles of a zone's town

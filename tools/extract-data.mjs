@@ -37,7 +37,7 @@ const COLLECT = `(() => {
     let s = ""; for (const b of m.tiles) s += String.fromCharCode(b);
     const d = m.def;
     zones[id] = { id, name: d.name, kind: d.kind ?? "field", level: d.level, w: m.w, h: m.h, spawn: d.spawn,
-      town: d.town ?? null, sanctuary: d.sanctuary ?? null, safe: d.safe ?? null,
+      town: d.town ?? null, sanctuary: d.sanctuary ?? null, depth: d.depth ?? null, safe: d.safe ?? null,
       portals: d.portals ?? [], tiles: btoa(s) };
   }
   const jobs = {};

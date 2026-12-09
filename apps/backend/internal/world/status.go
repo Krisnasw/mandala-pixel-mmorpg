@@ -222,6 +222,21 @@ func (w *World) applyStatuses(p *Player, a *skill.Ability, list []skill.StatusAp
 		case "enemy":
 			dps := d.Dot * math.Max(p.stats.Atk, p.stats.Matk)
 			for _, id := range hit {
+				if v := z.players[id]; v != nil { // a player hit: weaker statuses (the client's gPe with n.pvp)
+					if !v.alive() || (s.Near > 0 && math.Hypot(v.x-ex, v.y-ey) > s.Near+playerRadius) {
+						continue
+					}
+					if s.Chance > 0 && w.deps.Rand.Float64()*100 >= s.Chance {
+						continue
+					}
+					vpow, vms, vdps := pvpStatus(d, pow, ms, dps)
+					v.fx.add(idx, d, now+int64(vms), s.Stacks, vpow, vdps, p.char.ID, now)
+					v.hpDirty = true
+					if d.Stun {
+						v.cast, v.attacking = nil, false
+					}
+					continue
+				}
 				m := z.monsters[id]
 				if m == nil || !m.alive() || (d.NoBoss && m.def.Boss != nil) {
 					continue
@@ -292,6 +307,29 @@ func (w *World) tickPlayerEffects(p *Player, now int64, dt float64) {
 		p.hp = math.Min(p.stats.MaxHP, p.hp+p.stats.MaxHP*f.pow*dt)
 		p.hpDirty = true
 	}
+	w.tickPlayerDots(p, now)
+}
+
+// tickPlayerDots deals the damage over time other players put on this one. It stops when the rules no
+// longer let the caster hurt it (the sanctuary, town, a mode change) and cannot kill when the caster left.
+func (w *World) tickPlayerDots(p *Player, now int64) {
+	z := p.zone
+	for _, f := range p.fx {
+		if f.dps <= 0 || now < f.nextAt || !p.alive() {
+			continue
+		}
+		f.nextAt += dotTickMs
+		src := z.players[f.src]
+		if src == nil || src == p {
+			continue // the caster left (or it is a self effect): nobody to credit
+		}
+		if w.pvpBlock(src, p, now) != "" {
+			continue
+		}
+		amount := max(1, int(math.Round(f.dps*float64(f.stacks))))
+		z.damage(p.char.ID, combat.Hit{Amount: amount}, f.src)
+		z.hurtPlayerBy(p, amount, now, src)
+	}
 }
 
 // cleanse lifts up to n harmful effects (all when n < 0), lowest status index first.
@@ -326,9 +364,22 @@ func hitElement(ab *skill.Ability) string {
 	return ab.El
 }
 
-// afterHit applies what a landed hit carries: lifesteal (the lifesteal stat, quicken's leech) and venom
-// (a chance to poison).
+// afterHit applies what a landed hit on a monster carries: lifesteal and venom (a chance to poison).
 func (w *World) afterHit(p *Player, m *monster, dmg int, now int64) {
+	if dmg <= 0 || !p.alive() {
+		return
+	}
+	w.leech(p, dmg)
+	if v := p.fx.sum("venom", 1); v > 0 && m.alive() && w.deps.Rand.Float64() < v {
+		if i, d := w.deps.Data.Abilities.Status(venomDot); d != nil {
+			m.fx.add(i, d, now+int64(d.Ms), 1, 0, d.Dot*math.Max(p.stats.Atk, p.stats.Matk), p.char.ID, now)
+			m.hpDirty = true
+		}
+	}
+}
+
+// leech heals the attacker by the lifesteal stat and quicken's leech share of the damage it dealt.
+func (w *World) leech(p *Player, dmg int) {
 	if dmg <= 0 || !p.alive() {
 		return
 	}
@@ -339,11 +390,5 @@ func (w *World) afterHit(p *Player, m *monster, dmg int, now int64) {
 	if leech > 0 && p.hp < p.stats.MaxHP {
 		p.hp = math.Min(p.stats.MaxHP, p.hp+float64(dmg)*leech/100)
 		p.hpDirty = true
-	}
-	if v := p.fx.sum("venom", 1); v > 0 && m.alive() && w.deps.Rand.Float64() < v {
-		if i, d := w.deps.Data.Abilities.Status(venomDot); d != nil {
-			m.fx.add(i, d, now+int64(d.Ms), 1, 0, d.Dot*math.Max(p.stats.Atk, p.stats.Matk), p.char.ID, now)
-			m.hpDirty = true
-		}
 	}
 }

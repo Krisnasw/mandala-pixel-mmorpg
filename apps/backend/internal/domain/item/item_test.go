@@ -130,7 +130,7 @@ func TestLootMatchesClient(t *testing.T) {
 	r, v := rules(t), load(t)
 	for i, c := range v.Loots {
 		p := &tape{t: t, vals: c.Tape}
-		got := r.Loot(p, c.Level, c.Elite, c.Job, rage[c.Job])
+		got := r.Loot(p, c.Level, c.Elite, c.Job, rage[c.Job], 1, 1)
 		p.done()
 		if got.Gold != c.Out.Gold || len(got.Items) != len(c.Out.Items) {
 			t.Fatalf("loot %d: got %+v want %+v", i, got, c.Out)

@@ -57,8 +57,14 @@ func (w *World) transfer(p *Player, zoneID string, x, y float64) {
 	if z == nil {
 		return
 	}
+	old := p.zone
 	delete(p.zone.players, p.char.ID)
 	p.zone.forget(p.char.ID)
+	if p.bounty { // a bounty only stands inside its Depths map
+		p.bounty, p.streak = false, 0
+		old.sendBounty()
+	}
+	p.depthTo, p.tagUntil = nil, 0
 	p.zone = z
 	z.players[p.char.ID] = p
 	p.x, p.y, p.moved = x, y, true
@@ -66,6 +72,7 @@ func (w *World) transfer(p *Player, zoneID string, x, y float64) {
 	p.attacking, p.target = false, 0
 	p.onPortal = z.def.PortalAt(x, y) != nil // arriving on a portal must not bounce straight back
 	w.send(p.conn, w.welcome(p))
+	w.sendBountyTo(p)
 	w.save(p.char.ID, p.progress())
 }
 
@@ -87,6 +94,16 @@ func (w *World) checkPortal(p *Player) {
 	}
 	if why := w.deps.Data.CanEnter(pt.To, p.char.Level); why != "" {
 		w.refuse(p, errors.New(why))
+		return
+	}
+	if p.tagUntil > w.nowMs() && p.zone.def.Depth != nil { // the client's pvpNoLeave
+		w.refuse(p, errNoLeavePvp)
+		return
+	}
+	if w.deps.Data.IsDepths(pt.To) { // the Depths are open PvP: ask first, travel on "depth enter"
+		ask := *pt
+		p.depthTo = &ask
+		w.send(p.conn, map[string]any{"t": "depthask", "zone": pt.To, "level": w.deps.Data.Zones[w.deps.Data.Zones[pt.To].Depth.Host].Level[0]})
 		return
 	}
 	w.transfer(p, pt.To, gamedata.TileCenter(pt.ToTX), gamedata.TileCenter(pt.ToTY))
@@ -136,6 +153,8 @@ func (w *World) teleport(p *Player, to string) error {
 		return errInCombat
 	case to == p.zone.def.ID:
 		return errAlreadyThere
+	case p.tagUntil > now:
+		return errNoLeavePvp
 	}
 	here := d.Object(p.zone.def.ID, "waykeeper")
 	if here == nil || math.Hypot(here.X-p.x, here.Y-p.y) > waykeeperReach {
@@ -166,6 +185,9 @@ func (w *World) teleport(p *Player, to string) error {
 func (w *World) recall(p *Player) error {
 	if !p.alive() {
 		return errDead
+	}
+	if p.zone.def.Depth != nil {
+		return errNoRecallPvp
 	}
 	if p.inCombat(w.nowMs()) {
 		return errInCombat

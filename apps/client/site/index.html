@@ -2192,6 +2192,12 @@
   .maplist .mapitem.locked { opacity: .6; } .maplist .mapitem.locked .mn { color: var(--dim); }
   .maplist .mapitem.here .mn { color: #ffe08a; } .maplist .mapitem.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
   .maplist .mapitem.rec { border-left: 2px solid #5fd35a; }
+  /* zone colours (Albion style, 2026-12-09): blue = starter lands (T1), yellow = other regions (no open PvP), black = the Depths (open PvP) */
+  .worldchart .node.zc-blue { --zc: #4a9bff; } .worldchart .node.zc-yellow { --zc: #e8c440; } .worldchart .node.zc-black { --zc: #141018; }
+  .worldchart .node[class*="zc-"] { outline: 2px solid var(--zc); outline-offset: 2px; }
+  .worldchart .node.zc-black { outline-color: #141018; box-shadow: 0 0 0 1px #e0604a, 0 0 0 5px #e0604a55, 0 2px 3px rgba(0,0,0,.6); }
+  .maplist .mapitem.zc-blue { --zc: #4a9bff; } .maplist .mapitem.zc-yellow { --zc: #e8c440; } .maplist .mapitem.zc-black { --zc: #e0604a; }
+  .maplist .mapitem[class*="zc-"] { background-image: linear-gradient(90deg, var(--zc) 0 3px, transparent 3px); }
   @media (max-width: 760px) { .worldwrap { grid-template-columns: minmax(0, 1fr); } .maplist ol { max-height: 180px; } }
 
   /* skill menu (2026-11-25): what can be learned at a glance; a blocked button still explains itself when clicked */
