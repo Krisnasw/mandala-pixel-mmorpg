@@ -354,14 +354,14 @@ func TestMailClaimFailureTakesItBack(t *testing.T) {
 	}
 }
 
-func TestPersistRunsACharactersWritesInOrder(t *testing.T) {
+func TestPersistCharRunsWritesInOrder(t *testing.T) {
 	w, _, _ := setup(t)
 	gate := make(chan struct{})
 	var mu sync.Mutex
 	var order []int
 	w.mu.Lock()
 	for i := range 3 {
-		w.persist(7, func(context.Context) func() {
+		w.persistChar(7, func(context.Context) func() {
 			if i == 0 {
 				<-gate // a slow first write must not be overtaken
 			}

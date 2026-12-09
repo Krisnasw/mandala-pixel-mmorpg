@@ -72,7 +72,7 @@ data/game.json                   exported from the client bundle by tools/extrac
   not copied by hand: the runtime values differ from the source (tuning is applied at load).
 - **Persistence.** Level, EXP, gold, position, bag and equipment are saved on leave, level-up, every 30 s and
   on shutdown. Bag and equipment are JSON documents on the character row (read and written whole). Each
-  character's writes run one at a time in the order they were queued (`World.persist`), so an older snapshot
+  character's writes run one at a time in the order they were queued (`World.persistChar`), so an older snapshot
   never overwrites a newer one. Sending a letter and claiming one commit the letter and that character's
   snapshot in one transaction (the `mail` usecase), so a crash cannot lose or double attachments; a letter
   that fails to send is returned (into the bag, or as a "Returned mail" letter from the Post Office).

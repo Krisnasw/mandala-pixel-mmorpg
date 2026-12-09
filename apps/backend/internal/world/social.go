@@ -285,7 +285,7 @@ func (w *World) claimMail(p *Player, mailID int64) {
 	p.mail[i].Claimed = true
 	w.sendInv(p)
 	id, snap, mb := p.char.ID, p.progress(), w.deps.Mail
-	w.persist(id, func(ctx context.Context) func() {
+	w.persistChar(id, func(ctx context.Context) func() {
 		err := mb.Claim(ctx, id, mailID, snap)
 		return func() {
 			if err == nil {
@@ -413,7 +413,7 @@ func (w *World) sendMail(p *Player, in Input) error {
 			m := entities.Mail{ToID: c.ID, FromID: &from, FromName: q.char.Name, Subject: subject, Body: in.Body,
 				Gold: afterFee(in.Gold), Items: raw, CreatedAt: w.deps.Now()}
 			snap, mb := q.progress(), w.deps.Mail
-			w.persist(id, func(ctx context.Context) func() {
+			w.persistChar(id, func(ctx context.Context) func() {
 				err := mb.Send(ctx, m, snap)
 				return func() {
 					if err != nil {
@@ -450,7 +450,7 @@ func (w *World) returnMail(id int64, items []item.Item, cost int64) {
 	m := entities.Mail{ToID: id, FromName: "Post Office", Subject: "Returned mail",
 		Body: "Your letter could not be delivered.", Gold: cost, Items: raw, CreatedAt: w.deps.Now()}
 	st := w.deps.Social
-	w.persist(id, func(ctx context.Context) func() {
+	w.persistChar(id, func(ctx context.Context) func() {
 		if err := st.SendMail(ctx, m); err != nil {
 			w.deps.Log.Printf("world: return mail to %d (%d gold, %s): %v", id, cost, raw, err)
 			return nil

@@ -26,6 +26,7 @@ type Deps struct {
 	Progress progressStore
 	Social   socialStore
 	Mail     mailer
+	Guilds   guildStore
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger
@@ -46,12 +47,18 @@ type World struct {
 	invites  map[int64]invite // by invited character id
 
 	tradeInvites map[int64]invite
+
+	guilds       map[int64]*guild
+	guildSeq     int64
+	guildOfChar  map[int64]int64  // character id -> guild id, members only
+	guildInvites map[int64]invite // invite.party holds the guild id
+	wq           writeQueue
 }
 
 func New(d Deps) *World {
-	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, writes: map[int64][]func(context.Context) func(){},
-		parties: map[int64]*party{},
-		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}}
+	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
+		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
+		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }
@@ -112,7 +119,7 @@ func (w *World) saveAll() {
 
 // save persists a copy taken under the lock, after every write already queued for the character.
 func (w *World) save(id int64, p entities.CharacterProgress) {
-	w.persist(id, func(ctx context.Context) func() {
+	w.persistChar(id, func(ctx context.Context) func() {
 		if err := w.deps.Progress.SaveProgress(ctx, id, p, w.deps.Now()); err != nil {
 			w.deps.Log.Printf("world: save character %d: %v", id, err)
 		}
@@ -120,21 +127,21 @@ func (w *World) save(id int64, p entities.CharacterProgress) {
 	})
 }
 
-// persist queues a write for one character; writes run off the lock, one at a time, in the order they
+// persistChar queues a write for one character; writes run off the lock, one at a time, in the order they
 // were queued, so an older snapshot never lands after a newer one. Call it under the lock, right after
 // taking the snapshot. The func a write returns (if any) runs under the lock.
-func (w *World) persist(id int64, write func(ctx context.Context) func()) {
+func (w *World) persistChar(id int64, write func(ctx context.Context) func()) {
 	w.saves.Add(1)
 	w.writeMu.Lock()
 	q, draining := w.writes[id]
 	w.writes[id] = append(q, write)
 	w.writeMu.Unlock()
 	if !draining {
-		go w.drain(id)
+		go w.drainChar(id)
 	}
 }
 
-func (w *World) drain(id int64) {
+func (w *World) drainChar(id int64) {
 	for {
 		w.writeMu.Lock()
 		q := w.writes[id]
