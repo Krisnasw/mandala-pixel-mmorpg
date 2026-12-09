@@ -40,11 +40,13 @@ type World struct {
 	parties  map[int64]*party
 	partySeq int64
 	invites  map[int64]invite // by invited character id
+
+	tradeInvites map[int64]invite
 }
 
 func New(d Deps) *World {
 	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
-		invites: map[int64]invite{}}
+		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }

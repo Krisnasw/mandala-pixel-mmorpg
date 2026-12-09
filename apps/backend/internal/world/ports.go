@@ -112,6 +112,7 @@ type Input struct {
 	Stat string  `json:"stat"` // "asc" mastery
 	Name string  `json:"name"` // "asc" loadout save, "party" invite by name
 	Mode string  `json:"mode"` // "party" loot mode
+	Gold int64   `json:"gold"` // "trade" gold offered, "mail" gold sent
 	El   *string `json:"el"`   // "inv" buyrune, "rune" (null clears the slot)
 
 	// "obj" operations

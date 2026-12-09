@@ -60,8 +60,9 @@ type Player struct {
 	cleanseAt  int64   // next purity cleanse
 	party      int64   // party id, 0 when solo
 	allyTarget int64   // the party member an "ally" skill was aimed at
-	combo      int     // combo steps done
-	comboAt    int64   // when the last combo step was cast
+	trade      *trade
+	combo      int   // combo steps done
+	comboAt    int64 // when the last combo step was cast
 	quests     quest.State
 	rep        map[string]int // faction reputation
 	asc        ascState
@@ -182,6 +183,10 @@ func (w *World) Leave(p *Player) {
 
 func (w *World) leaveLocked(p *Player) {
 	delete(w.invites, p.char.ID)
+	delete(w.tradeInvites, p.char.ID)
+	if p.trade != nil {
+		w.endTrade(p.trade)
+	}
 	delete(w.players, p.char.ID)
 	if pt := w.partyOf(p); pt != nil { // stays listed as offline; the party ends when nobody is online
 		online := slices.DeleteFunc(slices.Clone(pt.members), func(id int64) bool { return w.players[id] == nil })
@@ -232,6 +237,8 @@ func (w *World) Handle(p *Player, in Input) {
 		}
 	case "party":
 		w.partyOp(p, in)
+	case "trade":
+		w.tradeOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":

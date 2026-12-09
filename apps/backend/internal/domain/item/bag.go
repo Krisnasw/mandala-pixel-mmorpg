@@ -2,6 +2,8 @@ package item
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -212,4 +214,9 @@ func (b *Bag) TakeBase(base string, qty int) error {
 		i++
 	}
 	return nil
+}
+
+// Clone copies the bag so a multi-step change can be tried and dropped if any step fails.
+func (b *Bag) Clone() Bag {
+	return Bag{Inv: slices.Clone(b.Inv), Eq: maps.Clone(b.Eq)}
 }
