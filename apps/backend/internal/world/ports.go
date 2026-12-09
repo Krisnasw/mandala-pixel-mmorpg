@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
-	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
-	marketuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 	tradeuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
@@ -48,22 +46,6 @@ type mailer interface {
 	Claim(ctx context.Context, to, id int64, recipient entities.CharacterProgress) error
 }
 
-// marketeer is the auction house (the market usecase): each call that moves gold or items commits the market
-// rows and the character's progress together; the world calls it off the lock.
-type marketeer interface {
-	List(ctx context.Context, in marketuc.ListInput) (marketuc.Listing, error)
-	Buy(ctx context.Context, in marketuc.BuyInput) (marketuc.Sale, error)
-	Cancel(ctx context.Context, seller, id int64) (marketuc.Claim, error)
-	Collect(ctx context.Context, in marketuc.CollectInput) error
-	Refund(ctx context.Context, char, gold int64, items []item.Item) error
-	Claims(ctx context.Context, char int64) ([]marketuc.Claim, error)
-	Search(ctx context.Context, char int64, q marketuc.Query) (marketuc.Page, error)
-	History(ctx context.Context, char int64) ([]marketuc.HistoryRow, error)
-	Fair(ctx context.Context, it item.Item) (marketuc.Fair, error)
-	Stats(ctx context.Context) (marketuc.Stats, error)
-	Sweep(ctx context.Context) (int, error)
-}
-
 // Rand is the world's randomness (math/rand/v2 in production, seeded in tests).
 type Rand interface {
 	Float64() float64
@@ -97,16 +79,6 @@ type Character struct {
 	Rep        []byte // JSON map[faction]points
 	Asc        []byte // JSON ascension state
 	Life       []byte // JSON life state (professions, energy, food)
-}
-
-// marketQueryIn is the search a list, buy, cancel or collect asks to see the result of.
-type marketQueryIn struct {
-	Mine   bool   `json:"mine"`
-	Text   string `json:"text"`
-	Cat    string `json:"cat"`
-	MinRar int    `json:"minRar"`
-	Sort   string `json:"sort"`
-	Page   int    `json:"page"`
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
@@ -186,16 +158,6 @@ type Input struct {
 	Ilvl   int      `json:"ilvl"`   // forge: gear level
 	Stats  []string `json:"stats"`  // forge: sub-stats in pick order
 	Proofs int      `json:"proofs"` // forge: proofs offered
-
-	// "eco" (the banker's auction house): search filters, list price and duration, and the query to echo back
-	Cat    string         `json:"cat"`
-	MinRar int            `json:"minRar"`
-	Sort   string         `json:"sort"`
-	Page   int            `json:"page"`
-	Mine   bool           `json:"mine"`
-	Price  int64          `json:"price"`
-	Hours  int            `json:"hours"`
-	Q      *marketQueryIn `json:"q"`
 
 	// "mail" send (the recipient's name is "to", shared with "obj")
 	Subject string   `json:"subject"`

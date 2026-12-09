@@ -35,11 +35,10 @@ cmd/server/config                Config from env + Validate (a bad setting stops
 cmd/server/wiring                composition root: pool, migrations, repository -> usecase -> handler, world loop
 cmd/server/handler               transport: /api/* handlers, /ws upgrade, join handshake, per-connection send queue
 cmd/migrate                      applies pending migrations and exits
-internal/domain/{movement,combat,progression,item,profession,market}
+internal/domain/{movement,combat,progression,item,profession}
                                  pure rules: client step/collision ports, damage roll, EXP and levels, items
-                                 (rolls, loot, gear stats, bag), the market's price limits; item and market are
-                                 checked against client test vectors
-internal/usecase/{auth,character,mail,trade,market}
+                                 (rolls, loot, gear stats, bag); item is checked against client test vectors
+internal/usecase/{auth,character,mail,trade}
                                  one file per operation; declares its own ports; returns views, never rows
 internal/world                   the realtime game: players, monsters, AI, 20 Hz snapshots (uses domain rules)
 internal/gamedata                static catalog loaded from data/game.json (zones, monsters, spawns, stats, EXP)
@@ -79,16 +78,6 @@ data/game.json                   exported from the client bundle by tools/extrac
   that fails to send is returned (into the bag, or as a "Returned mail" letter from the Post Office). A
   finished trade saves both players in one transaction (the `trade` usecase), queued in both players' write
   queues at once (`World.persistPair`).
-- **Auction house.** Listings and claims live in Postgres (`market_listings`, `market_claims`). Money and items
-  reach a character only as claims, collected at a banker, and leave one only inside a listing or a purchase. The
-  `market` usecase commits every market change together with the character's saved bag and gold: listing and
-  buying reserve under the lock (the item or the price is taken out of memory first), the usecase writes the
-  rows and the snapshot in one transaction from the player's write queue, and a failed write puts the
-  reservation back (into the bag, else into the claims, which is also where it goes if the player left). A
-  purchase closes the listing with a conditional update, so of two buyers racing only one wins; it queues the
-  seller's proceeds and the buyer's item as claims, and the world then collects the item (`deliver`: claims are
-  deleted with the snapshot, and a failed commit takes the additions back). Listings that ran out are closed
-  lazily on every market read and by a 30 s sweep, their items going to the seller's claims.
 
 ## Source vs served files
 

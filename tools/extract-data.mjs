@@ -19,9 +19,9 @@ const HOOK = "function I0(e){";
 const EXPOSE = "window.__ml={zone:(z)=>I0(z),te:()=>te,qr:()=>qr,fe:()=>fe,Ve:()=>Ve,up:(j,l,w)=>up(j,l,w),AC:(l)=>AC(l),G4:()=>G4,du:()=>du," +
   "items:()=>({list:Go,stats:Cm,aff:Yh,affRange:B5,rarMul:Pz,affCount:wT,slotMul:gle,affSlotMul:ple,round2:cBe," +
   "upMul:yle,divine:Tc,setFrom:Wz,maxIlvl:Oz,slots:$r,loot:H5,goldMul:x3,scrollChance:TT,potions:xT,potionCdMs:vl," +
-  "rageFromPotion:Iz,bagSize:Bd,sets:fle,merchantRange:Dz,essenceChance:_T,mountFly:Object.entries(cs).filter(([,m])=>m.fly).map(([k])=>k)," +
+  "rageFromPotion:Iz,bagSize:Bd,sets:fle,merchantRange:Dz,essenceChance:_T," +
   "essences:{always:AT,banded:Lz.map((i)=>({id:i,band:on[i.slice(4)].band}))}}),vr:(z)=>vr(z),y3:(r,b,l,n)=>y3(r,b,l,n)," +
-  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),quests:()=>JSON.parse(JSON.stringify(em)),abilities:()=>JSON.parse(JSON.stringify(vc.map(({fx,...k})=>k))),statuses:()=>JSON.parse(JSON.stringify(Fn)),abilityRules:()=>({elements:BPe,asc:{level:yo,stage:j4,milestones:k2,paths:MR.map(e=>({id:e.id,job:e.job,name:e.name,ult:e.ult,mul:e.mul??{},add:e.add??{}})),masteryStats:d5,masteryPer:S8,ultMax:mp,ultPerHit:g7e,ultPerHurt:b7e,ultPerKill:k7e},fusionLevel:Wu,fusionRuneLevel:yc,classRuneJobs:foe,runeShop:Tx,runeMaxLevel:B0,runeXpPerCast:IPe,runeLevelScale:OC,runeXp:Array.from({length:B0+1},(_,i)=>Y4(i)),rankScale:BC,gcdMs:dW,clericHeal:iW,stageLevels:Am,ragePerHit:lPe,ragePerHitTaken:uPe,combatTimeoutMs:U8}),awakened:(id,b)=>{const d=IR(pC(Ft[id],b));const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},awakenKinds:()=>C7e,combos:()=>({list:JSON.parse(JSON.stringify(toe)),level:v8,windowMs:x8}),auras:()=>({list:JSON.parse(JSON.stringify(y5)),range:aW,tickMs:PPe}),awakenCost:{essence:db},life:()=>({empty:JSON.parse(JSON.stringify(fce())),profs:G9,maxLevel:tw,mats:ci,recipes:Fde,forge:$b,foods:Kh,proof:Ap}),effective:(id,b)=>{const d=pC(Ft[id],b);const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},questRules:()=>({maxActive:mx,dailyMax:nf,repTiers:zl,repCap:I_,factions:D_}),J2:(q,st,l,rep,now,job)=>J2(js[q],st,l,rep,now,job),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,nodeTier:q2,nodeCdMs:iq,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),Rq:(i)=>Rq(i),Wq:(i)=>Wq(i),MRe:(i,m)=>MRe(i,m),sL:(i)=>sL(i),eV:(b)=>eV(b),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s),autoDefaults:()=>PLe({})};";
+  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),quests:()=>JSON.parse(JSON.stringify(em)),abilities:()=>JSON.parse(JSON.stringify(vc.map(({fx,...k})=>k))),statuses:()=>JSON.parse(JSON.stringify(Fn)),abilityRules:()=>({elements:BPe,asc:{level:yo,stage:j4,milestones:k2,paths:MR.map(e=>({id:e.id,job:e.job,name:e.name,ult:e.ult,mul:e.mul??{},add:e.add??{}})),masteryStats:d5,masteryPer:S8,ultMax:mp,ultPerHit:g7e,ultPerHurt:b7e,ultPerKill:k7e},fusionLevel:Wu,fusionRuneLevel:yc,classRuneJobs:foe,runeShop:Tx,runeMaxLevel:B0,runeXpPerCast:IPe,runeLevelScale:OC,runeXp:Array.from({length:B0+1},(_,i)=>Y4(i)),rankScale:BC,gcdMs:dW,clericHeal:iW,stageLevels:Am,ragePerHit:lPe,ragePerHitTaken:uPe,combatTimeoutMs:U8}),awakened:(id,b)=>{const d=IR(pC(Ft[id],b));const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},awakenKinds:()=>C7e,combos:()=>({list:JSON.parse(JSON.stringify(toe)),level:v8,windowMs:x8}),auras:()=>({list:JSON.parse(JSON.stringify(y5)),range:aW,tickMs:PPe}),awakenCost:{essence:db},life:()=>({empty:JSON.parse(JSON.stringify(fce())),profs:G9,maxLevel:tw,mats:ci,recipes:Fde,forge:$b,foods:Kh,proof:Ap}),effective:(id,b)=>{const d=pC(Ft[id],b);const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},questRules:()=>({maxActive:mx,dailyMax:nf,repTiers:zl,repCap:I_,factions:D_}),J2:(q,st,l,rep,now,job)=>J2(js[q],st,l,rep,now,job),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,nodeTier:q2,nodeCdMs:iq,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s),autoDefaults:()=>PLe({})};";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const bundle = readFileSync(`${ROOT}apps/client/site/app/app.js`, "utf8");
@@ -182,25 +182,8 @@ const COLLECT = `(() => {
     }
     return out;
   }
-  // The market's pricing rules (Rq tier, Wq floor, MRe ceiling at the default multiplier, sL rare, eV category)
-  // on rolled gear and one stack of every other catalog item (dishes, materials, pets...), at a few levels.
-  function marketCases() {
-    const out = [];
-    const add = (item) => out.push({ item, tier: ml.Rq(item), floor: ml.Wq(item), ceil: ml.MRe(item, 20), rare: ml.sL(item), cat: ml.eV(item.base) });
-    for (const r of rolls) add(r.item);
-    for (const d of it.list) {
-      if (d.kind === "equip") continue;
-      for (const ilvl of [1, 60]) add({ base: d.id, rar: 0, ilvl, aff: [], up: 0, qty: 1 });
-    }
-    const gearBases = equip.filter((_, i) => i % 9 === 0);
-    for (const d of gearBases) for (const [rar, ilvl, up] of [[2, 50, 0], [4, 49, 3], [4, 50, 0], [5, 120, 5], [6, 200, 10], [6, 1, 0]]) {
-      add({ base: d.id, rar, ilvl, aff: [], up, qty: 1 });
-    }
-    add({ base: "nope", rar: 0, ilvl: 1, aff: [], up: 0, qty: 1 });
-    return out;
-  }
   const quests = { ...ml.questRules(), list: ml.quests() };
-  const vectors = { market: marketCases(), rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
+  const vectors = { rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
     learn: learnCases(), effective: effectiveCases(), awaken: awakenCases(), accept: acceptCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
 
   const life = ml.life();

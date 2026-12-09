@@ -30,8 +30,6 @@ type Def struct {
 	Stats  map[string][2]float64 `json:"stats"` // stat -> [base, per item level]
 	Stack  int                   `json:"stack"`
 	FixRar *int                  `json:"fixRar"`
-	Ref    string                `json:"ref"`   // pet or mount: the companion it grants
-	PTier  int                   `json:"ptier"` // pet tier
 	Unique *struct {
 		Rar int    `json:"rar"`
 		Set string `json:"set"`
@@ -100,7 +98,6 @@ type Rules struct {
 	Sets           []string                            `json:"sets"`           // fle
 	MerchantRange  float64                             `json:"merchantRange"`  // Dz
 	Merchants      map[string][]struct{ X, Y float64 } `json:"merchants"`
-	MountFly       []string                            `json:"mountFly"` // companion refs of flying mounts (cs[ref].fly)
 
 	byID  map[string]*Def
 	equip []*Def // _z: lootable equipment, catalog order

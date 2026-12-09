@@ -10,7 +10,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 | **M2** | Items: inventory, equipment (stats from gear), gold, loot drops, potions, shop. Starter kit: class weapon worn, 3 health potions. Later: upgrades, dismantle, sets bonuses, Divine items, sigils, souls, the market. | Done |
 | **M3** | All zones: portals and zone changes, towns, NPCs and dialogue, quests and the tutorial chain. Done: portals between all 58 zones (level gates), waykeeper attunement and travel, recall, safe towns, quests (all 547 from the client: talk, visit, kill, loot objectives; rewards, reputation, class trials raising the stage). | Done |
 | **M4** | Skill book (learn, talents, reset); casting skills (cost, cooldowns, cast times, rank and evolution scaling, areas, cones, chains, splash, heals, taunt); status effects; barriers and mana shield; movement skills and knockback; runes and fusions (buy at the rune merchant, slots, casting, rune XP and levels); mana regen and rage; auto-hunt (client-side, level 3). Ascension paths (stat bonus per milestone), ultimates (charge gauge), mastery and awakening. Auras, proc runes (attack and signature skill), and the client's status table (might, enfeeble, fortify, sunder, expose, focus, ferocity, swiftness, quicken, clarity, mana flow, thorns). Combos with finishers and their procs, skill loadouts. Dodge and evasion, lifesteal, venom, elemental weakness, cleanse (skills and the purity aura). | Done |
-| **M5** | Parties (invite, accept, leave, kick, promote, finder, party chat, loot modes; shared kill EXP and quest kills within 640 px; ally heals, ally and party statuses and auras reach members). Trade between two nearby players (both confirm, 5% fee on gold). Friends (requests, presence, where) and mail (gold and item attachments, postage) in Postgres. Guilds (found, finder, apply or invite, ranks, kick, transfer, disband, message of the day, guild chat), kept in Postgres. The auction house at every town banker (list, buy, cancel, search, collect, history, fair price, 20% tax paid by the seller, claims at the banker). Still to come: guild bank, buildings, tiers and shop; dungeons, world bosses, PvP. | In progress |
+| **M5** | Parties (invite, accept, leave, kick, promote, finder, party chat, loot modes; shared kill EXP and quest kills within 640 px; ally heals, ally and party statuses and auras reach members). Trade between two nearby players (both confirm, 5% fee on gold). Friends (requests, presence, where) and mail (gold and item attachments, postage) in Postgres. Guilds (found, finder, apply or invite, ranks, kick, transfer, disband, message of the day, guild chat), kept in Postgres. Still to come: guild bank, buildings, tiers and shop; market; dungeons, world bosses, PvP. | In progress |
 
 ## Current limits
 
@@ -34,11 +34,4 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 - Mail is atomic per letter, but a claim whose transaction fails after the recipient logged off is only
   logged (their logout save already holds the attachments). A trade whose transaction fails stays done in
   memory and is saved one player at a time afterwards.
-- Market: only the listing, buying, cancelling, claims, expiry, history and price guide work. Not implemented: the bank
-  (deposit, withdraw and its log), the weekly gift limits (`xfer`: rare-item caps, holds, over-fair warnings), the
-  festival, prize pool and treasury (the tax panel shows the real tax totals and zeros), and the listing fee
-  (rates are `feePct: 0`). Sigil stages and soul levels are not part of the backend's items, so sigils price as
-  stage 1 and are never "rare". `price_asc` and `price_desc` sort by a listing's total price, not per unit. A
-  failed collect after the player left is only logged (their logout save already holds the delivery), as for mail;
-  a re-login within the few milliseconds of an unfinished market write can see the pre-write bag.
 - Every monster in a zone is visible to every player in it (no interest management).

@@ -5,7 +5,6 @@ package wire
 import (
 	"time"
 
-	domain "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/market"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/pkg/password"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/persistence"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
@@ -13,7 +12,6 @@ import (
 	gamerepo "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
-	marketuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
@@ -49,13 +47,4 @@ func Trade(db *sqldb.DB) (*trade.UseCase, error) {
 		return nil, err
 	}
 	return trade.New(p, time.Now), nil
-}
-
-// Market builds the auction house usecase (listings, purchases, claims) on the game repository.
-func Market(db *sqldb.DB, rules *domain.Rules) (*marketuc.UseCase, error) {
-	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) marketuc.Repos { return gamerepo.New(tx) })
-	if err != nil {
-		return nil, err
-	}
-	return marketuc.New(p, rules, time.Now), nil
 }

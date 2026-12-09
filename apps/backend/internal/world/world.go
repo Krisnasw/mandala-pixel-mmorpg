@@ -27,7 +27,6 @@ type Deps struct {
 	Social   socialStore
 	Mail     mailer
 	Trades   trader
-	Market   marketeer
 	Guilds   guildStore
 	Now      func() time.Time
 	Rand     Rand
@@ -84,10 +83,8 @@ func (w *World) zone(id string) *zone {
 func (w *World) Run(ctx context.Context) {
 	tick := time.NewTicker(movement.TickMs * time.Millisecond)
 	save := time.NewTicker(saveEvery)
-	sweep := time.NewTicker(marketSweepEvery)
 	defer tick.Stop()
 	defer save.Stop()
-	defer sweep.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -100,8 +97,6 @@ func (w *World) Run(ctx context.Context) {
 			w.mu.Unlock()
 		case <-save.C:
 			w.saveAll()
-		case <-sweep.C:
-			w.sweepMarket()
 		}
 	}
 }
