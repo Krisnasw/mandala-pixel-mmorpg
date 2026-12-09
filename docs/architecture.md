@@ -49,6 +49,8 @@ Realtime: one WebSocket at `/ws` carrying framed game messages. The local server
 
 ## Known gaps
 
-- `site/` lacks `heroworker.js`, `clock.js`, `sw.js`, `icon-512.png`, `icon-maskable.png`, which the client and
-  manifest reference. They exist in `src/` / `capture/`; until copied, those requests 404 locally.
-- `site/app/app.deob.js` is identical to the minified bundle; the real readable bundle is `src/app.js` (or `capture/app.deob.js`).
+- `site/` has no `sw.js` on purpose: it would pin `/ref/*` art in a cache that never refreshes while you edit art.
+  The client's `register()` failure is caught, so `/sw.js` 404s harmlessly locally.
+- `heroworker.js` and `clock.js` are plain copies of `src/` (without `heroworker.js` heroes don't render).
+  `node scripts/check-site.mjs` fails if a referenced file is missing or a worker drifts from `src/`.
+- `icon-512.png` and `icon-maskable.png` are generated from `icon-192.png` (not production art).

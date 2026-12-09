@@ -1,6 +1,6 @@
 # Workflow: run and verify locally
 
-1. `node --check server.mjs`
+1. `node --check server.mjs && node scripts/check-site.mjs`
 2. Start: `PORT=8080 node server.mjs` (add `UPSTREAM=...` for a non-production backend).
 3. Smoke checks:
    - `curl -sI http://127.0.0.1:8080/` → `200`, `text/html`

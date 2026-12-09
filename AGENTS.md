@@ -16,9 +16,10 @@ MYTH LORE browser MMORPG client + zero-dependency local server (`server.mjs`) th
 ```sh
 node server.mjs                       # run locally on :8080 against production backend
 node --check server.mjs               # syntax check
+node scripts/check-site.mjs           # every file the client references exists in site/
 ```
 
-There is no test suite or build step yet.
+There is no test suite or build step yet; run `scripts/check-site.mjs` after touching `site/` or `src/`.
 
 ## Rules
 

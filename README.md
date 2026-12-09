@@ -22,6 +22,7 @@ Open the printed URL. Accounts, characters and the world come from the `UPSTREAM
 | `site/` | The client that is served: `index.html`, `app/app.js` (bundle), `audio/`, `ref/` (sprites), PWA manifest. |
 | `src/` | Readable (beautified) copies of `app.js`, `heroworker.js`, `clock.js`. |
 | `capture/` | Reference snapshot of a production build (bundle, sourcemap, service worker, screenshots). Read-only. |
+| `scripts/check-site.mjs` | Fails if `site/` misses a file the client references or a worker drifts from `src/`. |
 | `docs/` | Architecture, infrastructure and code guide. |
 | `.changes/unreleased/` | One file per user-facing change; collected into `CHANGELOG.md` at release. |
 | `AGENTS.md`, `.agents/` | Instructions and workflows for AI coding agents (tool-agnostic). |
