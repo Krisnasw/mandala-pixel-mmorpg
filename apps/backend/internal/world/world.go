@@ -25,6 +25,7 @@ type Deps struct {
 	Data     *gamedata.Data
 	Progress progressStore
 	Social   socialStore
+	Guilds   guildStore
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger
@@ -43,11 +44,18 @@ type World struct {
 	invites  map[int64]invite // by invited character id
 
 	tradeInvites map[int64]invite
+
+	guilds       map[int64]*guild
+	guildSeq     int64
+	guildOfChar  map[int64]int64  // character id -> guild id, members only
+	guildInvites map[int64]invite // invite.party holds the guild id
+	wq           writeQueue
 }
 
 func New(d Deps) *World {
 	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
-		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}}
+		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
+		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }

@@ -171,6 +171,10 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.send(c, w.welcome(p))
 	w.refreshFriends(p.char.ID, true)
 	w.refreshMail(p.char.ID)
+	if g := w.guildOf(p); g != nil {
+		w.sendGuild(g)
+		w.guildPresence(p, true)
+	}
 	w.sendQuests(p)
 	w.sendAsc(p)
 	return p
@@ -189,6 +193,8 @@ func (w *World) leaveLocked(p *Player) {
 	delete(w.invites, p.char.ID)
 	delete(w.tradeInvites, p.char.ID)
 	w.presence(p, false)
+	w.guildPresence(p, false)
+	delete(w.guildInvites, p.char.ID)
 	if p.trade != nil {
 		w.endTrade(p.trade)
 	}
@@ -237,6 +243,8 @@ func (w *World) Handle(p *Player, in Input) {
 	case "chat":
 		if in.Ch == "party" {
 			w.partyChat(p, chatText(in.Text))
+		} else if in.Ch == "guild" {
+			w.guildChat(p, chatText(in.Text))
 		} else {
 			w.chat(p, in.Text)
 		}
@@ -248,6 +256,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.friendOp(p, in)
 	case "mail":
 		w.mailOp(p, in)
+	case "guild":
+		w.guildOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":

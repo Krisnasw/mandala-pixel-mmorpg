@@ -260,3 +260,49 @@ func TestFriendsAndMail(t *testing.T) {
 		t.Fatal("deleted once claimed")
 	}
 }
+
+func TestGuildsRoundTrip(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "gil", []byte("h"), now)
+	r := game.New(db)
+	mk := func(name string) int64 {
+		c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: name, Job: "knight",
+			Stage: 1, Appearance: []byte(`{}`), Level: 4, CreatedAt: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	a, b := mk("Gale"), mk("Hux")
+	g := entities.Guild{ID: 7, Name: "Night Owls", Tag: "NITE", Emblem: []byte(`{"shape":1}`), Recruit: "approval",
+		MinLevel: 1, CreatedAt: now}
+	if err := r.SaveGuild(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	g.Motd = "raid at 8"
+	if err := r.SaveGuild(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AddGuildApp(ctx, entities.GuildMember{GuildID: 7, CharacterID: b, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetGuildMember(ctx, entities.GuildMember{GuildID: 7, CharacterID: a, Rank: 0, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	gs, ms, as, err := r.LoadGuilds(ctx)
+	if err != nil || len(gs) != 1 || gs[0].Motd != "raid at 8" || len(ms) != 1 || ms[0].Name != "Gale" ||
+		len(as) != 1 || as[0].Name != "Hux" || as[0].Level != 4 {
+		t.Fatalf("load: %+v %+v %+v %v", gs, ms, as, err)
+	}
+	_ = r.SetGuildMember(ctx, entities.GuildMember{GuildID: 7, CharacterID: b, Rank: 3, At: now})
+	if _, ms, as, _ := r.LoadGuilds(ctx); len(ms) != 2 || len(as) != 0 {
+		t.Fatal("joining clears applications")
+	}
+	if err := r.DeleteGuild(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	if gs, ms, _, _ := r.LoadGuilds(ctx); len(gs) != 0 || len(ms) != 0 {
+		t.Fatal("disbanding removes members")
+	}
+}

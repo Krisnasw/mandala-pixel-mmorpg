@@ -129,6 +129,16 @@ type Input struct {
 	Mode string  `json:"mode"` // "party" loot mode
 	Gold int64   `json:"gold"` // "trade" gold offered, "mail" gold sent
 
+	// "guild"
+	Tag      string          `json:"tag"`
+	Emblem   json.RawMessage `json:"emblem"`
+	Desc     string          `json:"desc"`
+	Recruit  string          `json:"recruit"`
+	MinLevel int             `json:"minLevel"`
+	Rank     int             `json:"rank"`
+	Accept   bool            `json:"accept"`
+	Confirm  string          `json:"confirm"`
+
 	// "mail" send (the recipient's name is "to", shared with "obj")
 	Subject string   `json:"subject"`
 	Body    string   `json:"body"`

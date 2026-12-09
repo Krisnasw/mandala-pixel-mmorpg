@@ -52,8 +52,12 @@ func Run(ctx context.Context, cfg config.Config) error {
 	}
 	gameRepo := wire.GameRepository(db)
 	charUC := character.New(gameRepo, gd, time.Now)
-	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Now: time.Now,
+	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Guilds: gameRepo, Now: time.Now,
 		Rand: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), Log: logger})
+
+	if err := w.LoadGuilds(ctx); err != nil {
+		return err
+	}
 
 	worldCtx, stopWorld := context.WithCancel(context.Background())
 	worldDone := make(chan struct{})
