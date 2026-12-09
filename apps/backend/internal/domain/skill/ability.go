@@ -67,11 +67,14 @@ type Disp struct {
 }
 
 type Field struct {
-	Status []StatusApply `json:"status"`
-	R      float64       `json:"r"`
-	Ms     float64       `json:"ms"`
-	Hit    *Hit          `json:"hit"`
-	Heal   float64       `json:"heal"`
+	Kind    string        `json:"kind"`
+	At      string        `json:"at"` // self, target
+	EveryMs float64       `json:"everyMs"`
+	Status  []StatusApply `json:"status"`
+	R       float64       `json:"r"`
+	Ms      float64       `json:"ms"`
+	Hit     *Hit          `json:"hit"`
+	Heal    float64       `json:"heal"`
 }
 
 // StatusApply is one status a skill puts on its targets or its caster.
@@ -84,6 +87,7 @@ type StatusApply struct {
 	Near   float64  `json:"near"`   // only enemies within this of the effect centre
 	Pow    *float64 `json:"pow"`
 	DurMul float64  `json:"durMul"`
+	Aux    float64  `json:"aux"`
 }
 
 // StatusDef is one status as the client defines it (its Fn list); the index is its wire id.
@@ -107,9 +111,11 @@ type StatusDef struct {
 
 // Mod is an evolution's effect per rank (the client's E7e cases the server applies).
 type Mod struct {
-	K   string  `json:"k"`
-	Pct float64 `json:"pct"`
-	Add float64 `json:"add"`
+	K      string  `json:"k"`
+	Pct    float64 `json:"pct"`
+	Add    float64 `json:"add"`
+	Status string  `json:"status"` // apply: the status added
+	Chance float64 `json:"chance"` // apply: percent per rank
 }
 
 // AbilityRules is the ability list plus the combat constants that go with it.
@@ -123,15 +129,19 @@ type AbilityRules struct {
 	StageLevels     []int                `json:"stageLevels"`     // Am: level each stage band starts at
 	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
 	Asc             Asc                  `json:"asc"`
-	FusionLevel     int                  `json:"fusionLevel"`     // Wu: character level for fusions
-	FusionRuneLevel int                  `json:"fusionRuneLevel"` // yc: both runes' level for fusions
-	ClassRuneJobs   []string             `json:"classRuneJobs"`   // foe: classes with their own runes, no shared runes or fusions
-	RuneMaxLevel    int                  `json:"runeMaxLevel"`    // B0
-	RuneXpPerCast   int64                `json:"runeXpPerCast"`   // IPe
-	RuneLevelScale  float64              `json:"runeLevelScale"`  // OC: +2% per rune level above 1
-	RuneXp          []int64              `json:"runeXp"`          // Y4: XP for each rune level
-	List            []Ability            `json:"list"`
-	Statuses        []StatusDef          `json:"statuses"`
+	AwakenKinds     map[string]string    `json:"awakenKinds"` // C7e: skills with their own awakening
+	AwakenCost      struct {
+		Essence int `json:"essence"` // db: essences of the skill's stage per awakening
+	} `json:"awakenCost"`
+	FusionLevel     int         `json:"fusionLevel"`     // Wu: character level for fusions
+	FusionRuneLevel int         `json:"fusionRuneLevel"` // yc: both runes' level for fusions
+	ClassRuneJobs   []string    `json:"classRuneJobs"`   // foe: classes with their own runes, no shared runes or fusions
+	RuneMaxLevel    int         `json:"runeMaxLevel"`    // B0
+	RuneXpPerCast   int64       `json:"runeXpPerCast"`   // IPe
+	RuneLevelScale  float64     `json:"runeLevelScale"`  // OC: +2% per rune level above 1
+	RuneXp          []int64     `json:"runeXp"`          // Y4: XP for each rune level
+	List            []Ability   `json:"list"`
+	Statuses        []StatusDef `json:"statuses"`
 
 	statusIndex map[string]int
 	byID        map[string]*Ability
@@ -185,6 +195,10 @@ func (s *Rules) Effective(a *Ability, b Build) Ability {
 			f.Hit = &fh
 		}
 		n.Field = &f
+	}
+	n.Status = slices.Clone(a.Status) // status mods rewrite entries: never touch the shared list
+	if n.Field != nil {
+		n.Field.Status = slices.Clone(n.Field.Status)
 	}
 	for _, e := range s.Evolutions {
 		if e.Parent != a.ID {
@@ -259,11 +273,28 @@ func applyMod(n *Ability, m Mod, t float64) {
 		}
 	case "heal":
 		n.Heal *= r
+		n.Barrier *= r
 		if n.Field != nil {
 			n.Field.Heal *= r
 		}
+	case "dur":
+		durMul := func(l []StatusApply) {
+			for i := range l {
+				l[i].DurMul = or1(l[i].DurMul) * r
+			}
+		}
+		durMul(n.Status)
+		if n.Field != nil {
+			n.Field.Ms = jsRound(n.Field.Ms * r)
+			durMul(n.Field.Status)
+		}
+	case "apply":
+		n.Status = append(n.Status, StatusApply{ID: m.Status, On: "enemy", Chance: math.Min(100, m.Chance*t)})
+	case "buff":
+		n.Status = boostStatuses(n.Status, m.Pct*t, 0, 1)
+	case "aux":
+		n.Status = boostStatuses(n.Status, 0, m.Pct*t, 1)
 	}
-	// dur, apply, buff, aux change status effects only.
 }
 
 // Rank is the rank a character casts an ability at: learned ranks, or for granted arts the client's O0

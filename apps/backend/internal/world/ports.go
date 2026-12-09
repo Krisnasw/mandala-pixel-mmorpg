@@ -105,11 +105,12 @@ type Input struct {
 	NPC string `json:"npc"` // "quest" talk
 
 	// "use" (skills)
-	A   string  `json:"a"`
-	TID int64   `json:"tid"`
-	AX  float64 `json:"ax"`
-	AY  float64 `json:"ay"`
-	El  *string `json:"el"` // "inv" buyrune, "rune" (null clears the slot)
+	A    string  `json:"a"`
+	TID  int64   `json:"tid"`
+	AX   float64 `json:"ax"`
+	AY   float64 `json:"ay"`
+	Stat string  `json:"stat"` // "asc" mastery
+	El   *string `json:"el"`   // "inv" buyrune, "rune" (null clears the slot)
 
 	// "obj" operations
 	To string `json:"to"`

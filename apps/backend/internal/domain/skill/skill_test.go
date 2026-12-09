@@ -154,3 +154,70 @@ func TestAscensionPathScaling(t *testing.T) {
 		t.Fatalf("ult scale %v %v", a.UltScale(130), a.UltScale(70))
 	}
 }
+
+func TestMasteryMatchesClient(t *testing.T) {
+	a := skill.Asc{Level: 70, Milestones: []int{70, 100, 130, 160, 190},
+		MasteryStats: []string{"atk", "crit", "critDmg", "healPower"},
+		MasteryPer:   map[string]float64{"atk": 0.5, "crit": 0.2, "critDmg": 1, "healPower": 0.5}}
+	for lv, want := range map[int]int{80: 10, 100: 20, 130: 30, 160: 40, 190: 50, 250: 50} { // the client's T8
+		if got := a.MasteryCap(lv); got != want {
+			t.Fatalf("cap at %d: %d want %d", lv, got, want)
+		}
+	}
+	if a.MasteryPoints(85, 2) != 17 || a.MasteryPoints(60, 0) != 0 {
+		t.Fatal("points: one per level past 70, plus extra")
+	}
+	s := map[string]float64{"atk": 1000, "crit": 74.5, "critDmg": 1.5, "healPower": 1}
+	st := map[string]*float64{}
+	for k := range s {
+		v := s[k]
+		st[k] = &v
+	}
+	a.ApplyMastery(map[string]int{"atk": 10, "crit": 5, "critDmg": 4, "healPower": 2}, func(k string) *float64 { return st[k] })
+	if *st["atk"] != 1050 || *st["crit"] != 75 || *st["critDmg"] != 1.54 || *st["healPower"] != 1.01 {
+		t.Fatalf("mastery: atk %v crit %v critDmg %v heal %v", *st["atk"], *st["crit"], *st["critDmg"], *st["healPower"])
+	}
+	if skill.MasteryResetGold(0) != 5000 || skill.MasteryResetGold(7) != 35000 {
+		t.Fatal("reset price")
+	}
+}
+
+func TestAwakenMatchesClient(t *testing.T) {
+	r, ab := rules(t), abilities(t)
+	b, err := os.ReadFile("../../../data/testdata/client_vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Awaken []struct {
+			ID    string          `json:"id"`
+			Build skill.Build     `json:"build"`
+			Want  json.RawMessage `json:"want"`
+		} `json:"awaken"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil || len(v.Awaken) == 0 {
+		t.Fatalf("no awaken vectors: %v", err)
+	}
+	// Compare through JSON in the server's own shape: decode the client's result into an Ability too.
+	norm := func(a skill.Ability) string {
+		a.Grant = nil
+		out, _ := json.Marshal(a)
+		return string(out)
+	}
+	for i, c := range v.Awaken {
+		c.Build.Normalize()
+		var want skill.Ability
+		if err := json.Unmarshal(c.Want, &want); err != nil {
+			t.Fatal(err)
+		}
+		got := ab.Awaken(r.Effective(ab.Get(c.ID), c.Build))
+		if g, w := norm(got), norm(want); g != w {
+			t.Fatalf("case %d %s (%s):\n got %s\nwant %s", i, c.ID, ab.AwakenKind(ab.Get(c.ID)), g, w)
+		}
+	}
+	for lv, want := range map[int]int64{1: 253, 70: 29750, 100: 50000, 150: 93750, 200: 150000} { // the client's coe
+		if got := skill.AwakenGold(lv); got != want {
+			t.Fatalf("awaken gold at %d: %d want %d", lv, got, want)
+		}
+	}
+}

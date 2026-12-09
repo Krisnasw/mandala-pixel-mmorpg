@@ -21,7 +21,7 @@ const EXPOSE = "window.__ml={zone:(z)=>I0(z),te:()=>te,qr:()=>qr,fe:()=>fe,Ve:()
   "upMul:yle,divine:Tc,setFrom:Wz,maxIlvl:Oz,slots:$r,loot:H5,goldMul:x3,scrollChance:TT,potions:xT,potionCdMs:vl," +
   "rageFromPotion:Iz,bagSize:Bd,sets:fle,merchantRange:Dz,essenceChance:_T," +
   "essences:{always:AT,banded:Lz.map((i)=>({id:i,band:on[i.slice(4)].band}))}}),vr:(z)=>vr(z),y3:(r,b,l,n)=>y3(r,b,l,n)," +
-  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),quests:()=>JSON.parse(JSON.stringify(em)),abilities:()=>JSON.parse(JSON.stringify(vc.map(({fx,...k})=>k))),statuses:()=>JSON.parse(JSON.stringify(Fn)),abilityRules:()=>({asc:{level:yo,stage:j4,milestones:k2,paths:MR.map(e=>({id:e.id,job:e.job,name:e.name,ult:e.ult,mul:e.mul??{},add:e.add??{}})),ultMax:mp,ultPerHit:g7e,ultPerHurt:b7e,ultPerKill:k7e},fusionLevel:Wu,fusionRuneLevel:yc,classRuneJobs:foe,runeShop:Tx,runeMaxLevel:B0,runeXpPerCast:IPe,runeLevelScale:OC,runeXp:Array.from({length:B0+1},(_,i)=>Y4(i)),rankScale:BC,gcdMs:dW,clericHeal:iW,stageLevels:Am,ragePerHit:lPe,ragePerHitTaken:uPe,combatTimeoutMs:U8}),effective:(id,b)=>{const d=pC(Ft[id],b);const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},questRules:()=>({maxActive:mx,dailyMax:nf,repTiers:zl,repCap:I_,factions:D_}),J2:(q,st,l,rep,now,job)=>J2(js[q],st,l,rep,now,job),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,nodeTier:q2,nodeCdMs:iq,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s)};";
+  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),quests:()=>JSON.parse(JSON.stringify(em)),abilities:()=>JSON.parse(JSON.stringify(vc.map(({fx,...k})=>k))),statuses:()=>JSON.parse(JSON.stringify(Fn)),abilityRules:()=>({asc:{level:yo,stage:j4,milestones:k2,paths:MR.map(e=>({id:e.id,job:e.job,name:e.name,ult:e.ult,mul:e.mul??{},add:e.add??{}})),masteryStats:d5,masteryPer:S8,ultMax:mp,ultPerHit:g7e,ultPerHurt:b7e,ultPerKill:k7e},fusionLevel:Wu,fusionRuneLevel:yc,classRuneJobs:foe,runeShop:Tx,runeMaxLevel:B0,runeXpPerCast:IPe,runeLevelScale:OC,runeXp:Array.from({length:B0+1},(_,i)=>Y4(i)),rankScale:BC,gcdMs:dW,clericHeal:iW,stageLevels:Am,ragePerHit:lPe,ragePerHitTaken:uPe,combatTimeoutMs:U8}),awakened:(id,b)=>{const d=IR(pC(Ft[id],b));const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},awakenKinds:()=>C7e,awakenCost:{essence:db},effective:(id,b)=>{const d=pC(Ft[id],b);const {fx,...k}=d;return JSON.parse(JSON.stringify(k))},questRules:()=>({maxActive:mx,dailyMax:nf,repTiers:zl,repCap:I_,factions:D_}),J2:(q,st,l,rep,now,job)=>J2(js[q],st,l,rep,now,job),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,nodeTier:q2,nodeCdMs:iq,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s)};";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const bundle = readFileSync(`${ROOT}apps/client/site/app/app.js`, "utf8");
@@ -72,7 +72,7 @@ const COLLECT = `(() => {
     talents: sd.b5.map((t, i) => ({ level: t.level, options: Object.fromEntries(Object.keys(Ve).map((j) => [j, (sd.H8[j]?.[i] ?? []).length])) })),
     points: [] };
   for (const [id, j] of Object.entries(Ve)) {
-    skills.classes[id] = j.skills.map((k) => ({ id: k.id, name: k.name, maxRank: k.maxRank, level: k.level, tier: k.tier,
+    skills.classes[id] = j.skills.map((k) => ({ id: k.id, name: k.name, maxRank: k.maxRank, level: k.level, tier: k.tier, type: k.type,
       requires: k.requires ?? [] }));
   }
   for (let tier = 1; tier <= sd.stages; tier++) {
@@ -140,6 +140,20 @@ const COLLECT = `(() => {
     return out;
   }
   // The client's evolution modifiers (pC) on skills with random evolution ranks.
+  // The client's awakening (IR after pC) on every active class skill, half with a random evolution.
+  function awakenCases() {
+    const out = [];
+    for (const a of ml.abilities().filter((a) => a.kind === "skill" && a.job)) {
+      const evo = skills.evolutions.filter((e) => e.parent === a.id);
+      const build = { skills: { [a.id]: 1 } };
+      if (evo.length && next() < 0.5) {
+        const e = evo[Math.floor(next() * evo.length)];
+        build.skills[e.id] = 1 + Math.floor(next() * e.maxRank);
+      }
+      out.push({ id: a.id, build, want: ml.awakened(a.id, build) });
+    }
+    return out;
+  }
   function effectiveCases() {
     const out = [];
     for (const e of skills.evolutions) {
@@ -170,9 +184,9 @@ const COLLECT = `(() => {
   }
   const quests = { ...ml.questRules(), list: ml.quests() };
   const vectors = { rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
-    learn: learnCases(), effective: effectiveCases(), accept: acceptCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
+    learn: learnCases(), effective: effectiveCases(), awaken: awakenCases(), accept: acceptCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
 
-  const abilities = { ...ml.abilityRules(), list: ml.abilities(), statuses: ml.statuses() };
+  const abilities = { ...ml.abilityRules(), awakenKinds: ml.awakenKinds(), awakenCost: ml.awakenCost, list: ml.abilities(), statuses: ml.statuses() };
   return { maxLevel, blocking, expNext, jobs, monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, skills, quests, abilities, vectors, failed };
 })()`;
 

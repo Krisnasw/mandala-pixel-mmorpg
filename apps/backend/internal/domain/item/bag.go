@@ -179,3 +179,37 @@ func (r *Rules) Sort(b *Bag, by string) {
 		return less(a, c)
 	})
 }
+
+// CountBase is how many of a base the bag holds across its stacks.
+func (b *Bag) CountBase(base string) int {
+	n := 0
+	for _, it := range b.Inv {
+		if it.Base == base {
+			n += it.Qty
+		}
+	}
+	return n
+}
+
+// TakeBase removes qty of a base across stacks; it takes nothing unless the bag holds enough.
+func (b *Bag) TakeBase(base string, qty int) error {
+	if qty < 1 || b.CountBase(base) < qty {
+		return ErrBadAmount
+	}
+	for i := 0; i < len(b.Inv) && qty > 0; {
+		it := &b.Inv[i]
+		if it.Base != base {
+			i++
+			continue
+		}
+		n := min(qty, it.Qty)
+		it.Qty -= n
+		qty -= n
+		if it.Qty == 0 {
+			b.Inv = append(b.Inv[:i], b.Inv[i+1:]...)
+			continue
+		}
+		i++
+	}
+	return nil
+}

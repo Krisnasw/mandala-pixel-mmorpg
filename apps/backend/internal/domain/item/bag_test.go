@@ -126,3 +126,13 @@ func bases(b item.Bag) []string {
 	}
 	return out
 }
+
+func TestTakeBaseAcrossStacks(t *testing.T) {
+	b := item.Bag{Inv: []item.Item{{UID: "a", Base: "ess", Qty: 3}, {UID: "x", Base: "hp", Qty: 1}, {UID: "b", Base: "ess", Qty: 4}}}
+	if err := b.TakeBase("ess", 8); err == nil || b.CountBase("ess") != 7 {
+		t.Fatal("too few: nothing is taken")
+	}
+	if err := b.TakeBase("ess", 5); err != nil || b.CountBase("ess") != 2 || len(b.Inv) != 2 {
+		t.Fatalf("takes across stacks and drops the empty one: %+v %v", b.Inv, err)
+	}
+}

@@ -18,6 +18,7 @@ type Def struct {
 	MaxRank  int      `json:"maxRank"`
 	Level    int      `json:"level"`
 	Tier     int      `json:"tier"`
+	Type     string   `json:"type"` // active, passive
 	Requires []string `json:"requires"`
 }
 

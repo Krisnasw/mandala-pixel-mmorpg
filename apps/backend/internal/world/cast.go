@@ -112,6 +112,9 @@ func (w *World) useSkill(p *Player, in Input) {
 				return errNoSkill
 			}
 			mul = d.Abilities.RankMul(rank)
+			if slices.Contains(p.asc.Awake, base.ID) { // the client's ability(): IR after pC
+				ab = d.Abilities.Awaken(ab)
+			}
 		}
 		if now < p.gcdUntil || now < p.cdReady[ab.ID] || p.cast != nil {
 			return errSkillNotReady
