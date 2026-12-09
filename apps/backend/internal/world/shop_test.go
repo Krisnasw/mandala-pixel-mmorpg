@@ -80,7 +80,7 @@ func TestGachaFreeDailyAndCost(t *testing.T) {
 	if conn.last("no")["why"] != errGachaN.Error() {
 		t.Fatal("only 1 or 10")
 	}
-	clock.now = clock.now.Add(24 * time.Hour) // next UTC day: free again
+	clock.Add(24 * time.Hour) // next UTC day: free again
 	w.Handle(p, Input{T: "shop", Op: "info"})
 	if conn.last("shop")["v"].(map[string]any)["free"] != true {
 		t.Fatal("free draw returns next day")
