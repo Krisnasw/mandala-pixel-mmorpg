@@ -258,6 +258,7 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 	}
 	if ab.Kind == "skill" {
 		w.procs(p, "skill", ab.ID, c.tid, now)
+		w.advanceCombo(p, ab.ID, c.tid, now)
 	}
 	w.fxKey++
 	ev := []any{p.char.ID, evSkill, w.deps.Data.Abilities.Index(ab.ID), math.Round(ex), math.Round(ey), c.tid, w.fxKey}
@@ -567,7 +568,6 @@ var errUltNotReady = errors.New("Your ultimate is still charging")
 // procs fires the class runes that trigger by themselves (the client's proc.help): every slotted element
 // adds one that may follow a basic attack and one that always follows the signature skill. Each needs
 // its rune level, its cooldown and its cost, like a cast.
-// shortcut: finisher procs need combos, which the server does not track yet.
 func (w *World) procs(p *Player, on, skillID string, tid int64, now int64) {
 	ab := w.deps.Data.Abilities
 	if ab.SharedRunes(p.char.Job) || !p.alive() {
@@ -575,8 +575,18 @@ func (w *World) procs(p *Player, on, skillID string, tid int64, now int64) {
 	}
 	for i := range ab.List {
 		a := &ab.List[i]
-		if a.Proc == nil || a.Proc.On != on || a.Job != p.char.Job || (on == "skill" && a.Proc.Skill != skillID) ||
-			!runeSlotted(p, a.El) || runeLevel(p, a.El) < a.Unlock || now < p.cdReady[a.ID] {
+		if a.Proc == nil || a.Proc.On != on || (on == "skill" && a.Proc.Skill != skillID) || now < p.cdReady[a.ID] {
+			continue
+		}
+		mul := ab.RuneMul(p.build, a.El, p.stats.RuneLevel)
+		if on == "finisher" { // fusion procs: both runes slotted, like a fusion cast
+			if !slices.ContainsFunc(a.Els, func(el string) bool { return !runeSlotted(p, el) }) && len(a.Els) == 2 &&
+				p.char.Level >= ab.FusionLevel && min(runeLevel(p, a.Els[0]), runeLevel(p, a.Els[1])) >= ab.FusionRuneLevel {
+				mul = ab.FusionMul(p.build, a.Els, p.stats.RuneLevel)
+			} else {
+				continue
+			}
+		} else if a.Job != p.char.Job || !runeSlotted(p, a.El) || runeLevel(p, a.El) < a.Unlock {
 			continue
 		}
 		cost := math.Round(a.Cost * p.stats.RuneCost)
@@ -589,6 +599,6 @@ func (w *World) procs(p *Player, on, skillID string, tid int64, now int64) {
 		}
 		p.res -= cost
 		p.cdReady[a.ID] = now + int64(a.CdMs*(1-p.fx.cdr()))
-		w.fire(p, &pendingCast{ab: *a, mul: ab.RuneMul(p.build, a.El, p.stats.RuneLevel), el: a.El, tid: tid}, now)
+		w.fire(p, &pendingCast{ab: *a, mul: mul, el: a.El, tid: tid}, now)
 	}
 }

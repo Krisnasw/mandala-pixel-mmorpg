@@ -138,6 +138,7 @@ type AbilityRules struct {
 	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
 	Asc             Asc                  `json:"asc"`
 	Auras           Auras                `json:"auras"`
+	Combos          Combos               `json:"combos"`
 	AwakenKinds     map[string]string    `json:"awakenKinds"` // C7e: skills with their own awakening
 	AwakenCost      struct {
 		Essence int `json:"essence"` // db: essences of the skill's stage per awakening
@@ -428,4 +429,42 @@ func (a *Aura) Locked(job string, level, stage int) string {
 		return fmt.Sprintf("Requires stage %d: finish its class quest", a.Stage)
 	}
 	return ""
+}
+
+// Combos are the client's toe: from Level, a class's three skills in order, each within WindowMs of the
+// last, release a finisher.
+type Combos struct {
+	List     []Combo `json:"list"`
+	Level    int     `json:"level"`
+	WindowMs int64   `json:"windowMs"`
+}
+
+type Combo struct {
+	Job   string   `json:"job"`
+	Name  string   `json:"name"`
+	Steps []string `json:"steps"`
+	Mul   float64  `json:"mul"`
+	Magic bool     `json:"magic"`
+	R     float64  `json:"r"`
+}
+
+// For finds a class's combo, or nil.
+func (c *Combos) For(job string) *Combo {
+	i := slices.IndexFunc(c.List, func(x Combo) bool { return x.Job == job })
+	if i < 0 {
+		return nil
+	}
+	return &c.List[i]
+}
+
+// Next mirrors the client's combo progress: i steps done at time at, skill id cast at now. It returns
+// the new step count; reaching len(Steps) means the finisher fires (and the caller starts over at 0).
+func (c *Combos) Next(x *Combo, i int, at, now int64, id string) int {
+	if i > 0 && i < len(x.Steps) && now-at <= c.WindowMs && x.Steps[i] == id {
+		return i + 1
+	}
+	if x.Steps[0] == id {
+		return 1
+	}
+	return 0
 }

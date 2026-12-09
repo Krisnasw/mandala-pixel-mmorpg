@@ -35,8 +35,8 @@ func (w *World) loadAsc(p *Player, raw []byte) {
 	if p.asc.Awake == nil {
 		p.asc.Awake = []string{}
 	}
-	if p.asc.Loadouts == nil {
-		p.asc.Loadouts = make([]any, 0)
+	for len(p.asc.Loadouts) < loadoutSlots { // the client lists every slot, empty ones as null
+		p.asc.Loadouts = append(p.asc.Loadouts, nil)
 	}
 	if w.deps.Data.Abilities.Asc.Path(p.asc.Path, p.char.Job) == nil { // the client's v7e drops foreign paths
 		p.asc.Path = ""
@@ -81,8 +81,12 @@ func (w *World) ascOp(p *Player, in Input) {
 			return nil
 		case "awaken":
 			return w.awaken(p, in.Key)
+		case "save":
+			return w.saveLoadout(p, in.Slot2, in.Name)
+		case "load":
+			return w.loadLoadout(p, in.Slot2)
 		}
-		return errNotYet // shortcut: skill loadouts are not stored server-side yet
+		return errNotYet
 	}()
 	if err != nil {
 		w.refuse(p, err)

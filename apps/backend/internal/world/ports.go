@@ -97,7 +97,7 @@ type Input struct {
 	UID   string   `json:"uid"`
 	UIDs  []string `json:"uids"`
 	Slot  string   `json:"-"` // "slot" when it is a string (equipment)
-	Slot2 int      `json:"-"` // "slot" when it is a number (rune slot); -1 when absent
+	Slot2 int      `json:"-"` // "slot" when it is a number (rune or loadout slot); -1 when absent
 	Base  string   `json:"base"`
 	Qty   int      `json:"qty"`
 	By    string   `json:"by"`
@@ -110,6 +110,7 @@ type Input struct {
 	AX   float64 `json:"ax"`
 	AY   float64 `json:"ay"`
 	Stat string  `json:"stat"` // "asc" mastery
+	Name string  `json:"name"` // "asc" loadout save
 	El   *string `json:"el"`   // "inv" buyrune, "rune" (null clears the slot)
 
 	// "obj" operations

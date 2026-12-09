@@ -56,6 +56,8 @@ type Player struct {
 	fx       effects
 	shield   float64 // barrier pool left
 	auraAt   int64   // next aura tick
+	combo    int     // combo steps done
+	comboAt  int64   // when the last combo step was cast
 	quests   quest.State
 	rep      map[string]int // faction reputation
 	asc      ascState

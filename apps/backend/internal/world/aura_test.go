@@ -93,3 +93,67 @@ func TestProcRunesFollowTheSignatureSkill(t *testing.T) {
 		t.Fatal("a proc trains its rune")
 	}
 }
+
+func TestComboFinisherHitsAroundTheTarget(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job, c.Level, c.Stage = "mage", 80, 3
+	c.Build = []byte(`{"skills":{"arcane_bolt":1,"elemental_surge":1}}`)
+	conn := &fakeConn{}
+	p := w.Join(conn, c)
+	if w.deps.Data.Abilities.Combos.For("mage").Steps[1] != "elemental_surge" {
+		t.Skip("data changed")
+	}
+	ms := fightSpot(t, w, p, 2)
+	w.mu.Lock()
+	ms[0].hp, ms[1].hp = 1<<30, 1<<30
+	ms[1].x, ms[1].y = ms[0].x+40, ms[0].y
+	w.mu.Unlock()
+	cast := func(id string) {
+		w.mu.Lock()
+		p.gcdUntil, p.cdReady[id], p.res, p.cast = 0, 0, p.stats.MaxRes, nil
+		w.mu.Unlock()
+		w.Handle(p, Input{T: "use", A: id, TID: ms[0].id})
+		w.mu.Lock()
+		if p.cast != nil { // finish a cast time at once
+			w.fire(p, p.cast, w.nowMs())
+			p.cast = nil
+		}
+		w.mu.Unlock()
+	}
+	cast("arcane_bolt")
+	cast("elemental_surge")
+	if conn.last("combo")["i"] != 2.0 {
+		t.Fatalf("two steps: %v %v", conn.last("combo"), conn.last("no"))
+	}
+	hp := ms[1].hp
+	cast("arcane_bolt")
+	if conn.last("combo")["i"] != 3.0 || ms[1].hp >= hp || p.combo != 0 {
+		t.Fatalf("the finisher bursts around the target: %v hp %d->%d", conn.last("combo"), hp, ms[1].hp)
+	}
+}
+
+func TestLoadoutsSaveAndRelearn(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job, c.Level = "knight", 20
+	c.Build = []byte(`{"skills":{"shield_bash":3}}`)
+	conn := &fakeConn{}
+	p := w.Join(conn, c)
+	if len(p.asc.Loadouts) != loadoutSlots {
+		t.Fatal("every loadout slot is listed")
+	}
+	w.Handle(p, Input{T: "asc", Op: "save", Slot2: 1, Name: "Tank<script>"})
+	w.mu.Lock()
+	p.build.Skills["shield_bash"] = 1
+	w.mu.Unlock()
+	w.Handle(p, Input{T: "asc", Op: "load", Slot2: 1})
+	if p.build.Skills["shield_bash"] != 3 {
+		t.Fatalf("the loadout is learned back: %v %v", p.build.Skills, conn.last("no"))
+	}
+	if lo := p.asc.Loadouts[1].(loadout); lo.Name != "Tankscript" {
+		t.Fatalf("the name is cleaned: %q", lo.Name)
+	}
+	w.Handle(p, Input{T: "asc", Op: "load", Slot2: 0})
+	if conn.last("no")["why"] != errBadLoadout.Error() {
+		t.Fatal("an empty slot can't be loaded")
+	}
+}

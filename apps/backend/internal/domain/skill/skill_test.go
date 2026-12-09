@@ -221,3 +221,22 @@ func TestAwakenMatchesClient(t *testing.T) {
 		}
 	}
 }
+
+func TestComboSteps(t *testing.T) {
+	c := skill.Combos{WindowMs: 2000}
+	x := &skill.Combo{Steps: []string{"a", "b", "a"}}
+	i := c.Next(x, 0, 0, 0, "a")
+	i = c.Next(x, i, 0, 1500, "b")
+	if i != 2 {
+		t.Fatalf("two steps in time: %d", i)
+	}
+	if c.Next(x, i, 1500, 3600, "a") != 1 { // too late: "a" starts a new combo
+		t.Fatal("a late step starts over")
+	}
+	if c.Next(x, i, 1500, 3000, "a") != 3 {
+		t.Fatal("the third step completes it")
+	}
+	if c.Next(x, 1, 0, 100, "z") != 0 {
+		t.Fatal("a wrong skill breaks it")
+	}
+}

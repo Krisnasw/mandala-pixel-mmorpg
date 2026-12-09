@@ -50,7 +50,9 @@ const server = http.createServer(async (req, res) => {
   if (!file.startsWith(normalize(ROOT + "/")) && file !== normalize(ROOT)) { res.writeHead(403); return res.end(); }
   if (!existsSync(file) || !(await stat(file)).isFile()) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   const data = await readFile(file);
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });
+  // ?v=<hash> URLs (audio) change name when the file changes, so the browser may keep them for good.
+  const cache = url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "no-cache";
+  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": cache });
   res.end(data);
 });
 
