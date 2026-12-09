@@ -41,6 +41,13 @@ func loadDiscovered(ch Character) []string {
 // entryPoint is where a character (re)enters: its saved place when that is a walkable spot of a field
 // zone, else the start zone's spawn.
 func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
+	if dg := w.deps.Data.DungeonByZone(ch.Zone); dg != nil { // runs end with the session: back at the gate
+		if host, g, ok := w.deps.Data.GateOf(dg.ID); ok {
+			if z := w.zone(host); z != nil {
+				return z, gamedata.TileCenter(g.TX), gamedata.TileCenter(g.TY + 1)
+			}
+		}
+	}
 	if ch.HasPos && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
 		if z := w.zone(ch.Zone); z != nil && !z.def.Blocked(ch.X, ch.Y) {
 			return z, ch.X, ch.Y
@@ -53,9 +60,16 @@ func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
 // transfer moves a player to another zone (or another spot of the same one) and sends a new welcome,
 // which the client treats as a zone change. Others see it leave and arrive through their snapshots.
 func (w *World) transfer(p *Player, zoneID string, x, y float64) {
-	z := w.zone(zoneID)
-	if z == nil {
-		return
+	if z := w.zone(zoneID); z != nil {
+		w.transferTo(p, z, x, y)
+	}
+}
+
+// transferTo moves a player into a zone instance (a field zone or a dungeon run's copy).
+func (w *World) transferTo(p *Player, z *zone, x, y float64) {
+	if p.run != nil && p.run.z != z { // any way out of a run ends the player's part in it
+		p.run = nil
+		w.send(p.conn, map[string]any{"t": "dng", "run": nil})
 	}
 	old := p.zone
 	delete(p.zone.players, p.char.ID)
@@ -90,7 +104,10 @@ func (w *World) checkPortal(p *Player) {
 	}
 	p.onPortal = true
 	if w.deps.Data.Zones[pt.To] == nil {
-		return // "@exit" of a dungeon, or a zone this build does not have
+		if pt.To == "@exit" && p.run != nil {
+			w.leaveRun(p)
+		}
+		return // or a zone this build does not have
 	}
 	if why := w.deps.Data.CanEnter(pt.To, p.char.Level); why != "" {
 		w.refuse(p, errors.New(why))

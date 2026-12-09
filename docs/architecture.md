@@ -64,7 +64,7 @@ data/game.json                   exported from the client bundle by tools/extrac
 
 - **One game loop.** `World.Run` ticks every 50 ms (the client's `fixedStep`). Each tick updates players
   (regen, attack swings, walking into range) and monsters (wander, aggro, chase, leash, wind-up and hit, death,
-  respawn), then sends each player one `snap`. `internal/world/pvp.go` holds the open-PvP flow (attacks on players,
+  respawn), then sends each player one `snap`. A dungeon run is a private copy of its zone (`internal/world/dungeon.go`), ticked like any other until it closes. `internal/world/pvp.go` holds the open-PvP flow (attacks on players,
   kills, honour, bounty, Depths entry); a Depths map is an ordinary zone with `depth` set in `game.json`. Connection goroutines apply inputs under the same mutex.
 - **Same rules as the client.** The client predicts its own movement with `f3`/`h3` and collision `A2` on a
   grid its map generator builds from a seed. The server runs a Go port of those functions on the identical grid

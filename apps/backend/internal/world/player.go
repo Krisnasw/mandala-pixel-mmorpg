@@ -63,6 +63,7 @@ type Player struct {
 	cleanseAt   int64   // next purity cleanse
 	party       int64   // party id, 0 when solo
 	allyTarget  int64   // the party member an "ally" skill was aimed at
+	run         *dungeonRun
 	trade       *trade
 	friends     []int64         // accepted friends, from the last list
 	mail        []entities.Mail // the last mailbox page
@@ -287,6 +288,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.guildOp(p, in)
 	case "eco":
 		w.marketOp(p, in)
+	case "dng":
+		w.dungeonOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":
@@ -331,7 +334,7 @@ func (w *World) move(p *Player, in Input) {
 		return
 	}
 	// The client predicts with stats.moveMul × its status moveMul (its h3 call): match it.
-	if x, y := movement.Step(p.zone.def, p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul*p.fx.moveMul()); x != p.x || y != p.y {
+	if x, y := movement.Step(p.zone.blocker(), p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul*p.fx.moveMul()); x != p.x || y != p.y {
 		p.x, p.y, p.moved = x, y, true
 	}
 }

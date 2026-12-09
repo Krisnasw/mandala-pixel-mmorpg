@@ -153,6 +153,10 @@ type Input struct {
 	Hours int             `json:"hours"`
 	Raw   json.RawMessage `json:"-"` // the whole "eco" message: a search is its own query
 
+	// "dng"
+	Diff string `json:"diff"`
+	Yes  bool   `json:"yes"`
+
 	// "guild"
 	Tag      string          `json:"tag"`
 	Emblem   json.RawMessage `json:"emblem"`

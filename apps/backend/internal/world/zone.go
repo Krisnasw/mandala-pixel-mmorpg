@@ -27,7 +27,8 @@ type zone struct {
 	dm       [][]any // this tick's damage: [target, amount, flags, source]
 	ev       [][]any // this tick's events
 
-	bountyAt int64 // next time the bounty marks are resent (their positions move)
+	bountyAt int64       // next time the bounty marks are resent (their positions move)
+	run      *dungeonRun // set on a dungeon run's private copy of its zone
 }
 
 func newZone(w *World, def *gamedata.Zone) *zone {
@@ -174,6 +175,9 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	}
 	m.hp, m.state, m.target = 0, dead, 0
 	m.hideAt, m.respawnAt = now+corpseMs, now+int64(m.def.RespawnMs)
+	if z.run != nil { // dungeon monsters stay dead
+		m.respawnAt = math.MaxInt64
+	}
 	by.attacking = false
 	share := z.w.partyNear(by, m.x, m.y, partyShareRng)
 	for _, o := range share {
@@ -183,6 +187,9 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	gold, drop := m.def.Rates()
 	z.w.giveLoot(z.w.looter(by, share), m.def.Level, m.def.Elite, drop, gold)
 	z.w.gainUlt(by, ult.UltPerKill)
+	if z.run != nil {
+		z.w.dungeonKill(z.run)
+	}
 }
 
 func (z *zone) hurtPlayer(p *Player, dmg int, now int64) { z.hurtPlayerBy(p, dmg, now, nil) }
@@ -211,6 +218,10 @@ func (z *zone) revive(p *Player) {
 	p.deadUntil = 0
 	p.hp, p.res = p.stats.MaxHP, p.stats.MaxRes
 	p.x, p.y = gamedata.TileCenter(z.def.Spawn.TX), gamedata.TileCenter(z.def.Spawn.TY)
+	if r := z.run; r != nil && r.final && r.state == "active" && len(r.m.Respawn) > 0 { // at the boss's gate
+		t := r.m.Respawn[int(p.char.ID%int64(len(r.m.Respawn)))]
+		p.x, p.y = gamedata.TileCenter(t.TX), gamedata.TileCenter(t.TY)
+	}
 	p.moved, p.hpDirty = true, true
 	p.attacking, p.target = false, 0
 }

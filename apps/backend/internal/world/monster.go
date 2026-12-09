@@ -32,6 +32,7 @@ type monster struct {
 	id               int64
 	def              *gamedata.Monster
 	area             gamedata.SpawnArea
+	stage            int // a dungeon run's stage + 1; 0 elsewhere
 	x, y             float64
 	homeX, homeY     float64
 	dir              int

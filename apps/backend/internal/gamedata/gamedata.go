@@ -58,6 +58,7 @@ type Zone struct {
 	Depth     *Depth     `json:"depth"`
 	Sanctuary *Sanctuary `json:"sanctuary"`
 	Portals   []Portal   `json:"portals"`
+	Gates     []Gate     `json:"gates"` // dungeon entrances
 	Tiles     string     `json:"tiles"`
 
 	grid    []byte
@@ -108,6 +109,18 @@ func (m *Monster) InDepths() *Monster {
 	c.Level = m.Level + DepthMonster.Level
 	c.Exp = int(math.Round(float64(m.Exp) * DepthMonster.Exp))
 	c.GoldMul, c.DropMul = DepthMonster.Gold, DepthMonster.Drop
+	return &c
+}
+
+// Scaled returns the monster made tougher and richer (a dungeon's difficulty and party size). The shared
+// definition is left untouched.
+func (m *Monster) Scaled(hp, atk, exp, gold float64, level int) *Monster {
+	c := *m
+	c.HP = max(1, int(math.Round(float64(m.HP)*hp)))
+	c.Atk = m.Atk * atk
+	c.Level = m.Level + level
+	c.Exp = int(math.Round(float64(m.Exp) * exp))
+	c.GoldMul = max(1, m.GoldMul) * gold
 	return &c
 }
 
@@ -172,7 +185,8 @@ type Data struct {
 	Life      *profession.Rules      `json:"life"` // professions, cooking, workshop, forge
 	Quests    *quest.Rules           `json:"quests"`
 	Objects   map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
-	Auto      json.RawMessage        `json:"auto"`    // the client's default auto-hunt settings (cleanAutoConfig of {})
+	Dungeons  *Dungeons              `json:"dungeons"`
+	Auto      json.RawMessage        `json:"auto"` // the client's default auto-hunt settings (cleanAutoConfig of {})
 	Travel    struct {
 		Gated         []string `json:"gated"`         // ct: zones with a minimum level
 		InteractRange float64  `json:"interactRange"` // sw
