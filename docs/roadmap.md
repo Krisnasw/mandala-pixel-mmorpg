@@ -23,8 +23,12 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   hit once when placed; dodge applies to monster blows only; parties are in memory only (they end on restart), and merging parties is not available. Damage over time is
   `dot × the caster's higher attack` per second per stack (the backend's own). Mana regen and rage decay rates are the backend's own.
 - Quest objectives that need later systems never progress yet: `clear` (dungeons), and `boss` only counts
-  when you land the kill. Gathering has no profession levels (tier-1 nodes only); the hidden cache reward is
+  when you land the kill. The hidden cache reward is
   the backend's own. Faction shops are closed.
+- Life (professions, cooking, workshop, forge): only `prof`, `energy` and `food` are stored (column `life`); the rest of the
+  client's life object (home, garden, season, cosmetics, activity) is sent as defaults and not implemented. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order
+  of random rolls (rarity, then picks, then values) and flat food buffs applied after gear and the ascension path are the
+  backend's own. A profession at level 50 stops gaining XP.
 - Party EXP split (`+10%` per extra member, split evenly) is the backend's own; `contribution` loot goes to the killer.
 - Recall's 3 s cast is timed by the client only.
 - Mail is atomic per letter, but a claim whose transaction fails after the recipient logged off is only

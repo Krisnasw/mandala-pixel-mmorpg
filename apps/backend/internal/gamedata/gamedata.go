@@ -10,6 +10,7 @@ import (
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
 )
@@ -120,6 +121,7 @@ type Data struct {
 	Items     *item.Rules            `json:"items"`
 	Skills    *skill.Rules           `json:"skills"`
 	Abilities *skill.AbilityRules    `json:"abilities"`
+	Life      *profession.Rules      `json:"life"` // professions, cooking, workshop, forge
 	Quests    *quest.Rules           `json:"quests"`
 	Objects   map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
 	Auto      json.RawMessage        `json:"auto"`    // the client's default auto-hunt settings (cleanAutoConfig of {})
@@ -181,6 +183,12 @@ func Load(raw []byte) (*Data, error) {
 		return nil, fmt.Errorf("game data: no abilities")
 	}
 	if err := d.Abilities.Init(); err != nil {
+		return nil, err
+	}
+	if d.Life == nil {
+		return nil, fmt.Errorf("game data: no life rules")
+	}
+	if err := d.Life.Init(); err != nil {
 		return nil, err
 	}
 	if d.Skills == nil {

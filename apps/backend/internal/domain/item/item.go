@@ -198,8 +198,14 @@ func (r *Rules) Roll(rng Rand, base string, ilvl, rar int) Item {
 		a := r.Aff[stat]
 		aff = append(aff, Affix{stat, r.Round(stat, (a[0]+a[1]*float64(ilvl))*(lo+rng.Float64()*(hi-lo)))})
 	}
+	return r.Assemble(base, rar, ilvl, aff)
+}
+
+// Assemble builds an item from rolled affixes and gives it its set the way Roll does; the forge uses it
+// for the sub-stats it picked itself.
+func (r *Rules) Assemble(base string, rar, ilvl int, aff []Affix) Item {
 	it := Item{Base: base, Rar: rar, Ilvl: ilvl, Aff: aff, Qty: 1}
-	if d.Unique == nil && rar >= r.SetFrom && rar != r.Divine {
+	if d := r.byID[base]; d != nil && d.Unique == nil && rar >= r.SetFrom && rar != r.Divine {
 		// shortcut: Divine (rar == Divine) items take a class set (the client's Dle/xB); no monster table
 		// rolls Divine yet, add it with the first Divine source.
 		it.Set = r.setFor(base + strconv.Itoa(ilvl) + affKey(aff))

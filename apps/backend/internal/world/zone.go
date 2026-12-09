@@ -100,6 +100,7 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 	z.w.tickPlayerEffects(p, now, dt)
 	z.w.tickCast(p, now)
 	p.regen(now, dt)
+	z.w.tickFood(p, now)
 	z.w.regenResource(p, now, dt)
 	z.w.attune(p)
 	z.w.questVisit(p)

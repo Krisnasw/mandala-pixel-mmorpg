@@ -9,6 +9,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/progression"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
@@ -49,29 +50,32 @@ type Player struct {
 	potionReadyAt int64 // health potion cooldown end (ms)
 	manaReadyAt   int64 // mana potion cooldown end (ms)
 
-	build      skill.Build
-	cdReady    map[string]int64 // skill cooldown ends (ms)
-	nodeCd     map[string]int64 // gathered node regrowth ends (ms)
-	gcdUntil   int64
-	cast       *pendingCast
-	fx         effects
-	shield     float64 // barrier pool left
-	auraAt     int64   // next aura tick
-	cleanseAt  int64   // next purity cleanse
-	party      int64   // party id, 0 when solo
-	allyTarget int64   // the party member an "ally" skill was aimed at
-	trade      *trade
-	friends    []int64         // accepted friends, from the last list
-	mail       []entities.Mail // the last mailbox page
-	combo      int             // combo steps done
-	comboAt    int64           // when the last combo step was cast
-	quests     quest.State
-	rep        map[string]int // faction reputation
-	asc        ascState
-	ult        float64         // ultimate gauge, 0..UltMax; not saved
-	disc       []string        // attuned waypoints
-	onPortal   bool            // standing on a portal tile (it fires once per step onto it)
-	autoCfg    json.RawMessage // auto-hunt settings the client last sent; nil until then
+	build       skill.Build
+	cdReady     map[string]int64 // skill cooldown ends (ms)
+	nodeCd      map[string]int64 // gathered node regrowth ends (ms)
+	fishReadyAt int64            // next cast allowed (ms), the client's FISH_COOLDOWN_MS; in memory only
+	gcdUntil    int64
+	cast        *pendingCast
+	fx          effects
+	shield      float64 // barrier pool left
+	auraAt      int64   // next aura tick
+	cleanseAt   int64   // next purity cleanse
+	party       int64   // party id, 0 when solo
+	allyTarget  int64   // the party member an "ally" skill was aimed at
+	trade       *trade
+	friends     []int64         // accepted friends, from the last list
+	mail        []entities.Mail // the last mailbox page
+	combo       int             // combo steps done
+	comboAt     int64           // when the last combo step was cast
+	quests      quest.State
+	rep         map[string]int // faction reputation
+	asc         ascState
+	life        lifeState
+	buffs       []profession.Buff // stat effects of the dishes being eaten
+	ult         float64           // ultimate gauge, 0..UltMax; not saved
+	disc        []string          // attuned waypoints
+	onPortal    bool              // standing on a portal tile (it fires once per step onto it)
+	autoCfg     json.RawMessage   // auto-hunt settings the client last sent; nil until then
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -84,9 +88,10 @@ func (p *Player) progress() entities.CharacterProgress {
 	quests, _ := json.Marshal(p.quests)
 	rep, _ := json.Marshal(p.rep)
 	asc, _ := json.Marshal(p.asc)
+	life, _ := json.Marshal(p.life)
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
-		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc}
+		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -117,6 +122,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 		}
 	}
 	p.applyAsc(d)
+	p.applyFood() // after the path bonus: dishes add flat amounts on top
 	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
 }
 
@@ -163,6 +169,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		fx: effects{}}
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
+	w.loadLife(p, ch.Life)
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
@@ -178,6 +185,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	}
 	w.sendQuests(p)
 	w.sendAsc(p)
+	w.sendLife(p)
 	return p
 }
 
@@ -277,6 +285,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.questOp(p, in)
 	case "asc":
 		w.ascOp(p, in)
+	case "life":
+		w.lifeOp(p, in)
 	case "aura":
 		w.setAura(p, in.Key)
 	case "use":
