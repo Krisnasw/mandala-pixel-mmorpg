@@ -20,22 +20,24 @@ type View struct {
 // PlayView is everything the world needs to put a character in the game.
 type PlayView struct {
 	View
-	Exp        int64
-	Gold       int64
-	Zone       string
-	X, Y       float64
-	HasPos     bool // false until the character has been saved inside the world once
-	Inventory  json.RawMessage
-	Equipment  json.RawMessage
-	Discovered json.RawMessage
-	Build      json.RawMessage
-	Quests     json.RawMessage
-	Rep        json.RawMessage
-	Asc        json.RawMessage
-	Life       json.RawMessage
-	PvpKills   int64
-	PvpDeaths  int64
-	Honor      int64
+	Exp                 int64
+	Gold                int64
+	Zone                string
+	X, Y                float64
+	HasPos              bool // false until the character has been saved inside the world once
+	Inventory           json.RawMessage
+	Equipment           json.RawMessage
+	Discovered          json.RawMessage
+	Build               json.RawMessage
+	Quests              json.RawMessage
+	Rep                 json.RawMessage
+	Asc                 json.RawMessage
+	Life                json.RawMessage
+	PvpKills            int64
+	PvpDeaths           int64
+	Honor               int64
+	PvpRating           int
+	DuelsWon, DuelsLost int64
 }
 
 func toView(c entities.Character) View {
@@ -46,7 +48,8 @@ func toView(c entities.Character) View {
 func toPlayView(c entities.Character) PlayView {
 	v := PlayView{View: toView(c), Exp: c.Exp, Gold: c.Gold, Zone: c.Zone, Inventory: c.Inventory, Equipment: c.Equipment,
 		Discovered: c.Discovered, Build: c.Build, Quests: c.Quests, Rep: c.Rep, Asc: c.Asc, Life: c.Life,
-		PvpKills: c.PvpKills, PvpDeaths: c.PvpDeaths, Honor: c.Honor}
+		PvpKills: c.PvpKills, PvpDeaths: c.PvpDeaths, Honor: c.Honor,
+		PvpRating: int(c.PvpRating), DuelsWon: c.DuelsWon, DuelsLost: c.DuelsLost}
 	if c.PosX != nil && c.PosY != nil {
 		v.X, v.Y, v.HasPos = *c.PosX, *c.PosY, true
 	}

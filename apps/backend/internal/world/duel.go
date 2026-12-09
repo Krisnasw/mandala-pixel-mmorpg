@@ -2,7 +2,9 @@ package world
 
 import (
 	"errors"
+
 	"fmt"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/pvp"
 	"math"
 )
 
@@ -10,7 +12,6 @@ import (
 // a DUEL_COUNTDOWN_MS countdown, then the two may hit each other anywhere (the client's oz lets a duel
 // through before any zone rule) without tags or hostility. The duel ends when one would die (left at 1 HP),
 // forfeits, leaves, walks further than DUEL_LEASH from the other, or after DUEL_MAX_MS (a draw).
-// shortcut: wins and losses are not counted in the rankings yet; add with the rankings' columns.
 
 const (
 	duelRange     = 300.0  // the client's DUEL_RANGE
@@ -91,6 +92,9 @@ func (w *World) duelOp(p *Player, in Input) error {
 			return errNotInDuel
 		}
 		if o := w.players[p.duel.with]; o != nil {
+			if now >= p.duel.starts {
+				w.duelRecord(o, p)
+			}
 			w.endDuel(o, p, p.char.Name+" forfeits the duel.")
 		}
 	}
@@ -115,7 +119,17 @@ func (w *World) endDuel(winner, loser *Player, why string) {
 // duelLost is called when a dueller takes a blow that would kill: the duel ends there instead.
 func (w *World) duelLost(loser, winner *Player) {
 	loser.hp, loser.hpDirty = 1, true
+	w.duelRecord(winner, loser)
 	w.endDuel(winner, loser, fmt.Sprintf("%s won the duel against %s.", winner.char.Name, loser.char.Name))
+}
+
+// duelRecord counts a decided duel (a win, a forfeit, or leaving) and moves both ratings.
+func (w *World) duelRecord(winner, loser *Player) {
+	d := pvp.RatingDelta(winner.pvp.Rating, loser.pvp.Rating)
+	winner.pvp.Rating, winner.pvp.DuelsWon = winner.pvp.Rating+d, winner.pvp.DuelsWon+1
+	loser.pvp.Rating, loser.pvp.DuelsLost = max(0, loser.pvp.Rating-d), loser.pvp.DuelsLost+1
+	w.save(winner.char.ID, winner.progress())
+	w.save(loser.char.ID, loser.progress())
 }
 
 // tickDuels ends duels that ran out of time or whose players drifted apart, and drops stale challenges.
@@ -151,6 +165,9 @@ func (w *World) leaveDuel(p *Player) {
 		return
 	}
 	if o := w.players[p.duel.with]; o != nil {
+		if w.nowMs() >= p.duel.starts {
+			w.duelRecord(o, p)
+		}
 		w.endDuel(o, p, p.char.Name+" left the duel.")
 	}
 	p.duel = nil

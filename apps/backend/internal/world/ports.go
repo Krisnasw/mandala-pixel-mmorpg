@@ -34,6 +34,7 @@ type socialStore interface {
 	SendMail(ctx context.Context, m entities.Mail) error // a letter that moves nothing out of a saved bag
 	ReadMail(ctx context.Context, to, id int64) error
 	DeleteMail(ctx context.Context, to, id int64) error
+	PvpRanks(ctx context.Context, by string, limit int) ([]entities.PvpRank, error)
 }
 
 // trader commits both sides of a finished trade in one transaction (the trade usecase).
@@ -60,29 +61,31 @@ type Logger interface {
 
 // Character is what the transport hands the world when a player enters.
 type Character struct {
-	ID         int64
-	UUID       string
-	Name       string
-	Job        string
-	Stage      int
-	Level      int
-	Appearance []byte // raw JSON, sent back to clients as-is
-	Exp        int64
-	Gold       int64
-	Zone       string
-	X, Y       float64
-	HasPos     bool
-	Inventory  []byte // JSON []item.Item
-	Equipment  []byte // JSON map[slot]item.Item
-	Discovered []byte // JSON []string of waypoint ids
-	Build      []byte // JSON skill.Build
-	Quests     []byte // JSON quest.State
-	Rep        []byte // JSON map[faction]points
-	Asc        []byte // JSON ascension state
-	Life       []byte // JSON life state (professions, energy, food)
-	PvpKills   int64  // open PvP record
-	PvpDeaths  int64
-	Honor      int64
+	ID                  int64
+	UUID                string
+	Name                string
+	Job                 string
+	Stage               int
+	Level               int
+	Appearance          []byte // raw JSON, sent back to clients as-is
+	Exp                 int64
+	Gold                int64
+	Zone                string
+	X, Y                float64
+	HasPos              bool
+	Inventory           []byte // JSON []item.Item
+	Equipment           []byte // JSON map[slot]item.Item
+	Discovered          []byte // JSON []string of waypoint ids
+	Build               []byte // JSON skill.Build
+	Quests              []byte // JSON quest.State
+	Rep                 []byte // JSON map[faction]points
+	Asc                 []byte // JSON ascension state
+	Life                []byte // JSON life state (professions, energy, food)
+	PvpKills            int64  // open PvP record
+	PvpDeaths           int64
+	Honor               int64
+	PvpRating           int // 0 for a character from before ratings: starts at startRating
+	DuelsWon, DuelsLost int64
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a

@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -18,7 +19,7 @@ import (
 const (
 	bountyResendMs = 5_000 // shortcut: marks carry positions, so they are resent on a timer, not on every step
 	hostileStatus  = "hostile"
-	startRating    = 1000 // the backend's own: ratings come with duels and the arena, not built yet
+	startRating    = 1000 // the backend's own: every rating starts here
 	// pvpDropChance is the chance each bag stack drops when its owner dies to a player in the Depths.
 	// shortcut: the project's own number, the real game's rule is unknown; tune it when it is known.
 	pvpDropChance = 1.0 / 3
@@ -33,6 +34,8 @@ var (
 // pvpState is the saved open-PvP record of a character.
 type pvpState struct {
 	Kills, Deaths, Honor int64
+	Rating               int
+	DuelsWon, DuelsLost  int64
 }
 
 // mode is the player's PvP mode (prepared until the client says otherwise, as the client's iz).
@@ -334,7 +337,7 @@ func (w *World) pvpOp(p *Player, in Input) {
 			p.pvpMode = pvp.Mode(in.Mode)
 		}
 	case "rank":
-		w.sendPvpRank(p)
+		w.sendPvpRank(p, in.By)
 	case "duel", "accept", "decline", "forfeit":
 		if err := w.duelOp(p, in); err != nil {
 			w.refuse(p, err)
@@ -344,12 +347,42 @@ func (w *World) pvpOp(p *Player, in Input) {
 	}
 }
 
-// sendPvpRank answers the rankings panel with the player's own line; the list of rows is empty until
-// rankings are built.
-func (w *World) sendPvpRank(p *Player) {
-	w.send(p.conn, map[string]any{"t": "pvprank", "rows": []any{}, "me": map[string]any{
-		"rating": startRating, "kills": p.pvp.Kills, "deaths": p.pvp.Deaths, "honor": p.pvp.Honor,
-		"duels_won": 0, "duels_lost": 0, "arena_kills": 0, "bg_won": 0, "bg_lost": 0}})
+// rankTabs are the client's ranking tabs; the arena and battleground ones stay empty until those exist.
+var rankTabs = map[string]bool{"rating": true, "kills": true, "duels_won": true, "arena_kills": true, "bg_won": true}
+
+const rankRows = 50
+
+// sendPvpRank answers the rankings panel: the top characters by the tab's column (as last saved) and the
+// player's own live record.
+func (w *World) sendPvpRank(p *Player, by string) {
+	if !rankTabs[by] {
+		by = "rating"
+	}
+	me := map[string]any{"rating": p.pvp.Rating, "kills": p.pvp.Kills, "deaths": p.pvp.Deaths, "honor": p.pvp.Honor,
+		"duels_won": p.pvp.DuelsWon, "duels_lost": p.pvp.DuelsLost, "arena_kills": 0, "bg_won": 0, "bg_lost": 0}
+	id := p.char.ID
+	reply := func(rows []map[string]any) {
+		if o := w.players[id]; o != nil {
+			w.send(o.conn, map[string]any{"t": "pvprank", "rows": rows, "me": me})
+		}
+	}
+	if by == "arena_kills" || by == "bg_won" || w.deps.Social == nil {
+		reply([]map[string]any{})
+		return
+	}
+	w.async(func(ctx context.Context) func() {
+		list, err := w.deps.Social.PvpRanks(ctx, by, rankRows)
+		if err != nil {
+			w.deps.Log.Printf("pvp ranks: %v", err)
+		}
+		rows := []map[string]any{}
+		for _, r := range list {
+			rows = append(rows, map[string]any{"id": r.ID, "name": r.Name, "job": r.Job, "stage": r.Stage,
+				"level": r.Level, "rating": r.Rating, "kills": r.Kills, "honor": r.Honor, "duels_won": r.DuelsWon,
+				"arena_kills": 0, "bg_won": 0})
+		}
+		return func() { reply(rows) }
+	})
 }
 
 // depthOp applies "depth": "enter" confirms the Depths portal the player was asked about.

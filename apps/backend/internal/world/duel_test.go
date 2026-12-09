@@ -1,6 +1,7 @@
 package world
 
 import (
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
 	"testing"
 	"time"
 
@@ -99,4 +100,42 @@ func TestDuelEnds(t *testing.T) {
 	if b.duel != nil || cb.last("duel")["result"] == nil {
 		t.Fatal("leaving loses")
 	}
+}
+
+func TestDuelRecordAndRanks(t *testing.T) {
+	w, clock, a, b, ca, _ := duelists(t)
+	fs := newFakeSocial()
+	fs.ranks = []entities.PvpRank{{ID: 9, Name: "Ivo", Job: "knight", Stage: 1, Rating: 1200, DuelsWon: 4}}
+	w.deps.Social = fs
+	if a.pvp.Rating != startRating {
+		t.Fatal("a character from before ratings starts at the start rating")
+	}
+	w.Handle(a, Input{T: "pvp", Op: "duel", ID: b.char.ID})
+	w.Handle(b, Input{T: "pvp", Op: "accept"})
+	clock.Add(duelCountdown * time.Millisecond)
+	w.Handle(b, Input{T: "pvp", Op: "forfeit"})
+	w.mu.Lock()
+	if a.pvp.DuelsWon != 1 || b.pvp.DuelsLost != 1 || a.pvp.Rating != startRating+12 || b.pvp.Rating != startRating-12 {
+		t.Fatalf("a forfeit is a loss: %+v / %+v", a.pvp, b.pvp)
+	}
+	w.mu.Unlock()
+
+	w.Handle(a, Input{T: "pvp", Op: "rank", By: "duels_won"})
+	var msg map[string]any
+	for range 100 { // the rows come back from a background query
+		if msg = ca.last("pvprank"); msg != nil && len(msg["rows"].([]any)) > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	rows, _ := msg["rows"].([]any)
+	me := msg["me"].(map[string]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["duels_won"] != 4.0 || me["duels_won"] != 1.0 || me["rating"] != 1012.0 {
+		t.Fatalf("pvprank: %v", msg)
+	}
+	fs.mu.Lock()
+	if fs.rankedBy != "duels_won" {
+		t.Fatalf("sorted by the tab: %q", fs.rankedBy)
+	}
+	fs.mu.Unlock()
 }

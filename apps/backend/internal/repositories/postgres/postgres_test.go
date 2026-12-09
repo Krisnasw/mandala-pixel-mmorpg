@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"net/url"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -126,7 +127,8 @@ func TestCharactersAndProgress(t *testing.T) {
 	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 3, Exp: 42, Gold: 7, Zone: "eldoria",
 		PosX: 1152.5, PosY: 1208.25, Inventory: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
 		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`), Asc: []byte(`{"path":"warlord"}`),
-		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`), PvpKills: 7, PvpDeaths: 2, Honor: 140},
+		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`), PvpKills: 7, PvpDeaths: 2, Honor: 140,
+		PvpRating: 1037, DuelsWon: 5, DuelsLost: 3},
 		now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -145,6 +147,21 @@ func TestCharactersAndProgress(t *testing.T) {
 	}
 	if c.PvpKills != 0 || c.PvpDeaths != 0 || c.Honor != 0 {
 		t.Fatal("a new character has no PvP record")
+	}
+	if got.PvpRating != 1037 || got.DuelsWon != 5 || got.DuelsLost != 3 || c.PvpRating != 1000 {
+		t.Fatalf("duel record round trip: %d %d %d (new: %d)", got.PvpRating, got.DuelsWon, got.DuelsLost, c.PvpRating)
+	}
+	ranks, err := r.PvpRanks(ctx, "duels_won", 500)
+	if err != nil || !slices.ContainsFunc(ranks, func(x entities.PvpRank) bool { return x.ID == c.ID && x.DuelsWon == 5 && x.Rating == 1037 }) {
+		t.Fatalf("pvp ranks: %v", err)
+	}
+	for i := 1; i < len(ranks); i++ {
+		if ranks[i].DuelsWon > ranks[i-1].DuelsWon {
+			t.Fatal("sorted by duels won")
+		}
+	}
+	if _, err := r.PvpRanks(ctx, "gold; DROP TABLE x", 5); err == nil {
+		t.Fatal("only known columns")
 	}
 	if string(got.Inventory) != `[{"qty": 3, "uid": "a", "base": "hp_potion"}]` || len(got.Equipment) < 10 {
 		t.Fatalf("bag round trip: %s / %s", got.Inventory, got.Equipment)

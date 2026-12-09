@@ -17,7 +17,7 @@ type Repository struct{ db *sqldb.DB }
 
 func New(db *sqldb.DB) *Repository { return &Repository{db: db} }
 
-const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, inventory, equipment, discovered, build, quests, rep, ascension, life, pvp_kills, pvp_deaths, honor, created_at, updated_at`
+const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, inventory, equipment, discovered, build, quests, rep, ascension, life, pvp_kills, pvp_deaths, honor, pvp_rating, duels_won, duels_lost, created_at, updated_at`
 
 func (r *Repository) ListCharacters(ctx context.Context, accountID int64) ([]entities.Character, error) {
 	return sqldb.All[entities.Character](ctx, r.db,
@@ -57,11 +57,25 @@ func (r *Repository) DeleteCharacter(ctx context.Context, accountID, id int64) e
 func (r *Repository) SaveProgress(ctx context.Context, id int64, p entities.CharacterProgress, at time.Time) error {
 	_, err := r.db.Exec(ctx,
 		`UPDATE game.characters SET level = $2, exp = $3, gold = $4, zone = $5, pos_x = $6, pos_y = $7,
-		 inventory = $8, equipment = $9, discovered = $10, build = $12, quests = $13, rep = $14, stage = $15, ascension = $16, life = $17, pvp_kills = $18, pvp_deaths = $19, honor = $20, updated_at = $11
+		 inventory = $8, equipment = $9, discovered = $10, build = $12, quests = $13, rep = $14, stage = $15, ascension = $16, life = $17, pvp_kills = $18, pvp_deaths = $19, honor = $20, pvp_rating = $21, duels_won = $22, duels_lost = $23, updated_at = $11
 		 WHERE id = $1`, id, p.Level, p.Exp, p.Gold, p.Zone, p.PosX, p.PosY, jsonOr(p.Inventory, "[]"),
 		jsonOr(p.Equipment, "{}"), jsonOr(p.Discovered, `["wp:eldoria"]`), at,
-		jsonOr(p.Build, "{}"), jsonOr(p.Quests, "{}"), jsonOr(p.Rep, "{}"), max(1, p.Stage), jsonOr(p.Asc, "{}"), jsonOr(p.Life, "{}"), p.PvpKills, p.PvpDeaths, p.Honor)
+		jsonOr(p.Build, "{}"), jsonOr(p.Quests, "{}"), jsonOr(p.Rep, "{}"), max(1, p.Stage), jsonOr(p.Asc, "{}"), jsonOr(p.Life, "{}"), p.PvpKills, p.PvpDeaths, p.Honor, p.PvpRating, p.DuelsWon, p.DuelsLost)
 	return err
+}
+
+// rankCols are the columns the PvP rankings sort by (the client's tabs); anything else is refused.
+var rankCols = map[string]string{"rating": "pvp_rating", "kills": "pvp_kills", "duels_won": "duels_won", "honor": "honor"}
+
+// PvpRanks lists the top characters by one ranking column, ties to the older character.
+func (r *Repository) PvpRanks(ctx context.Context, by string, limit int) ([]entities.PvpRank, error) {
+	col, ok := rankCols[by]
+	if !ok {
+		return nil, fault.Invalid("Unknown ranking")
+	}
+	return sqldb.All[entities.PvpRank](ctx, r.db,
+		`SELECT id, name, job, stage, level, pvp_rating, pvp_kills, honor, duels_won FROM game.characters
+		 ORDER BY `+col+` DESC, id LIMIT $1`, limit)
 }
 
 // jsonOr keeps a NOT NULL jsonb column valid when the caller has nothing to store.

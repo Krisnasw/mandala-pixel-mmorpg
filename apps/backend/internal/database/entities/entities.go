@@ -51,27 +51,45 @@ type Character struct {
 	PvpKills   int64           `db:"pvp_kills"`
 	PvpDeaths  int64           `db:"pvp_deaths"`
 	Honor      int64           `db:"honor"`
+	PvpRating  int32           `db:"pvp_rating"`
+	DuelsWon   int64           `db:"duels_won"`
+	DuelsLost  int64           `db:"duels_lost"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
 
 // CharacterProgress is the part of game.characters the world writes back while a character plays.
 type CharacterProgress struct {
-	Level      int32
-	Exp        int64
-	Gold       int64
-	Zone       string
-	PosX, PosY float64
-	Inventory  json.RawMessage // []item.Item
-	Equipment  json.RawMessage // map[slot]item.Item
-	Discovered json.RawMessage // []string
-	Build      json.RawMessage // skill.Build
-	Quests     json.RawMessage // quest.State
-	Rep        json.RawMessage // map[faction]points
-	Asc        json.RawMessage // ascension: path, mastery, awake
-	Life       json.RawMessage // professions, energy, food
-	Stage      int16           // class stage, raised by class trials
-	PvpKills   int64           // players defeated in open PvP
-	PvpDeaths  int64           // times defeated by a player
-	Honor      int64
+	Level               int32
+	Exp                 int64
+	Gold                int64
+	Zone                string
+	PosX, PosY          float64
+	Inventory           json.RawMessage // []item.Item
+	Equipment           json.RawMessage // map[slot]item.Item
+	Discovered          json.RawMessage // []string
+	Build               json.RawMessage // skill.Build
+	Quests              json.RawMessage // quest.State
+	Rep                 json.RawMessage // map[faction]points
+	Asc                 json.RawMessage // ascension: path, mastery, awake
+	Life                json.RawMessage // professions, energy, food
+	Stage               int16           // class stage, raised by class trials
+	PvpKills            int64           // players defeated in open PvP
+	PvpDeaths           int64           // times defeated by a player
+	Honor               int64
+	PvpRating           int32 // duel (later arena) rating
+	DuelsWon, DuelsLost int64
+}
+
+// PvpRank is one line of the PvP rankings.
+type PvpRank struct {
+	ID       int64  `db:"id"`
+	Name     string `db:"name"`
+	Job      string `db:"job"`
+	Stage    int16  `db:"stage"`
+	Level    int32  `db:"level"`
+	Rating   int32  `db:"pvp_rating"`
+	Kills    int64  `db:"pvp_kills"`
+	Honor    int64  `db:"honor"`
+	DuelsWon int64  `db:"duels_won"`
 }

@@ -17,10 +17,12 @@ import (
 
 // fakeSocial is the friends and mail store in memory.
 type fakeSocial struct {
-	mu      sync.Mutex
-	names   map[int64]string
-	friends map[[2]int64]bool // [from, to] -> accepted
-	mail    []entities.Mail
+	mu       sync.Mutex
+	names    map[int64]string
+	friends  map[[2]int64]bool // [from, to] -> accepted
+	mail     []entities.Mail
+	ranks    []entities.PvpRank
+	rankedBy string
 }
 
 func newFakeSocial() *fakeSocial {
@@ -377,4 +379,11 @@ func TestPersistCharRunsWritesInOrder(t *testing.T) {
 	if !slices.Equal(order, []int{0, 1, 2}) {
 		t.Fatalf("order %v", order)
 	}
+}
+
+func (f *fakeSocial) PvpRanks(_ context.Context, by string, _ int) ([]entities.PvpRank, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rankedBy = by
+	return f.ranks, nil
 }
