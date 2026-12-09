@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
@@ -93,6 +94,9 @@ func (in *Input) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
+	if in.T == "eco" {
+		in.Raw = slices.Clone(b)
+	}
 	if len(aux.ID) > 0 && json.Unmarshal(aux.ID, &in.ID) != nil {
 		_ = json.Unmarshal(aux.ID, &in.Key)
 	}
@@ -139,6 +143,12 @@ type Input struct {
 	Name string  `json:"name"` // "asc" loadout save, "party" invite by name
 	Mode string  `json:"mode"` // "party" loot mode
 	Gold int64   `json:"gold"` // "trade" gold offered, "mail" gold sent
+
+	// "eco" (market)
+	Q     json.RawMessage `json:"q"` // the search to answer with after list, buy, cancel or collect
+	Price int64           `json:"price"`
+	Hours int             `json:"hours"`
+	Raw   json.RawMessage `json:"-"` // the whole "eco" message: a search is its own query
 
 	// "guild"
 	Tag      string          `json:"tag"`

@@ -60,11 +60,14 @@ func Run(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Guilds: gameRepo, Mail: mailUC, Trades: tradeUC,
-		Now:  time.Now,
+	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Guilds: gameRepo, Mail: mailUC,
+		Trades: tradeUC, Market: gameRepo, Now: time.Now,
 		Rand: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), Log: logger})
 
 	if err := w.LoadGuilds(ctx); err != nil {
+		return err
+	}
+	if err := w.LoadMarket(ctx); err != nil {
 		return err
 	}
 

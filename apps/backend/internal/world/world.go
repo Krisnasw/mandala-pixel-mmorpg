@@ -28,6 +28,7 @@ type Deps struct {
 	Mail     mailer
 	Trades   trader
 	Guilds   guildStore
+	Market   marketStore
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger
@@ -54,12 +55,18 @@ type World struct {
 	guildOfChar  map[int64]int64  // character id -> guild id, members only
 	guildInvites map[int64]invite // invite.party holds the guild id
 	wq           writeQueue
+
+	auctions   map[int64]*auction
+	auctionSeq int64
+	claims     map[int64]*claim // by character id
+	sales      []sale           // oldest first
 }
 
 func New(d Deps) *World {
 	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
-		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){}}
+		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
+		auctions: map[int64]*auction{}, claims: map[int64]*claim{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }
