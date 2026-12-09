@@ -29,6 +29,7 @@ type Deps struct {
 	Trades   trader
 	Guilds   guildStore
 	Market   marketStore
+	Bank     bankStore
 	Now      func() time.Time
 	Rand     Rand
 	Log      Logger
@@ -132,7 +133,7 @@ func (w *World) saveAll() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, p := range w.players {
-		w.save(p.char.ID, p.progress())
+		w.commitBank(p) // progress and bank together: a bank move whose own write failed is caught here
 	}
 }
 

@@ -29,3 +29,10 @@ type AuctionSale struct {
 	Price    int64           `db:"price"`
 	At       time.Time       `db:"at"`
 }
+
+// Bank is a character's personal bank as stored in game.characters.
+type Bank struct {
+	Gold  int64
+	Items json.RawMessage // []item.Item
+	Log   json.RawMessage // newest first
+}
