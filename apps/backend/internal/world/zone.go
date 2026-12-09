@@ -154,9 +154,12 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	m.hp, m.state, m.target = 0, dead, 0
 	m.hideAt, m.respawnAt = now+corpseMs, now+int64(m.def.RespawnMs)
 	by.attacking = false
-	z.w.gainExp(by, progression.KillExp(by.char.Level, m.def.Level, int64(m.def.Exp)))
-	z.w.giveLoot(by, m.def.Level, m.def.Elite)
-	z.w.questKill(by, m.def.ID)
+	share := z.w.partyNear(by, m.x, m.y, partyShareRng)
+	for _, o := range share {
+		z.w.gainExp(o, partyExp(progression.KillExp(o.char.Level, m.def.Level, int64(m.def.Exp)), len(share)))
+		z.w.questKill(o, m.def.ID)
+	}
+	z.w.giveLoot(z.w.looter(by, share), m.def.Level, m.def.Elite)
 	z.w.gainUlt(by, ult.UltPerKill)
 }
 

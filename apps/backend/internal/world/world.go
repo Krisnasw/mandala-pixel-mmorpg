@@ -36,10 +36,15 @@ type World struct {
 	players map[int64]*Player // by character id
 	saves   sync.WaitGroup
 	fxKey   int64 // skill effect ids, unique per cast (the client pairs a field's end with its start)
+
+	parties  map[int64]*party
+	partySeq int64
+	invites  map[int64]invite // by invited character id
 }
 
 func New(d Deps) *World {
-	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}}
+	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
+		invites: map[int64]invite{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }

@@ -198,7 +198,7 @@ func (e effects) mine(now int64) [][2]int64 {
 }
 
 // applyStatuses puts a skill's statuses on its enemy targets and on the caster.
-func (w *World) applyStatuses(p *Player, list []skill.StatusApply, hit []int64, ex, ey float64, now int64) {
+func (w *World) applyStatuses(p *Player, a *skill.Ability, list []skill.StatusApply, hit []int64, ex, ey float64, now int64) {
 	ab := w.deps.Data.Abilities
 	z := p.zone
 	for _, s := range list {
@@ -241,13 +241,14 @@ func (w *World) applyStatuses(p *Player, list []skill.StatusApply, hit []int64, 
 					m.windupUntil = 0 // a stun interrupts the wind-up
 				}
 			}
-		default: // self, ally, allies: no parties yet, so the caster
-			// shortcut: ally and party statuses land on the caster only until parties exist.
+		default: // self, ally, allies
 			if s.Chance > 0 && w.deps.Rand.Float64()*100 >= s.Chance {
 				continue
 			}
-			p.fx.add(idx, d, until, s.Stacks, pow, 0, p.char.ID, now)
-			p.hpDirty = true
+			for _, o := range w.allies(p, a, s.On) {
+				o.fx.add(idx, d, until, s.Stacks, pow, 0, p.char.ID, now)
+				o.hpDirty = true
+			}
 		}
 	}
 }

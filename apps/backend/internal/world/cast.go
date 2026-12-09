@@ -164,6 +164,10 @@ func (w *World) checkTarget(p *Player, c *pendingCast) error {
 		}
 		return nil
 	}
+	if ab.Target == "ally" { // tid is the ally's character id; anyone else (or nobody) means the caster
+		p.allyTarget = c.tid
+		return nil
+	}
 	if ab.Target != "enemy" {
 		return nil
 	}
@@ -230,10 +234,12 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 			z.skillHit(p, m, ab.Field.Hit, hitElement(ab), mul, now)
 		}
 	}
-	if ab.Heal > 0 || (ab.Field != nil && ab.Field.Heal > 0) { // shortcut: no parties yet, so heals land on the caster
-		w.healSelf(p, ab, mul)
+	if ab.Heal > 0 || (ab.Field != nil && ab.Field.Heal > 0) {
+		for _, o := range w.allies(p, ab, ab.HealOn) {
+			w.heal(p, o, ab, mul)
+		}
 	}
-	w.applyStatuses(p, ab.Status, hitIDs, ex, ey, now)
+	w.applyStatuses(p, ab, ab.Status, hitIDs, ex, ey, now)
 	w.grantBarrier(p, ab, mul)
 	if (ab.Special == "cleanse" || ab.Special == "cleanseAll") && p.fx.cleanse(-1) { // no parties: the caster
 		p.hpDirty = true
@@ -246,7 +252,7 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
 			in = append(in, m.id)
 		}
-		w.applyStatuses(p, ab.Field.Status, in, ex, ey, now)
+		w.applyStatuses(p, ab, ab.Field.Status, in, ex, ey, now)
 	}
 	if ab.Taunt {
 		for _, m := range z.monstersNear(p.x, p.y, ab.Radius, 0) {
@@ -393,9 +399,9 @@ func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, el string, mul floa
 	}
 }
 
-// healSelf mirrors the client's heal tooltip: heal × rank × (maxHp or matk) × healPower × the cleric's
+// heal mirrors the client's heal tooltip: heal × rank × (maxHp or matk) × healPower × the cleric's
 // stage factor.
-func (w *World) healSelf(p *Player, ab *skill.Ability, mul float64) {
+func (w *World) heal(p, to *Player, ab *skill.Ability, mul float64) {
 	h := ab.Heal
 	if h == 0 && ab.Field != nil {
 		h = ab.Field.Heal
@@ -408,8 +414,8 @@ func (w *World) healSelf(p *Player, ab *skill.Ability, mul float64) {
 	if amount <= 0 {
 		return
 	}
-	p.hp, p.hpDirty = math.Min(p.stats.MaxHP, p.hp+amount), true
-	p.zone.damage(p.char.ID, combat.Hit{Amount: int(amount), Flags: combat.FlagHeal}, p.char.ID)
+	to.hp, to.hpDirty = math.Min(to.stats.MaxHP, to.hp+amount), true
+	p.zone.damage(to.char.ID, combat.Hit{Amount: int(amount), Flags: combat.FlagHeal}, p.char.ID)
 }
 
 // regenResource: mana comes back over time, faster out of combat; rage drains out of combat.

@@ -110,7 +110,8 @@ type Input struct {
 	AX   float64 `json:"ax"`
 	AY   float64 `json:"ay"`
 	Stat string  `json:"stat"` // "asc" mastery
-	Name string  `json:"name"` // "asc" loadout save
+	Name string  `json:"name"` // "asc" loadout save, "party" invite by name
+	Mode string  `json:"mode"` // "party" loot mode
 	El   *string `json:"el"`   // "inv" buyrune, "rune" (null clears the slot)
 
 	// "obj" operations

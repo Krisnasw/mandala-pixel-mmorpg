@@ -32,7 +32,7 @@ func (w *World) setAura(p *Player, id string) {
 }
 
 // tickAura refreshes the active aura once per aura tick: its party statuses on the holder (no parties
-// yet, so only the holder), its enemy statuses on monsters in range.
+// party members in range, the holder included), its enemy statuses on monsters in range.
 func (w *World) tickAura(p *Player, now int64) {
 	au := w.deps.Data.Abilities.Auras
 	n := p.build.Skills[skill.AuraKey]
@@ -45,9 +45,13 @@ func (w *World) tickAura(p *Player, now int64) {
 		return
 	}
 	until := now + 2*au.TickMs // outlives the next tick, so it never flickers
+	near := w.partyNear(p, p.x, p.y, au.Range)
 	for _, s := range a.Party {
 		if i, d := w.deps.Data.Abilities.Status(s.ID); d != nil {
-			p.fx.add(i, d, until, 1, s.Pow, 0, p.char.ID, now)
+			for _, o := range near {
+				o.fx.add(i, d, until, 1, s.Pow, 0, p.char.ID, now)
+				o.hpDirty = true
+			}
 		}
 	}
 	if a.CleanseMs > 0 && now >= p.cleanseAt { // purity: one harmful effect lifted per period

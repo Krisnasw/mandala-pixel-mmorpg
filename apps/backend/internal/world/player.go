@@ -3,6 +3,7 @@ package world
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
@@ -48,23 +49,25 @@ type Player struct {
 	potionReadyAt int64 // health potion cooldown end (ms)
 	manaReadyAt   int64 // mana potion cooldown end (ms)
 
-	build     skill.Build
-	cdReady   map[string]int64 // skill cooldown ends (ms)
-	nodeCd    map[string]int64 // gathered node regrowth ends (ms)
-	gcdUntil  int64
-	cast      *pendingCast
-	fx        effects
-	shield    float64 // barrier pool left
-	auraAt    int64   // next aura tick
-	cleanseAt int64   // next purity cleanse
-	combo     int     // combo steps done
-	comboAt   int64   // when the last combo step was cast
-	quests    quest.State
-	rep       map[string]int // faction reputation
-	asc       ascState
-	ult       float64  // ultimate gauge, 0..UltMax; not saved
-	disc      []string // attuned waypoints
-	onPortal  bool     // standing on a portal tile (it fires once per step onto it)
+	build      skill.Build
+	cdReady    map[string]int64 // skill cooldown ends (ms)
+	nodeCd     map[string]int64 // gathered node regrowth ends (ms)
+	gcdUntil   int64
+	cast       *pendingCast
+	fx         effects
+	shield     float64 // barrier pool left
+	auraAt     int64   // next aura tick
+	cleanseAt  int64   // next purity cleanse
+	party      int64   // party id, 0 when solo
+	allyTarget int64   // the party member an "ally" skill was aimed at
+	combo      int     // combo steps done
+	comboAt    int64   // when the last combo step was cast
+	quests     quest.State
+	rep        map[string]int // faction reputation
+	asc        ascState
+	ult        float64  // ultimate gauge, 0..UltMax; not saved
+	disc       []string // attuned waypoints
+	onPortal   bool     // standing on a portal tile (it fires once per step onto it)
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -178,7 +181,19 @@ func (w *World) Leave(p *Player) {
 }
 
 func (w *World) leaveLocked(p *Player) {
+	delete(w.invites, p.char.ID)
 	delete(w.players, p.char.ID)
+	if pt := w.partyOf(p); pt != nil { // stays listed as offline; the party ends when nobody is online
+		online := slices.DeleteFunc(slices.Clone(pt.members), func(id int64) bool { return w.players[id] == nil })
+		if len(online) == 0 {
+			delete(w.parties, pt.id)
+		} else {
+			if pt.leader == p.char.ID {
+				pt.leader = online[0]
+			}
+			w.sendParty(pt)
+		}
+	}
 	delete(p.zone.players, p.char.ID)
 	p.zone.forget(p.char.ID)
 	w.save(p.char.ID, p.progress())
@@ -210,7 +225,13 @@ func (w *World) Handle(p *Player, in Input) {
 	case "ping":
 		w.send(p.conn, map[string]any{"t": "pong", "c": in.C})
 	case "chat":
-		w.chat(p, in.Text)
+		if in.Ch == "party" {
+			w.partyChat(p, chatText(in.Text))
+		} else {
+			w.chat(p, in.Text)
+		}
+	case "party":
+		w.partyOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":
@@ -254,15 +275,21 @@ func (w *World) move(p *Player, in Input) {
 	}
 }
 
-func (w *World) chat(p *Player, text string) {
+// chatText trims a chat line to the limit.
+func chatText(text string) string {
 	r := []rune(text)
-	if len(r) == 0 {
-		return
-	}
 	if len(r) > chatMaxRunes {
 		r = r[:chatMaxRunes]
 	}
-	msg := map[string]any{"t": "chat", "ch": "zone", "from": p.char.Name, "id": p.char.ID, "text": string(r)}
+	return string(r)
+}
+
+func (w *World) chat(p *Player, text string) {
+	text = chatText(text)
+	if text == "" {
+		return
+	}
+	msg := map[string]any{"t": "chat", "ch": "zone", "from": p.char.Name, "id": p.char.ID, "text": text}
 	for _, o := range p.zone.players {
 		w.send(o.conn, msg)
 	}
