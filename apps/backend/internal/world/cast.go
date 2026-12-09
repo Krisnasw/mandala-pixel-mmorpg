@@ -135,7 +135,7 @@ func (w *World) useSkill(p *Player, in Input) {
 		} else {
 			p.res -= ab.Cost
 		}
-		p.cdReady[ab.ID] = now + int64(ab.CdMs)
+		p.cdReady[ab.ID] = now + int64(ab.CdMs*(1-p.fx.cdr()))
 		if base.Kind == "ult" {
 			p.ult = 0
 			w.send(p.conn, map[string]any{"t": "ult", "v": 0})
@@ -255,6 +255,9 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 	if c.el != "" { // a rune cast trains its element
 		w.deps.Data.Abilities.GainRuneXp(&p.build, c.el, w.deps.Data.Abilities.RuneXpPerCast)
 		w.sendBuild(p)
+	}
+	if ab.Kind == "skill" {
+		w.procs(p, "skill", ab.ID, c.tid, now)
 	}
 	w.fxKey++
 	ev := []any{p.char.ID, evSkill, w.deps.Data.Abilities.Index(ab.ID), math.Round(ex), math.Round(ey), c.tid, w.fxKey}
@@ -377,7 +380,8 @@ func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, mul float64, now in
 		if !m.alive() {
 			return
 		}
-		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul(), Mul: h.Mul * mul, CritPct: p.stats.Crit + h.CritAdd, CritDmg: p.stats.CritDmg},
+		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * m.fx.takeMul(), Mul: h.Mul * mul,
+			CritPct: p.stats.Crit + h.CritAdd + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
 			m.def.Def*m.fx.defMul(), z.w.deps.Rand)
 		z.damage(m.id, hit, p.char.ID)
 		z.hurtMonster(m, p, hit.Amount, now)
@@ -416,7 +420,7 @@ func (w *World) regenResource(p *Player, now int64, dt float64) {
 	if idle {
 		rate = manaRegenIdle
 	}
-	p.res = math.Min(p.stats.MaxRes, p.res+p.stats.MaxRes*rate*dt)
+	p.res = math.Min(p.stats.MaxRes, p.res+p.stats.MaxRes*rate*(1+p.fx.sum("mana_flow", 1))*dt)
 }
 
 // gainRage adds rage to a berserker (basic hits dealt and hits taken).
@@ -559,3 +563,32 @@ func runeLevel(p *Player, el string) int {
 }
 
 var errUltNotReady = errors.New("Your ultimate is still charging")
+
+// procs fires the class runes that trigger by themselves (the client's proc.help): every slotted element
+// adds one that may follow a basic attack and one that always follows the signature skill. Each needs
+// its rune level, its cooldown and its cost, like a cast.
+// shortcut: finisher procs need combos, which the server does not track yet.
+func (w *World) procs(p *Player, on, skillID string, tid int64, now int64) {
+	ab := w.deps.Data.Abilities
+	if ab.SharedRunes(p.char.Job) || !p.alive() {
+		return
+	}
+	for i := range ab.List {
+		a := &ab.List[i]
+		if a.Proc == nil || a.Proc.On != on || a.Job != p.char.Job || (on == "skill" && a.Proc.Skill != skillID) ||
+			!runeSlotted(p, a.El) || runeLevel(p, a.El) < a.Unlock || now < p.cdReady[a.ID] {
+			continue
+		}
+		cost := math.Round(a.Cost * p.stats.RuneCost)
+		if p.res < cost || (a.Proc.Chance < 100 && w.deps.Rand.Float64()*100 >= a.Proc.Chance) {
+			continue
+		}
+		m := p.zone.monsters[tid]
+		if a.Target == "enemy" && (m == nil || !m.alive()) {
+			continue
+		}
+		p.res -= cost
+		p.cdReady[a.ID] = now + int64(a.CdMs*(1-p.fx.cdr()))
+		w.fire(p, &pendingCast{ab: *a, mul: ab.RuneMul(p.build, a.El, p.stats.RuneLevel), el: a.El, tid: tid}, now)
+	}
+}

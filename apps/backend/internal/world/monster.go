@@ -133,7 +133,7 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 		}
 		m.windupUntil, m.nextAttack = 0, now+int64(m.def.IntervalMs)
 		if dist <= reach+reachSlack {
-			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul(), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
+			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul() * p.fx.takeMul(), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
 				p.stats.Def*p.fx.defMul(), z.w.deps.Rand)
 			z.event(m.id, evAttack, p.char.ID)
 			var extra int
@@ -141,6 +141,12 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 			hit.Flags |= extra
 			z.damage(p.char.ID, hit, m.id)
 			z.hurtPlayer(p, hit.Amount, now)
+			if th := p.fx.sum("thorns", 1); th > 0 && p.alive() { // thorns send part of a melee blow back
+				if back := int(math.Round(float64(hit.Amount) * th)); back > 0 {
+					z.damage(m.id, combat.Hit{Amount: back}, p.char.ID)
+					z.hurtMonster(m, p, back, now)
+				}
+			}
 		}
 	case dist <= reach:
 		if now >= m.nextAttack {

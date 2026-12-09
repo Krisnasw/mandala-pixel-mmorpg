@@ -15,6 +15,7 @@ type effect struct {
 	stacks int
 	pow    float64
 	dps    float64 // damage per second per stack for damage over time, from the source's attack
+	aux    float64
 	src    int64
 	nextAt int64 // next damage-over-time tick
 }
@@ -58,11 +59,17 @@ func (e effects) stunned() bool {
 	return false
 }
 
+// The multipliers below mirror the client's fPe (its per-entity status aggregate), plus the statuses that
+// carry a plain multiplier field (haste, rally, slows).
+
 func (e effects) moveMul() float64 {
 	m := 1.0
 	for _, f := range e {
 		if f.def.MoveMul != nil {
 			m *= *f.def.MoveMul
+		}
+		if f.def.ID == "swiftness" {
+			m *= 1 + f.pow
 		}
 	}
 	return m
@@ -78,31 +85,72 @@ func (e effects) mul(get func(*skill.StatusDef) float64) float64 {
 	return m
 }
 
+// atkMul is the client's deal × atk: damage dealt scales linearly with attack in combat.Roll.
 func (e effects) atkMul() float64 {
 	m := e.mul(func(d *skill.StatusDef) float64 { return d.AtkMul })
-	if f := e.byID("might"); f != nil {
-		m *= 1 + f.pow
+	for _, f := range e {
+		switch f.def.ID {
+		case "might":
+			m *= 1 + f.pow
+		case "inspire":
+			m *= 1 + f.pow*math.Max(1, f.aux)
+		case "dampen", "enfeeble":
+			m *= 1 - f.pow
+		}
 	}
 	return m
 }
 
-// defMul combines defence multipliers, boosts (fortify) and armour breaks (pow per stack).
+// takeMul is how much more (expose) or less (petrify) damage the entity takes.
+func (e effects) takeMul() float64 {
+	m := 1.0
+	for _, f := range e {
+		switch f.def.ID {
+		case "expose":
+			m *= 1 + f.pow
+		case "petrify":
+			m *= 1 - f.pow
+		}
+	}
+	return m
+}
+
+// defMul combines defence multipliers, fortify and the armour breaks (armor crack is per stack).
 func (e effects) defMul() float64 {
 	m := e.mul(func(d *skill.StatusDef) float64 { return d.DefMul })
 	for _, f := range e {
-		switch {
-		case f.def.Cat == "break":
-			m *= math.Max(0, 1-f.pow*float64(f.stacks))
-		case f.def.ID == "fortify":
+		switch f.def.ID {
+		case "fortify":
 			m *= 1 + f.pow
+		case "sunder":
+			m *= 1 - f.pow
+		case "corrode":
+			m *= 1 - f.def.Pow
+		case "armor_crack":
+			m *= math.Max(0, 1-f.pow*float64(f.stacks))
 		}
 	}
 	return m
 }
 
 func (e effects) intervalMul() float64 {
-	return e.mul(func(d *skill.StatusDef) float64 { return d.IntervalMul })
+	m := e.mul(func(d *skill.StatusDef) float64 { return d.IntervalMul })
+	if f := e.byID("quicken"); f != nil {
+		m /= 1 + f.pow
+	}
+	return m
 }
+
+// sum adds up pow × scale over the statuses with this id (focus, ferocity, clarity, thorns, mana flow).
+func (e effects) sum(id string, scale float64) float64 {
+	if f := e.byID(id); f != nil {
+		return f.pow * scale
+	}
+	return 0
+}
+
+// cdr is the clarity cooldown cut, at most half (the client's min(0.5, …)).
+func (e effects) cdr() float64 { return math.Min(0.5, e.sum("clarity", 1)) }
 
 func (e effects) byID(id string) *effect {
 	for _, f := range e {

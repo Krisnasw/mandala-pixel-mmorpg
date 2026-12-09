@@ -13,7 +13,7 @@ type Ability struct {
 	Kind          string        `json:"kind"`   // skill, rune, fusion, ult
 	El            string        `json:"el"`     // runes: element
 	Unlock        int           `json:"unlock"` // runes: rune level needed
-	Proc          any           `json:"proc"`   // runes that fire on their own (not castable)
+	Proc          *Proc         `json:"proc"`   // runes that fire on their own (not castable)
 	Els           []string      `json:"els"`    // fusions: the two rune elements
 	Job           string        `json:"job"`
 	Cost          float64       `json:"cost"`
@@ -56,6 +56,14 @@ type Hit struct {
 	CritAdd      float64 `json:"critAdd"`
 	ExecuteBelow float64 `json:"executeBelow"`
 	ExecuteMul   float64 `json:"executeMul"`
+}
+
+// Proc is when a class rune fires by itself: after a basic attack (chance), after the signature skill,
+// or after a combo finisher.
+type Proc struct {
+	On     string  `json:"on"` // attack, skill, finisher
+	Chance float64 `json:"chance"`
+	Skill  string  `json:"skill"`
 }
 
 // Disp displaces the enemies a skill hits.
@@ -129,6 +137,7 @@ type AbilityRules struct {
 	StageLevels     []int                `json:"stageLevels"`     // Am: level each stage band starts at
 	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
 	Asc             Asc                  `json:"asc"`
+	Auras           Auras                `json:"auras"`
 	AwakenKinds     map[string]string    `json:"awakenKinds"` // C7e: skills with their own awakening
 	AwakenCost      struct {
 		Essence int `json:"essence"` // db: essences of the skill's stage per awakening
@@ -382,3 +391,41 @@ func (r *AbilityRules) FusionMul(b Build, els []string, gear float64) float64 {
 
 // RankMul mirrors the client's tooltip (yta): +RankScale per rank above 1.
 func (r *AbilityRules) RankMul(rank int) float64 { return 1 + r.RankScale*float64(max(1, rank)-1) }
+
+// Auras are the client's y5: one class aura can be on at a time, held in the build as "aura.on" =
+// list index + 1.
+type Auras struct {
+	List   []Aura  `json:"list"`
+	Range  float64 `json:"range"`  // aW: who is "near you"
+	TickMs int64   `json:"tickMs"` // PPe
+}
+
+type Aura struct {
+	ID    string      `json:"id"`
+	Job   string      `json:"job"`
+	Level int         `json:"level"`
+	Stage int         `json:"stage"`
+	Party []AuraApply `json:"party"`
+	Enemy []AuraApply `json:"enemy"`
+}
+
+type AuraApply struct {
+	ID  string  `json:"id"`
+	Pow float64 `json:"pow"`
+}
+
+// AuraKey is the build key the client keeps the active aura under (V4).
+const AuraKey = "aura.on"
+
+// Locked mirrors the client's sW: why a class can't turn this aura on, or "".
+func (a *Aura) Locked(job string, level, stage int) string {
+	switch {
+	case a.Job != job:
+		return "Not an aura of this class"
+	case level < a.Level:
+		return fmt.Sprintf("Requires level %d", a.Level)
+	case stage < a.Stage:
+		return fmt.Sprintf("Requires stage %d: finish its class quest", a.Stage)
+	}
+	return ""
+}

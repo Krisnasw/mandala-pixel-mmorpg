@@ -55,6 +55,7 @@ type Player struct {
 	cast     *pendingCast
 	fx       effects
 	shield   float64 // barrier pool left
+	auraAt   int64   // next aura tick
 	quests   quest.State
 	rep      map[string]int // faction reputation
 	asc      ascState
@@ -219,6 +220,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.questOp(p, in)
 	case "asc":
 		w.ascOp(p, in)
+	case "aura":
+		w.setAura(p, in.Key)
 	case "use":
 		w.useSkill(p, in)
 	case "rune":
