@@ -548,3 +548,24 @@ func TestMarketRoundTrip(t *testing.T) {
 		t.Fatal("deleted listing; an empty claim removes the row")
 	}
 }
+
+func TestSigilsSavedWithProgress(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "si", []byte("h"), now)
+	r := game.New(db)
+	c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: "Si", Job: "knight",
+		Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+	if err != nil || string(c.Sigils) != "[]" {
+		t.Fatalf("a new character wears no sigils: %s %v", c.Sigils, err)
+	}
+	worn := `[{"uid":"a","base":"sigil_dark_moon_circle","st":1,"sks":[["k",1]]},null,null,null,null,null]`
+	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 1, Zone: "eldoria", Sigils: []byte(worn)}, now); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Character(ctx, acc.ID, c.ID)
+	var rows []*struct{ Base string }
+	if err != nil || json.Unmarshal(got.Sigils, &rows) != nil || len(rows) != 6 || rows[0] == nil || rows[0].Base != "sigil_dark_moon_circle" {
+		t.Fatalf("worn sigils round trip: %s %v", got.Sigils, err)
+	}
+}

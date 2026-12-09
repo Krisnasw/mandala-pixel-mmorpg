@@ -100,6 +100,7 @@ type Character struct {
 	BankItems, BankLog  []byte // JSON: []item.Item, and the history newest first
 	ArenaKills          int64
 	BgWon, BgLost       int64
+	Sigils              []byte // JSON [6]*item.Item: worn sigils by shape
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
@@ -192,7 +193,9 @@ type Input struct {
 	Make   string   `json:"make"`   // workshop recipe
 	N      int      `json:"n"`      // workshop pieces
 	Food   string   `json:"food"`   // cook: steak, soup, pie, juice or drink
-	Tier   int      `json:"tier"`   // cook: 1..10
+	Tier   int      `json:"tier"`   // cook: 1..10; craftsigil: 1..6
+	Sym    int      `json:"sym"`    // craftsigil: symbol index
+	Shape  int      `json:"shape"`  // craftsigil: shape index
 	Ilvl   int      `json:"ilvl"`   // forge: gear level
 	Stats  []string `json:"stats"`  // forge: sub-stats in pick order
 	Proofs int      `json:"proofs"` // forge: proofs offered

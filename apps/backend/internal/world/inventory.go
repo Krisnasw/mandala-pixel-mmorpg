@@ -57,7 +57,7 @@ func (w *World) sendStats(p *Player) {
 func (w *World) sendInv(p *Player) {
 	now := w.nowMs()
 	w.send(p.conn, map[string]any{"t": "inv", "inv": p.bag.Inv, "eq": p.bag.Eq, "gold": p.char.Gold,
-		"ap": p.ap, "gear": p.gear.view(), "pcd": max(0, p.potionReadyAt-now), "mcd": max(0, p.manaReadyAt-now)})
+		"ap": p.ap, "gear": p.gearView(), "pcd": max(0, p.potionReadyAt-now), "mcd": max(0, p.manaReadyAt-now)})
 }
 
 func (w *World) refuse(p *Player, err error) {
@@ -115,6 +115,14 @@ func (w *World) inventoryOp(p *Player, in Input) {
 		err = w.buyRune(p, deref(in.El))
 	case "arm":
 		statsChanged, err = w.arm(p, in.Slot)
+	case "sigil":
+		err = w.sigilEquip(p, in.UID)
+		statsChanged = err == nil
+	case "unsigil":
+		err = w.sigilRemove(p, in.Slot2)
+		statsChanged = err == nil
+	case "craftsigil":
+		err = w.craftSigil(p, in.Sym, in.Shape, in.Tier)
 	case "sort":
 		r.Sort(&p.bag, in.By)
 	case "upgrade":

@@ -71,7 +71,7 @@ func (w *World) useSkill(p *Player, in Input) {
 		case !p.alive() || p.fx.stunned():
 			return errSkillNotReady
 		}
-		ab := d.Skills.Effective(base, p.build)
+		ab := d.Skills.EffectiveWith(base, p.build, w.sigilExtra(p))
 		var mul float64
 		switch base.Kind {
 		case "rune":

@@ -62,6 +62,7 @@ type Character struct {
 	ArenaKills int64           `db:"arena_kills"`
 	BgWon      int64           `db:"bg_won"`
 	BgLost     int64           `db:"bg_lost"`
+	Sigils     json.RawMessage `db:"sigils"` // [6]*item.Item, one per shape
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -89,8 +90,9 @@ type CharacterProgress struct {
 	HonorSpent          int64
 	PvpRating           int32 // duel (later arena) rating
 	DuelsWon, DuelsLost int64
-	ArenaKills          int64 // free-for-all arena kills
-	BgWon, BgLost       int64 // Shrine Clash results
+	ArenaKills          int64           // free-for-all arena kills
+	BgWon, BgLost       int64           // Shrine Clash results
+	Sigils              json.RawMessage // [6]*item.Item worn sigils
 }
 
 // RankRow is one line of a leaderboard: its place, the character and the value shown (V, with V2 beside it).

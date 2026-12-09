@@ -44,6 +44,7 @@ type PlayView struct {
 	BankItems, BankLog  json.RawMessage
 	ArenaKills          int64
 	BgWon, BgLost       int64
+	Sigils              json.RawMessage
 }
 
 func toView(c entities.Character) View {
@@ -56,7 +57,7 @@ func toPlayView(c entities.Character) PlayView {
 		Discovered: c.Discovered, Build: c.Build, Quests: c.Quests, Rep: c.Rep, Asc: c.Asc, Life: c.Life, Gear: c.Gear,
 		PvpKills: c.PvpKills, PvpDeaths: c.PvpDeaths, Honor: c.Honor, HonorSpent: c.HonorSpent,
 		PvpRating: int(c.PvpRating), DuelsWon: c.DuelsWon, DuelsLost: c.DuelsLost, BankGold: c.BankGold, BankItems: c.BankItems, BankLog: c.BankLog,
-		ArenaKills: c.ArenaKills, BgWon: c.BgWon, BgLost: c.BgLost}
+		ArenaKills: c.ArenaKills, BgWon: c.BgWon, BgLost: c.BgLost, Sigils: c.Sigils}
 	if c.PosX != nil && c.PosY != nil {
 		v.X, v.Y, v.HasPos = *c.PosX, *c.PosY, true
 	}
