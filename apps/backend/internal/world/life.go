@@ -29,7 +29,9 @@ type lifeState struct {
 	Food map[string]profession.Eaten `json:"food"`
 	RW   struct {
 		Day int64 `json:"day"`
-		WB  int   `json:"wb"` // world boss rewards taken that day
+		WB  int   `json:"wb"`  // world boss rewards taken that day
+		Pot int   `json:"pot"` // potion upgrade level
+		SD  int64 `json:"sd"`  // day the daily upgrade stones were taken
 	} `json:"rw"`
 	GP gpState `json:"gp"` // Guild Points (guildeco.go)
 }
@@ -115,7 +117,7 @@ func (w *World) sendLife(p *Player) {
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
-		rw["day"], rw["wb"] = p.life.RW.Day, p.life.RW.WB
+		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 	}
 	w.send(p.conn, map[string]any{"t": "life", "life": out})
 }

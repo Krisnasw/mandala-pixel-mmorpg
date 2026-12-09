@@ -3,7 +3,7 @@ package world
 // World bosses: the client's WORLD_BOSSES stand at fixed spots of their zones and respawn after their
 // respawnMs. Everyone in the zone who dealt at least 1% of a boss's health when it falls takes a reward
 // (a boss-level elite drop with its gold), up to the client's daily cap; they also get its "boss" quest credit.
-// shortcut: no upgrade stones or boss pets in the reward, and no adds or enrage; add with those systems.
+// shortcut: no boss pets in the reward, and no adds or enrage; add with those systems.
 
 const wbListMs = 5000 // how often the boss list ({t:"wbosses"}) is resent
 
@@ -34,6 +34,7 @@ func (w *World) worldBossDown(z *zone, m *monster, share []*Player) {
 		}
 		p.life.RW.WB++
 		w.giveLoot(p, m.def.Level, true, drop, gold)
+		w.bossScrolls(p, "world", m.def.Level)
 		w.sendLife(p)
 	}
 	w.sendWorldBosses(nil)

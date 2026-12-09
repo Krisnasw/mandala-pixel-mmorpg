@@ -310,7 +310,9 @@ func (w *World) dungeonKill(r *dungeonRun) {
 			w.questClear(p, r.def.ID)
 			if boss != nil { // the boss drops one item for every player
 				gold, drop := boss.Rates()
-				w.giveLoot(p, boss.Level+w.deps.Data.Dungeons.Difficulty[r.diff].Level, true, drop, gold)
+				lv := boss.Level + w.deps.Data.Dungeons.Difficulty[r.diff].Level
+				w.giveLoot(p, lv, true, drop, gold)
+				w.bossScrolls(p, r.diff, lv)
 			}
 		}
 	}

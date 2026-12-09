@@ -69,6 +69,7 @@ func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 	r := w.deps.Data.Items
 	job := w.deps.Data.Jobs[p.char.Job]
 	drop := r.Loot(w.deps.Rand, level, elite, p.char.Job, job != nil && job.Resource == "rage", rate, gold)
+	drop.Items = append(drop.Items, w.depthScroll(p, elite, rate)...)
 	if drop.Gold == 0 && len(drop.Items) == 0 {
 		return
 	}
@@ -114,6 +115,18 @@ func (w *World) inventoryOp(p *Player, in Input) {
 		err = w.buyRune(p, deref(in.El))
 	case "sort":
 		r.Sort(&p.bag, in.By)
+	case "upgrade":
+		err = w.upgrade(p, in.UID)
+	case "scroll":
+		err = w.scroll(p, in.UID)
+	case "scrollall":
+		err = w.scrollAll(p)
+	case "dismantle":
+		err = w.dismantle(p, in.UIDs)
+	case "dailystone":
+		err = w.dailyStone(p)
+	case "potup":
+		err = w.potUp(p)
 	case "destroy":
 		if it, ok := p.bag.Peek(in.UID); ok {
 			_, err = p.bag.Take(in.UID, it.Qty)
@@ -188,6 +201,7 @@ func (w *World) usePotion(p *Player, uid string) error {
 	default:
 		return errNotUsable
 	}
+	w.potionBonus(p, it.Base)
 	_, err := p.bag.Take(uid, 1)
 	return err
 }
