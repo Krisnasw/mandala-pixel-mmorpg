@@ -1,0 +1,54 @@
+// Package entities has one struct per table, with db tags only. Entities never leave the usecase layer:
+// usecases return views, so a column rename never silently changes the API.
+package entities
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Account is a row of account.accounts.
+type Account struct {
+	ID           int64           `db:"id"`
+	Username     string          `db:"username"`
+	PasswordHash []byte          `db:"password_hash"`
+	Settings     json.RawMessage `db:"settings"`
+	CreatedAt    time.Time       `db:"created_at"`
+}
+
+// Session is a row of account.sessions.
+type Session struct {
+	TokenHash string    `db:"token_hash"`
+	AccountID int64     `db:"account_id"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
+// Character is a row of game.characters.
+type Character struct {
+	ID         int64           `db:"id"`
+	AccountID  int64           `db:"account_id"`
+	UUID       uuid.UUID       `db:"uuid"`
+	Name       string          `db:"name"`
+	Job        string          `db:"job"`
+	Stage      int16           `db:"stage"`
+	Appearance json.RawMessage `db:"appearance"`
+	Level      int32           `db:"level"`
+	Exp        int64           `db:"exp"`
+	Gold       int64           `db:"gold"`
+	Zone       string          `db:"zone"`
+	PosX       *float64        `db:"pos_x"`
+	PosY       *float64        `db:"pos_y"`
+	CreatedAt  time.Time       `db:"created_at"`
+	UpdatedAt  time.Time       `db:"updated_at"`
+}
+
+// CharacterProgress is the part of game.characters the world writes back while a character plays.
+type CharacterProgress struct {
+	Level      int32
+	Exp        int64
+	Gold       int64
+	Zone       string
+	PosX, PosY float64
+}

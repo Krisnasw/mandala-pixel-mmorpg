@@ -1,6 +1,7 @@
-// Package game holds the static game data exported from the client (zones, monsters, classes, EXP curve)
-// and the rules derived from it that both server and client must agree on (movement step, collision).
-package game
+// Package gamedata is the static game catalog exported from the client bundle (zones with their collision
+// grids, monsters, spawn tables, class stats per level, the EXP curve). It answers lookups; the rules that
+// use it live in internal/domain.
+package gamedata
 
 import (
 	"encoding/base64"
@@ -154,6 +155,9 @@ func (d *Data) StatsFor(job string, weapon, level int) (Stats, bool) {
 	return rows[level-1], true
 }
 
+// HasJob reports whether id is a playable class.
+func (d *Data) HasJob(id string) bool { return d.Jobs[id] != nil }
+
 func (d *Data) ExpToNext(level int) int64 {
 	if level < 1 || level >= d.MaxLevel || level >= len(d.ExpNext) { // nothing to reach past the cap
 		return 0
@@ -182,31 +186,6 @@ func (z *Zone) Blocked(x, y float64) bool {
 }
 
 func floorDiv(v float64) int { return int(math.Floor(v / TileSize)) }
-
-// Round2 mirrors the client's LW(): positions are kept to 2 decimals on both sides.
-func Round2(v float64) float64 { return math.Round(v*100) / 100 }
-
-// Step moves (x, y) one input tick like the client's f3/h3, so its prediction never needs correcting.
-func (z *Zone) Step(x, y float64, dx, dy int, run bool, moveMul float64) (float64, float64) {
-	if dx == 0 && dy == 0 {
-		return x, y
-	}
-	base := 96.0
-	if run {
-		base = 160
-	}
-	step := Round2(base * TickMs / 1000 * moveMul)
-	if dx != 0 && dy != 0 {
-		step *= math.Sqrt2 / 2
-	}
-	if nx := Round2(x + float64(dx)*step); !z.Blocked(nx, y) {
-		x = nx
-	}
-	if ny := Round2(y + float64(dy)*step); !z.Blocked(x, ny) {
-		y = ny
-	}
-	return x, y
-}
 
 // TileCenter converts tile coordinates to the pixel centre the client uses (ya()).
 func TileCenter(t int) float64 { return float64(t*TileSize + TileSize/2) }

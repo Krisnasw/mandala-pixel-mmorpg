@@ -18,12 +18,22 @@
 ## Go (backend)
 
 - Module `apps/backend`; `cmd/server` wires things, `internal/<pkg>` holds the logic. `gofmt`, `go vet` clean.
-- Dependencies only where the standard library has no answer (SQLite driver, WebSocket, bcrypt). No cgo.
+- Dependencies only where the standard library has no answer (Postgres driver pgx, WebSocket, bcrypt, uuid). No cgo.
 - The world is single-writer: every state change happens under `World.mu`; never block (I/O, DB) while holding it.
   Persist with a copy of the data, outside the lock.
-- Validate every client message at the boundary (`internal/api`); the world trusts only typed `Input`.
+- Validate every client message at the boundary (`cmd/server/handler`, usecase `validate`); the world trusts
+  only typed `Input`.
+- Layers ([architecture](architecture.md#backend-appsbackend-go)): handler → usecase → repository, one way.
+  Handlers hold no rules and call one usecase method. A usecase has one file per operation, declares its ports
+  in `ports.go`, returns views (never `entities`), and is the only place that opens a transaction
+  (`persistence.Provider.Transact`). `internal/domain` is pure: no I/O, no clock, no logging.
+- Repositories: SQL for one schema, schema-qualified, `$n` args, scanned by column name; map driver errors to
+  `internal/pkg/fault` sentinels; never begin a transaction, never call another repository.
+- Schema changes are a new file in `internal/database/migrations/`; never edit a shipped one.
+- Inject time and randomness (`now func() time.Time`, `Rand`) so rules are testable.
 - Never log tokens, passwords or request bodies. Tokens are stored hashed.
-- Tests next to the code (`*_test.go`); new rules (combat, EXP, collision) get a test.
+- Tests next to the code (`*_test.go`): domain and usecases with case tables and fakes; repositories against
+  Postgres via `TEST_DATABASE_URL` (skipped when unset). New rules (combat, EXP, collision) get a test.
 
 ## Client bundle
 

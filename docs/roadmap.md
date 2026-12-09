@@ -5,7 +5,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 
 | Milestone | Scope | Status |
 |-----------|-------|--------|
-| **M0** | Accounts, sessions, characters in SQLite; `/ws` world in Eldoria: movement with the client's step and collision, other players, zone chat; saved position. | Done |
+| **M0** | Accounts, sessions, characters in Postgres; `/ws` world in Eldoria: movement with the client's step and collision, other players, zone chat; saved position. | Done |
 | **M1** | Monsters from the client's spawn tables (wander, aggro, chase, leash, wind-up attacks, respawn), basic attack with walk-into-range, damage and crits, player death and revive, EXP, levels with the client's stat table. | Done |
 | **M2** | Items: inventory, equipment (stats from gear), gold, loot drops, potions, shop. | Next |
 | **M3** | All zones: portals and zone changes, towns, NPCs and dialogue, quests and the tutorial chain. | |

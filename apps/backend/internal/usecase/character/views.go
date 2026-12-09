@@ -1,0 +1,41 @@
+package character
+
+import (
+	"encoding/json"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+)
+
+// View is a character as the select screen shows it.
+type View struct {
+	ID         int64
+	UUID       string
+	Name       string
+	Job        string
+	Stage      int
+	Level      int
+	Appearance json.RawMessage
+}
+
+// PlayView is everything the world needs to put a character in the game.
+type PlayView struct {
+	View
+	Exp    int64
+	Gold   int64
+	Zone   string
+	X, Y   float64
+	HasPos bool // false until the character has been saved inside the world once
+}
+
+func toView(c entities.Character) View {
+	return View{ID: c.ID, UUID: c.UUID.String(), Name: c.Name, Job: c.Job, Stage: int(c.Stage),
+		Level: int(c.Level), Appearance: c.Appearance}
+}
+
+func toPlayView(c entities.Character) PlayView {
+	v := PlayView{View: toView(c), Exp: c.Exp, Gold: c.Gold, Zone: c.Zone}
+	if c.PosX != nil && c.PosY != nil {
+		v.X, v.Y, v.HasPos = *c.PosX, *c.PosY, true
+	}
+	return v
+}

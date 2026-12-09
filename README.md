@@ -6,10 +6,12 @@ dungeons, guilds, pets).
 ## Quick start
 
 Requirements: Go 1.25+, Node.js 20+ (developed on Go 1.27 and Node 26), and chromium for the headless checks.
-No Docker, no database server: the backend keeps its data in a local SQLite file.
+No Docker: the backend keeps its data in a private Postgres cluster that `apps/backend/scripts/devdb.sh` runs
+from the system's Postgres binaries (port 5440, data in `apps/backend/.pgdata`).
 
 ```sh
-go -C apps/backend run ./cmd/server               # backend on :8081, data in apps/backend/mythlore.db
+apps/backend/scripts/devdb.sh start                # local Postgres on 127.0.0.1:5440 (once per boot)
+go -C apps/backend run ./cmd/server               # backend on :8081, migrates the database on start
 node apps/client/server.mjs                       # client on http://127.0.0.1:8080, proxies to :8081
 ```
 
@@ -29,7 +31,7 @@ PORT=3000 UPSTREAM=http://localhost:9100 node apps/client/server.mjs
 | `apps/client/src/` | Readable (beautified) copies of `app.js`, `heroworker.js`, `clock.js`. |
 | `apps/client/server.mjs` | Dev server: static files from `site/`, `/api/*` proxy and `/ws` relay to `UPSTREAM`. |
 | `apps/client/scripts/check-site.mjs` | Fails if `site/` misses a file the client references or a worker drifts from `src/`. |
-| `apps/backend/` | Go backend: HTTP API, realtime world (`/ws`), SQLite storage. |
+| `apps/backend/` | Go backend: HTTP API, realtime world (`/ws`), Postgres storage; layered handler → usecase → repository. |
 | `apps/backend/data/game.json` | Game data exported from the client bundle (zones, monsters, spawns, class stats, EXP curve). |
 | `tools/` | `extract-data.mjs` (regenerates `game.json`), `smoke-play.mjs` and `smoke-combat.mjs` (end-to-end checks). |
 | `capture/` | Reference snapshot of a production build (bundle, sourcemap, service worker, screenshots). Read-only. |

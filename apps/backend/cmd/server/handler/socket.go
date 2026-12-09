@@ -1,0 +1,140 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/character"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/world"
+)
+
+const (
+	maxWSFrame   = 64 << 10
+	joinTimeout  = 10 * time.Second
+	writeTimeout = 5 * time.Second
+	sendQueue    = 512
+	kickGrace    = 200 * time.Millisecond // lets the kick frame reach the client before the close
+)
+
+// wsConn adapts a websocket to world.Conn: sends go through a buffered queue drained by one writer, so
+// the world never blocks on a slow client.
+type wsConn struct {
+	c      *websocket.Conn
+	out    chan []byte
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+func (c *wsConn) Send(msg []byte) bool {
+	select {
+	case c.out <- msg:
+		return true
+	case <-c.ctx.Done():
+		return true
+	default:
+		return false
+	}
+}
+
+func (c *wsConn) Close(reason string) {
+	b, _ := json.Marshal(map[string]any{"t": "kick", "reason": reason})
+	select { // best effort: the kick tells the client to stop reconnecting and show why
+	case c.out <- b:
+	default:
+	}
+	go func() {
+		time.Sleep(kickGrace)
+		_ = c.c.Close(websocket.StatusNormalClosure, "")
+		c.cancel()
+	}()
+}
+
+func (c *wsConn) writer() {
+	for {
+		select {
+		case <-c.ctx.Done():
+			return
+		case b := <-c.out:
+			ctx, cancel := context.WithTimeout(c.ctx, writeTimeout)
+			err := c.c.Write(ctx, websocket.MessageText, b)
+			cancel()
+			if err != nil {
+				c.cancel()
+				return
+			}
+		}
+	}
+}
+
+func (h *Handler) socket(w http.ResponseWriter, r *http.Request) {
+	// Auth is the token inside the "join" message, never a cookie, so a cross-site page cannot ride a
+	// session; the origin check is therefore not what protects this socket.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+	if err != nil {
+		return
+	}
+	c.SetReadLimit(maxWSFrame)
+	ctx, cancel := context.WithCancel(h.ctx)
+	conn := &wsConn{c: c, out: make(chan []byte, sendQueue), ctx: ctx, cancel: cancel}
+	go conn.writer()
+	defer cancel()
+
+	var player *world.Player
+	defer func() {
+		if player != nil {
+			h.world.Leave(player)
+		}
+	}()
+	for {
+		readCtx, stop := ctx, context.CancelFunc(func() {})
+		if player == nil {
+			readCtx, stop = context.WithTimeout(ctx, joinTimeout)
+		}
+		_, data, err := c.Read(readCtx)
+		stop()
+		if err != nil {
+			_ = c.CloseNow()
+			return
+		}
+		if player == nil {
+			player = h.join(ctx, conn, data)
+			continue
+		}
+		var in world.Input
+		if json.Unmarshal(data, &in) == nil {
+			h.world.Handle(player, in)
+		}
+	}
+}
+
+// join authenticates the first frame and puts the chosen character into the world.
+func (h *Handler) join(ctx context.Context, conn *wsConn, data []byte) *world.Player {
+	var j struct {
+		T           string `json:"t"`
+		Token       string `json:"token"`
+		CharacterID int64  `json:"characterId"`
+	}
+	if json.Unmarshal(data, &j) != nil || j.T != "join" {
+		return nil
+	}
+	accountID, err := h.auth.Authenticate(ctx, j.Token)
+	if err != nil {
+		conn.Close("Session expired, please sign in again.")
+		return nil
+	}
+	v, err := h.chars.ForPlay(ctx, accountID, j.CharacterID)
+	if err != nil {
+		conn.Close("Character not found.")
+		return nil
+	}
+	return h.world.Join(conn, toWorldCharacter(v))
+}
+
+func toWorldCharacter(v character.PlayView) world.Character {
+	return world.Character{ID: v.ID, UUID: v.UUID, Name: v.Name, Job: v.Job, Stage: v.Stage, Level: v.Level,
+		Appearance: v.Appearance, Exp: v.Exp, Gold: v.Gold, Zone: v.Zone, X: v.X, Y: v.Y, HasPos: v.HasPos}
+}

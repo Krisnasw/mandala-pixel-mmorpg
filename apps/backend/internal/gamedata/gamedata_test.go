@@ -1,15 +1,16 @@
-package game_test
+package gamedata_test
 
 import (
 	"testing"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/data"
-	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/game"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
 
-func load(t *testing.T) *game.Data {
+func load(t *testing.T) *gamedata.Data {
 	t.Helper()
-	d, err := game.Load(data.GameJSON)
+	d, err := gamedata.Load(data.GameJSON)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +23,7 @@ func TestLoadAndSpawnIsWalkable(t *testing.T) {
 	if z == nil {
 		t.Fatal("eldoria missing")
 	}
-	if z.Blocked(game.TileCenter(z.Spawn.TX), game.TileCenter(z.Spawn.TY)) {
+	if z.Blocked(gamedata.TileCenter(z.Spawn.TX), gamedata.TileCenter(z.Spawn.TY)) {
 		t.Fatal("spawn point is inside a wall")
 	}
 	if !z.Blocked(-50, -50) {
@@ -33,20 +34,12 @@ func TestLoadAndSpawnIsWalkable(t *testing.T) {
 	}
 }
 
-func TestStepMatchesClientRules(t *testing.T) {
+// The real eldoria grid must agree with the client's step rule at the spawn.
+func TestSpawnStep(t *testing.T) {
 	z := load(t).Zones["eldoria"]
-	x, y := game.TileCenter(z.Spawn.TX), game.TileCenter(z.Spawn.TY)
-	nx, ny := z.Step(x, y, 1, 0, true, 1)
-	if nx-x != 8 || ny != y { // 160 px/s * 50 ms
-		t.Fatalf("run step = %v,%v want +8,0", nx-x, ny-y)
-	}
-	nx, _ = z.Step(x, y, 1, 0, false, 0.95)
-	if got := game.Round2(nx - x); got != 4.56 { // LW(96 * 0.05 * 0.95)
-		t.Fatalf("walk step with moveMul = %v want 4.56", got)
-	}
-	dx, _ := z.Step(x, y, 1, 1, true, 1)
-	if got := game.Round2(dx - x); got != 5.66 { // diagonal scaled by 1/sqrt(2)
-		t.Fatalf("diagonal step = %v want 5.66", got)
+	x, y := gamedata.TileCenter(z.Spawn.TX), gamedata.TileCenter(z.Spawn.TY)
+	if nx, _ := movement.Step(z, x, y, 1, 0, true, 1); nx-x != 8 { // 160 px/s * 50 ms
+		t.Fatalf("run step from spawn = %v want 8", nx-x)
 	}
 }
 

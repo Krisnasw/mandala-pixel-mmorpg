@@ -1,14 +1,16 @@
 package world
 
 import (
+	"context"
 	"encoding/json"
-	"path/filepath"
+	"math/rand/v2"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/data"
-	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/game"
-	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/store"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
 
 type fakeConn struct {
@@ -35,24 +37,33 @@ func (c *fakeConn) last(t string) map[string]any {
 	return nil
 }
 
-func setup(t *testing.T) (*World, *store.Store, store.Character) {
+// fakeProgress records saves instead of hitting a database.
+type fakeProgress struct {
+	mu    sync.Mutex
+	saves map[int64]entities.CharacterProgress
+}
+
+func (f *fakeProgress) SaveProgress(_ context.Context, id int64, p entities.CharacterProgress, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.saves[id] = p
+	return nil
+}
+
+type testLog struct{ t *testing.T }
+
+func (l testLog) Printf(f string, a ...any) { l.t.Logf(f, a...) }
+
+func setup(t *testing.T) (*World, *fakeProgress, Character) {
 	t.Helper()
-	gd, err := game.Load(data.GameJSON)
+	gd, err := gamedata.Load(data.GameJSON)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(t.TempDir(), "w.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-	tok, _ := st.Register("tester", "secret1")
-	uid, _ := st.UserForToken(tok)
-	c, err := st.CreateCharacter(uid, "Tess", "knight", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return New(gd, st), st, c
+	fp := &fakeProgress{saves: map[int64]entities.CharacterProgress{}}
+	w := New(Deps{Data: gd, Progress: fp, Now: func() time.Time { return time.UnixMilli(1_000_000) },
+		Rand: rand.New(rand.NewPCG(1, 2)), Log: testLog{t}})
+	return w, fp, Character{ID: 1, UUID: "u-1", Name: "Tess", Job: "knight", Stage: 1, Level: 1}
 }
 
 func TestJoinSendsWelcomeAtSpawn(t *testing.T) {
@@ -69,10 +80,10 @@ func TestJoinSendsWelcomeAtSpawn(t *testing.T) {
 }
 
 func TestKillingAMonsterGivesExpAndLevels(t *testing.T) {
-	w, _, c := setup(t)
+	w, fp, c := setup(t)
 	conn := &fakeConn{}
 	p := w.Join(conn, c)
-	var m *Monster
+	var m *monster
 	for _, mm := range p.zone.monsters {
 		m = mm
 		break
@@ -81,9 +92,9 @@ func TestKillingAMonsterGivesExpAndLevels(t *testing.T) {
 	m.hp = 1
 	p.stats.Crit = 0
 	w.mu.Lock()
-	w.startAttack(p, 0)
+	p.zone.startAttack(p, 0)
 	before := p.char.Level
-	p.exp = w.data.ExpToNext(p.char.Level) - 1 // one EXP short of levelling
+	p.char.Exp = w.deps.Data.ExpToNext(p.char.Level) - 1 // one EXP short of levelling
 	p.zone.tickPlayer(p, 1_000_000, 0.05)
 	w.mu.Unlock()
 	if m.alive() {
@@ -94,6 +105,10 @@ func TestKillingAMonsterGivesExpAndLevels(t *testing.T) {
 	}
 	if conn.last("stats") == nil {
 		t.Fatal("level-up must send a stats message")
+	}
+	w.saves.Wait()
+	if got := fp.saves[c.ID]; got.Level != int32(before+1) {
+		t.Fatalf("level-up must be saved, got %+v", got)
 	}
 }
 

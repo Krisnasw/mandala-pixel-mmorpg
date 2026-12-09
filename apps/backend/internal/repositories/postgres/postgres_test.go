@@ -1,0 +1,171 @@
+// Integration tests of the postgres repositories, the migrations and persistence.Transact against a real
+// server. They need TEST_DATABASE_URL (a role allowed to CREATE DATABASE) and skip without it:
+//
+//	TEST_DATABASE_URL=postgres://mythlore@127.0.0.1:5440/postgres?sslmode=disable go test ./internal/repositories/...
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"net/url"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/dbmigrate"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/pkg/fault"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/persistence"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/account"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
+)
+
+// freshDB creates a throwaway database, migrates it and drops it when the test ends.
+func freshDB(t *testing.T) *sqldb.DB {
+	t.Helper()
+	admin := os.Getenv("TEST_DATABASE_URL")
+	if admin == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	root, err := sqldb.Open(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := fmt.Sprintf("mythlore_test_%d", rand.Uint32())
+	if _, err := root.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(admin)
+	u.Path = "/" + name
+	db, err := sqldb.Open(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		db.Close()
+		_, _ = root.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)")
+		root.Close()
+	})
+	if _, err := dbmigrate.Up(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := dbmigrate.Up(ctx, db); err != nil || len(again) != 0 {
+		t.Fatalf("migrations must be idempotent: %v %v", again, err)
+	}
+	return db
+}
+
+var now = time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+
+func TestAccountsAndSessions(t *testing.T) {
+	ctx := context.Background()
+	r := account.New(freshDB(t))
+	a, err := r.CreateAccount(ctx, "Alice", []byte("hash"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.CreateAccount(ctx, "alice", []byte("x"), now); !errors.Is(err, fault.ErrConflict) {
+		t.Fatalf("usernames are unique case-insensitively, got %v", err)
+	}
+	if got, err := r.AccountByUsername(ctx, "ALICE"); err != nil || got.ID != a.ID {
+		t.Fatalf("lookup: %+v %v", got, err)
+	}
+	if _, err := r.AccountByUsername(ctx, "nobody"); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatalf("want ErrNotFound, got %v", err)
+	}
+	if s, err := r.AccountSettings(ctx, a.ID); err != nil || s != nil {
+		t.Fatalf("no settings yet: %s %v", s, err)
+	}
+	if err := r.SaveAccountSettings(ctx, a.ID, []byte(`{"music":0.5}`)); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := r.AccountSettings(ctx, a.ID); string(s) != `{"music": 0.5}` {
+		t.Fatalf("settings round trip: %s", s)
+	}
+	if err := r.CreateSession(ctx, "tokhash", a.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := r.SessionAccountID(ctx, "tokhash"); err != nil || id != a.ID {
+		t.Fatalf("session: %d %v", id, err)
+	}
+	_ = r.DeleteSession(ctx, "tokhash")
+	if _, err := r.SessionAccountID(ctx, "tokhash"); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatalf("deleted session must be gone, got %v", err)
+	}
+}
+
+func TestCharactersAndProgress(t *testing.T) {
+	ctx := context.Background()
+	db := freshDB(t)
+	acc, _ := account.New(db).CreateAccount(ctx, "bob", []byte("h"), now)
+	other, _ := account.New(db).CreateAccount(ctx, "eve", []byte("h"), now)
+	r := game.New(db)
+	c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: "Tess", Job: "knight",
+		Stage: 1, Appearance: []byte(`{"weapon":0}`), Level: 1, CreatedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.CreateCharacter(ctx, entities.Character{AccountID: other.ID, UUID: uuid.New(), Name: "TESS", Job: "mage",
+		Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now}); !errors.Is(err, fault.ErrConflict) {
+		t.Fatalf("names are unique across accounts, got %v", err)
+	}
+	if _, err := r.Character(ctx, other.ID, c.ID); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatal("another account must not read this character")
+	}
+	if c.PosX != nil {
+		t.Fatal("a new character has no position")
+	}
+	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 3, Exp: 42, Gold: 7, Zone: "eldoria",
+		PosX: 1152.5, PosY: 1208.25}, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Character(ctx, acc.ID, c.ID)
+	if err != nil || got.Level != 3 || got.Exp != 42 || got.Gold != 7 || got.PosX == nil || *got.PosX != 1152.5 {
+		t.Fatalf("progress round trip: %+v %v", got, err)
+	}
+	if n, _ := r.CountCharacters(ctx, acc.ID); n != 1 {
+		t.Fatalf("count = %d", n)
+	}
+	_ = r.DeleteCharacter(ctx, other.ID, c.ID) // not the owner: no-op
+	if list, _ := r.ListCharacters(ctx, acc.ID); len(list) != 1 {
+		t.Fatal("a non-owner delete must not remove the character")
+	}
+	_ = r.DeleteCharacter(ctx, acc.ID, c.ID)
+	if list, _ := r.ListCharacters(ctx, acc.ID); len(list) != 0 {
+		t.Fatal("owner delete must remove it")
+	}
+}
+
+func TestTransactRollsBack(t *testing.T) {
+	ctx := context.Background()
+	db := freshDB(t)
+	p, err := persistence.NewProvider(db, func(h *sqldb.DB) *account.Repository { return account.New(h) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	boom := errors.New("boom")
+	err = p.Transact(ctx, func(ctx context.Context, tx *account.Repository) error {
+		if _, err := tx.CreateAccount(ctx, "ghost", []byte("h"), now); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("the callback's error must come back unchanged, got %v", err)
+	}
+	if _, err := p.Repositories().AccountByUsername(ctx, "ghost"); !errors.Is(err, fault.ErrNotFound) {
+		t.Fatal("a failed Transact must roll back")
+	}
+	err = p.Transact(ctx, func(ctx context.Context, _ *account.Repository) error {
+		return p.Transact(ctx, func(context.Context, *account.Repository) error { return nil })
+	})
+	if !errors.Is(err, persistence.ErrNestedTransact) {
+		t.Fatalf("nested Transact must be refused, got %v", err)
+	}
+}

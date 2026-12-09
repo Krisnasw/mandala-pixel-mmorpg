@@ -1,0 +1,162 @@
+package world
+
+import (
+	"math"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
+)
+
+const (
+	monsterIDBase   = 1 << 30 // monster ids never collide with character ids
+	playerRadius    = 10      // the client's collision half-size
+	corpseMs        = 3000    // how long a dead monster stays visible
+	idleWanderSpeed = 0.4     // fraction of a monster's speed while wandering
+	returnSpeed     = 1.6     // fraction of its speed while walking home after a leash break
+	reachSlack      = 12      // extra reach so a hit at the edge of range is not lost to rounding
+	monsterCritPct  = 5
+	monsterCritDmg  = 1.5
+)
+
+type monsterState int
+
+const (
+	idle monsterState = iota
+	chase
+	returning
+	dead
+)
+
+type monster struct {
+	id               int64
+	def              *gamedata.Monster
+	area             gamedata.SpawnArea
+	x, y             float64
+	homeX, homeY     float64
+	dir              int
+	hp               int
+	state            monsterState
+	target           int64
+	wanderX, wanderY float64
+	nextWander       int64
+	nextAttack       int64
+	windupUntil      int64
+	hideAt           int64
+	respawnAt        int64
+	visible          bool
+	moved, moving    bool
+	hpDirty          bool
+}
+
+func (m *monster) alive() bool { return m.state != dead }
+
+func (m *monster) dropTarget() {
+	if m.state == chase {
+		m.state, m.target, m.windupUntil = returning, 0, 0
+	}
+}
+
+func (z *zone) spawn(m *monster) {
+	m.x, m.y = z.randomPoint(m.area)
+	m.homeX, m.homeY = m.x, m.y
+	m.wanderX, m.wanderY = m.x, m.y
+	m.hp, m.state, m.target, m.visible = m.def.HP, idle, 0, true
+	m.windupUntil, m.nextAttack = 0, 0
+	m.moved, m.hpDirty = true, true // viewers that never saw it die get its new place and full HP
+}
+
+func (z *zone) tickMonster(m *monster, now int64, dt float64) {
+	m.moving = false
+	switch m.state {
+	case dead:
+		if m.visible && now >= m.hideAt {
+			m.visible = false
+		}
+		if now >= m.respawnAt {
+			z.spawn(m)
+		}
+	case idle:
+		z.idle(m, now, dt)
+	case returning:
+		m.hp, m.hpDirty = m.def.HP, true // a leash break resets the fight
+		z.walk(m, m.homeX, m.homeY, m.def.Speed*returnSpeed*dt)
+		if math.Hypot(m.x-m.homeX, m.y-m.homeY) < 2 {
+			m.state, m.nextWander = idle, now+2000
+		}
+	case chase:
+		z.chase(m, now, dt)
+	}
+}
+
+func (z *zone) idle(m *monster, now int64, dt float64) {
+	if m.def.Aggro > 0 {
+		if p := z.nearestPlayer(m.x, m.y, m.def.Aggro); p != nil {
+			m.state, m.target = chase, p.char.ID
+			return
+		}
+	}
+	if now >= m.nextWander {
+		m.wanderX, m.wanderY = z.randomPoint(m.area)
+		m.nextWander = now + 3000 + z.w.deps.Rand.Int64N(5000)
+	}
+	z.walk(m, m.wanderX, m.wanderY, m.def.Speed*idleWanderSpeed*dt)
+}
+
+// chase follows the target and attacks with a wind-up; a player who steps out of reach during the
+// wind-up dodges the hit.
+func (z *zone) chase(m *monster, now int64, dt float64) {
+	p := z.players[m.target]
+	if p == nil || !p.alive() || math.Hypot(m.x-m.homeX, m.y-m.homeY) > m.def.Leash {
+		m.dropTarget()
+		return
+	}
+	atk := m.def.Pattern[0]
+	reach := atk.Range + playerRadius
+	dist := math.Hypot(p.x-m.x, p.y-m.y)
+	switch {
+	case m.windupUntil != 0:
+		if now < m.windupUntil {
+			return
+		}
+		m.windupUntil, m.nextAttack = 0, now+int64(m.def.IntervalMs)
+		if dist <= reach+reachSlack {
+			hit := combat.Roll(combat.Attack{Atk: m.def.Atk, Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
+				p.stats.Def, z.w.deps.Rand)
+			z.event(m.id, evAttack, p.char.ID)
+			z.damage(p.char.ID, hit, m.id)
+			z.hurtPlayer(p, hit.Amount, now)
+		}
+	case dist <= reach:
+		if now >= m.nextAttack {
+			m.windupUntil = now + int64(atk.WindupMs)
+		}
+	default:
+		z.walk(m, p.x, p.y, m.def.Speed*dt)
+	}
+}
+
+func (z *zone) walk(m *monster, tx, ty, dist float64) {
+	x, y, d, moved := movement.Toward(z.def, m.x, m.y, tx, ty, dist)
+	if !moved {
+		return
+	}
+	m.x, m.y, m.moved, m.moving = x, y, true, true
+	if d >= 0 {
+		m.dir = d
+	}
+}
+
+// randomPoint picks a walkable pixel inside a spawn area (its centre when none is found).
+func (z *zone) randomPoint(a gamedata.SpawnArea) (float64, float64) {
+	cx, cy := gamedata.TileCenter(a.TX), gamedata.TileCenter(a.TY)
+	r := float64(a.R * gamedata.TileSize)
+	for range 30 {
+		ang, d := z.w.deps.Rand.Float64()*2*math.Pi, math.Sqrt(z.w.deps.Rand.Float64())*r
+		x, y := movement.Round2(cx+math.Cos(ang)*d), movement.Round2(cy+math.Sin(ang)*d)
+		if !z.def.Blocked(x, y) {
+			return x, y
+		}
+	}
+	return cx, cy
+}

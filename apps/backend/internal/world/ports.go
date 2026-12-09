@@ -1,0 +1,62 @@
+package world
+
+import (
+	"context"
+	"time"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+)
+
+// Conn is one player's connection, implemented by the websocket transport.
+type Conn interface {
+	// Send queues one encoded message; false means the client cannot keep up.
+	Send(msg []byte) bool
+	// Close sends a "kick" with the reason (the client stops reconnecting and shows it), then closes.
+	Close(reason string)
+}
+
+// progressStore persists where a character is and how far it has come (the postgres game repository).
+type progressStore interface {
+	SaveProgress(ctx context.Context, characterID int64, p entities.CharacterProgress, at time.Time) error
+}
+
+// Rand is the world's randomness (math/rand/v2 in production, seeded in tests).
+type Rand interface {
+	Float64() float64
+	Int64N(n int64) int64
+}
+
+// Logger reports errors the world swallows on purpose (a failed background save).
+type Logger interface {
+	Printf(format string, args ...any)
+}
+
+// Character is what the transport hands the world when a player enters.
+type Character struct {
+	ID         int64
+	UUID       string
+	Name       string
+	Job        string
+	Stage      int
+	Level      int
+	Appearance []byte // raw JSON, sent back to clients as-is
+	Exp        int64
+	Gold       int64
+	Zone       string
+	X, Y       float64
+	HasPos     bool
+}
+
+// Input is one decoded client message. Unknown types are ignored until the feature exists.
+type Input struct {
+	T    string  `json:"t"`
+	S    int64   `json:"s"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	R    int     `json:"r"`
+	ID   int64   `json:"id"`
+	K    int     `json:"k"`
+	C    any     `json:"c"`
+	Text string  `json:"text"`
+	Ch   string  `json:"ch"`
+}

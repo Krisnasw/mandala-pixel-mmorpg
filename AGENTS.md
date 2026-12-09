@@ -5,7 +5,7 @@ Instructions for AI coding agents working in this repo. Tool-specific files (`CL
 ## Project
 
 MYTH LORE browser MMORPG. `apps/client/` is the client (served by `apps/client/server.mjs`, which proxies `/api/*`
-and `/ws` to `UPSTREAM`); `apps/backend/` is the Go backend (HTTP API, realtime world, SQLite). Read before changing code:
+and `/ws` to `UPSTREAM`); `apps/backend/` is the Go backend (HTTP API, realtime world, Postgres). Read before changing code:
 
 - [docs/architecture.md](docs/architecture.md)
 - [docs/protocol.md](docs/protocol.md)
@@ -16,8 +16,9 @@ and `/ws` to `UPSTREAM`); `apps/backend/` is the Go backend (HTTP API, realtime 
 ## Commands
 
 ```sh
-go -C apps/backend run ./cmd/server          # backend on :8081 (SQLite in apps/backend/mythlore.db)
-go -C apps/backend test ./...                # backend unit tests (add -race for the concurrency check)
+apps/backend/scripts/devdb.sh start          # local Postgres on :5440 (no Docker; data in apps/backend/.pgdata)
+go -C apps/backend run ./cmd/server          # backend on :8081 (migrates DATABASE_URL on start)
+go -C apps/backend test ./...                # backend tests (add -race; TEST_DATABASE_URL=postgres://mythlore@127.0.0.1:5440/postgres?sslmode=disable for repository tests)
 go -C apps/backend vet ./...
 node apps/client/server.mjs                  # client on :8080 against UPSTREAM (default localhost:8081)
 node apps/client/scripts/check-site.mjs      # every file the client references exists in site/
@@ -38,7 +39,7 @@ instead of `cd` (the gvm `cd` hook can abort the command).
   `tools/extract-data.mjs`. Never hand-copy it into Go.
 - Default `UPSTREAM` is the local backend. With `UPSTREAM` set to production, don't create/delete characters or
   change account data without the user's say-so.
-- Never commit secrets, cookies, captured auth tokens or `*.db` files.
+- Never commit secrets, cookies, captured auth tokens, `*.db` files or `.pgdata/`.
 - Every user-visible change adds a changeset: [.agents/workflows/changeset.md](.agents/workflows/changeset.md).
 - Update `docs/` in the same change that makes them outdated.
 

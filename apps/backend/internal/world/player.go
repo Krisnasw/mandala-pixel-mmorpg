@@ -1,0 +1,200 @@
+package world
+
+import (
+	"encoding/json"
+	"math"
+	"strconv"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/progression"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
+)
+
+const (
+	chatMaxRunes   = 200
+	autoReviveMs   = 10_000
+	regenDelayMs   = 5_000 // out-of-combat time before HP regenerates
+	regenPctPerSec = 0.02
+	approachSpeed  = 160 // px/s while attacking walks you into range (run speed)
+)
+
+// Player is a character inside the world. Only the world goroutines touch it, under World.mu.
+type Player struct {
+	conn  Conn
+	char  Character
+	ap    map[string]any
+	zone  *zone
+	stats gamedata.Stats
+	x, y  float64
+	dir   int
+	ack   int64
+	moved bool
+
+	hp, res    float64
+	deadUntil  int64 // ms timestamp of the auto-revive; 0 while alive
+	target     int64
+	attacking  bool
+	nextSwing  int64
+	lastCombat int64
+	xpGain     int64 // EXP shown as a float on the next snapshot
+	hpDirty    bool
+	seen       map[int64]bool
+}
+
+func (p *Player) alive() bool { return p.deadUntil == 0 }
+
+func (p *Player) progress() entities.CharacterProgress {
+	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
+		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y}
+}
+
+// weapon is the weapon choice from the appearance blob ("weapon": index), used to pick the stat row.
+func (p *Player) weapon() int {
+	switch v := p.ap["weapon"].(type) {
+	case float64:
+		return int(v)
+	case string:
+		n, _ := strconv.Atoi(v)
+		return n
+	}
+	return 0
+}
+
+func (p *Player) recalcStats(d *gamedata.Data) {
+	p.stats, _ = d.StatsFor(p.char.Job, p.weapon(), p.char.Level)
+}
+
+// Join puts a character into the world (taking over an existing session of it) and sends "welcome".
+func (w *World) Join(c Conn, ch Character) *Player {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if old := w.players[ch.ID]; old != nil {
+		old.conn.Close("Signed in from another window.")
+		w.leaveLocked(old)
+	}
+	z := w.zone(StartZone)
+	x, y := gamedata.TileCenter(z.def.Spawn.TX), gamedata.TileCenter(z.def.Spawn.TY)
+	if ch.HasPos && ch.Zone == z.def.ID && !z.def.Blocked(ch.X, ch.Y) {
+		x, y = ch.X, ch.Y
+	}
+	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}}
+	_ = json.Unmarshal(ch.Appearance, &p.ap)
+	p.recalcStats(w.deps.Data)
+	p.hp, p.res = p.stats.MaxHP, p.stats.MaxRes
+	w.players[ch.ID] = p
+	z.players[ch.ID] = p
+	w.send(c, w.welcome(p))
+	return p
+}
+
+// Leave removes the player and saves it.
+func (w *World) Leave(p *Player) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.players[p.char.ID] == p {
+		w.leaveLocked(p)
+	}
+}
+
+func (w *World) leaveLocked(p *Player) {
+	delete(w.players, p.char.ID)
+	delete(p.zone.players, p.char.ID)
+	p.zone.forget(p.char.ID)
+	w.save(p.char.ID, p.progress())
+}
+
+// Handle applies one client message.
+func (w *World) Handle(p *Player, in Input) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.players[p.char.ID] != p {
+		return
+	}
+	switch in.T {
+	case "in":
+		w.move(p, in)
+	case "tgt":
+		p.target = in.ID
+		if in.ID == 0 {
+			p.attacking = false
+		}
+	case "act":
+		if in.K == 0 && p.alive() {
+			p.zone.startAttack(p, w.nowMs())
+		}
+	case "respawn":
+		if !p.alive() {
+			p.zone.revive(p)
+		}
+	case "ping":
+		w.send(p.conn, map[string]any{"t": "pong", "c": in.C})
+	case "chat":
+		w.chat(p, in.Text)
+	}
+}
+
+func (w *World) move(p *Player, in Input) {
+	if in.S > p.ack {
+		p.ack = in.S
+	}
+	if !p.alive() {
+		return
+	}
+	dx, dy := sign(in.X), sign(in.Y)
+	if dx == 0 && dy == 0 {
+		return
+	}
+	p.dir = movement.Facing(float64(dx), float64(dy))
+	p.attacking = false // walking away cancels the attack and its approach
+	if x, y := movement.Step(p.zone.def, p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul); x != p.x || y != p.y {
+		p.x, p.y, p.moved = x, y, true
+	}
+}
+
+func (w *World) chat(p *Player, text string) {
+	r := []rune(text)
+	if len(r) == 0 {
+		return
+	}
+	if len(r) > chatMaxRunes {
+		r = r[:chatMaxRunes]
+	}
+	msg := map[string]any{"t": "chat", "ch": "zone", "from": p.char.Name, "id": p.char.ID, "text": string(r)}
+	for _, o := range p.zone.players {
+		w.send(o.conn, msg)
+	}
+}
+
+// gainExp applies EXP; on a level-up it refreshes stats, heals, tells the client and saves.
+func (w *World) gainExp(p *Player, amount int64) {
+	r := progression.Gain(p.char.Level, p.char.Exp, amount, w.deps.Data)
+	p.char.Level, p.char.Exp = r.Level, r.Exp
+	p.xpGain += amount
+	if r.Leveled == 0 {
+		return
+	}
+	p.recalcStats(w.deps.Data)
+	p.hp, p.res, p.hpDirty = p.stats.MaxHP, p.stats.MaxRes, true
+	w.send(p.conn, map[string]any{"t": "stats", "level": p.char.Level, "stats": p.stats, "exp": p.char.Exp,
+		"next": w.deps.Data.ExpToNext(p.char.Level)})
+	p.zone.event(p.char.ID, evLevelUp, p.char.Level)
+	w.save(p.char.ID, p.progress())
+}
+
+func (p *Player) regen(now int64, dt float64) {
+	if now-p.lastCombat > regenDelayMs && p.hp < p.stats.MaxHP {
+		p.hp = math.Min(p.stats.MaxHP, p.hp+p.stats.MaxHP*regenPctPerSec*dt)
+		p.hpDirty = true
+	}
+}
+
+func sign(v float64) int {
+	switch {
+	case v > 0:
+		return 1
+	case v < 0:
+		return -1
+	}
+	return 0
+}

@@ -1,0 +1,66 @@
+// Package game is the SQL for the game schema (characters, and later inventories). It runs on the handle
+// it is given and never begins a transaction.
+package game
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/pkg/fault"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
+)
+
+type Repository struct{ db *sqldb.DB }
+
+func New(db *sqldb.DB) *Repository { return &Repository{db: db} }
+
+const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, created_at, updated_at`
+
+func (r *Repository) ListCharacters(ctx context.Context, accountID int64) ([]entities.Character, error) {
+	return sqldb.All[entities.Character](ctx, r.db,
+		`SELECT `+characterCols+` FROM game.characters WHERE account_id = $1 ORDER BY id`, accountID)
+}
+
+// Character returns the character only if accountID owns it.
+func (r *Repository) Character(ctx context.Context, accountID, id int64) (entities.Character, error) {
+	c, err := sqldb.One[entities.Character](ctx, r.db,
+		`SELECT `+characterCols+` FROM game.characters WHERE id = $1 AND account_id = $2`, id, accountID)
+	return c, notFound(err)
+}
+
+func (r *Repository) CountCharacters(ctx context.Context, accountID int64) (int, error) {
+	return sqldb.Scalar[int](ctx, r.db, `SELECT count(*) FROM game.characters WHERE account_id = $1`, accountID)
+}
+
+func (r *Repository) CreateCharacter(ctx context.Context, c entities.Character) (entities.Character, error) {
+	out, err := sqldb.One[entities.Character](ctx, r.db,
+		`INSERT INTO game.characters (account_id, uuid, name, job, stage, appearance, level, created_at, updated_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING `+characterCols,
+		c.AccountID, c.UUID, c.Name, c.Job, c.Stage, c.Appearance, c.Level, c.CreatedAt)
+	if sqldb.IsUniqueViolation(err, "characters_name_key") {
+		return out, fault.Conflict("Name taken")
+	}
+	return out, err
+}
+
+// DeleteCharacter deletes only a character accountID owns; deleting someone else's is a no-op.
+func (r *Repository) DeleteCharacter(ctx context.Context, accountID, id int64) error {
+	_, err := r.db.Exec(ctx, `DELETE FROM game.characters WHERE id = $1 AND account_id = $2`, id, accountID)
+	return err
+}
+
+func (r *Repository) SaveProgress(ctx context.Context, id int64, p entities.CharacterProgress, at time.Time) error {
+	_, err := r.db.Exec(ctx,
+		`UPDATE game.characters SET level = $2, exp = $3, gold = $4, zone = $5, pos_x = $6, pos_y = $7, updated_at = $8
+		 WHERE id = $1`, id, p.Level, p.Exp, p.Gold, p.Zone, p.PosX, p.PosY, at)
+	return err
+}
+
+func notFound(err error) error {
+	if errors.Is(err, sqldb.ErrNotFound) {
+		return fault.ErrNotFound
+	}
+	return err
+}

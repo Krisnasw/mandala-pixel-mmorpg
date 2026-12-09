@@ -1,23 +1,35 @@
 # Infrastructure
 
-Nothing needs Docker or a database server. Two processes: the Go backend and the Node dev server for the client.
+Nothing needs Docker. Three processes: a local Postgres cluster, the Go backend and the Node dev server for the client.
 
 ## Backend (`apps/backend`, Go)
 
+Postgres, without Docker: `scripts/devdb.sh` runs a private cluster from the system's Postgres binaries
+(`initdb`, `pg_ctl`) in `apps/backend/.pgdata` on `127.0.0.1:5440` with trust auth. It never touches another
+Postgres on the machine.
+
 ```sh
-go -C apps/backend run ./cmd/server
-go -C apps/backend build -o mythlore-server ./cmd/server   # single static binary (pure-Go SQLite, no cgo)
+apps/backend/scripts/devdb.sh start        # once per boot; also: stop | status | reset | psql
+go -C apps/backend run ./cmd/server        # applies pending migrations, then serves :8081
+go -C apps/backend run ./cmd/migrate       # migrations only
+go -C apps/backend build -o mythlore-server ./cmd/server   # single static binary (pure-Go pgx, no cgo)
 ```
 
 | Env var | Default | Meaning |
 |---------|---------|---------|
 | `ADDR` | `:8081` | Listen address for the HTTP API and `/ws`. |
-| `DB` | `mythlore.db` | SQLite file (relative to the working directory; `go -C apps/backend` puts it in `apps/backend/`). Created on first start. |
+| `DATABASE_URL` | `postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable` | Postgres connection URL (also read by `cmd/migrate`). |
+| `MIGRATE` | `1` | `0` skips applying migrations at start (run `cmd/migrate` from the deploy instead). |
+| `BCRYPT_COST` | `10` | bcrypt cost for new password hashes (4-14). |
+| `TEST_DATABASE_URL` | unset | For `go test`: a role allowed to `CREATE DATABASE`; the repository tests make and drop a throwaway database. Skipped when unset. |
+| `PGPORT` | `5440` | `scripts/devdb.sh` only: port of the local cluster. |
 
-- Storage: SQLite in WAL mode with one connection (one writer). Tables: `users` (bcrypt password hash, settings
-  JSON), `sessions` (SHA-256 of the token), `characters` (level, EXP, appearance, last zone and position).
-- Characters are saved when they disconnect, on level-up, every 30 s while online, and on shutdown
-  (SIGINT/SIGTERM). Reset everything by stopping the backend and deleting the `.db` file (plus `-wal`/`-shm`).
+- Schema: `account.accounts` (bcrypt hash, settings JSON), `account.sessions` (SHA-256 of the token, never the
+  token), `game.characters` (level, EXP, gold, appearance, last zone and position). Migrations are SQL files in
+  `internal/database/migrations/`, applied in order under an advisory lock and recorded in
+  `public.schema_migrations`. A shipped migration is never edited; a change is a new file.
+- Characters are saved on disconnect, on level-up, every 30 s while online and on shutdown (SIGINT/SIGTERM).
+  Reset everything with `scripts/devdb.sh reset`.
 - Game data is compiled in from `apps/backend/data/game.json` (`//go:embed`); rebuild after regenerating it.
 
 ## Client dev server (`apps/client/server.mjs`)
@@ -68,7 +80,7 @@ Request routing:
 
 Not defined in this repo yet. The client is the static `apps/client/site/` tree; any static host works if `/api/*`
 and `/ws` reach the backend on the same origin (the client uses absolute same-origin paths). The backend is one
-binary plus a writable directory for the SQLite file. `site/robots.txt` disallows all crawling.
+binary plus a Postgres database (`DATABASE_URL`). `site/robots.txt` disallows all crawling.
 
 ## Caching
 

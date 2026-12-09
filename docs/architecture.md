@@ -30,13 +30,35 @@ renders, predicts its own movement, plays audio, and sends player input over the
 ## Backend (`apps/backend/`, Go)
 
 ```
-cmd/server        wiring: env, SQLite, world loop, HTTP server, graceful shutdown
-internal/api      HTTP handlers (/api/*), /ws upgrade, join handshake, per-connection send queue
-internal/world    the realtime game: players, monsters, AI, combat, EXP, 20 Hz snapshots
-internal/game     static game data (loaded from data/game.json) + rules shared with the client (step, collision)
-internal/store    SQLite: users, sessions, characters
-data/game.json    exported from the client bundle by tools/extract-data.mjs, embedded at build time
+cmd/server/main.go               reads config, runs wiring under a SIGINT/SIGTERM context
+cmd/server/config                Config from env + Validate (a bad setting stops the binary at start)
+cmd/server/wiring                composition root: pool, migrations, repository -> usecase -> handler, world loop
+cmd/server/handler               transport: /api/* handlers, /ws upgrade, join handshake, per-connection send queue
+cmd/migrate                      applies pending migrations and exits
+internal/domain/{movement,combat,progression}
+                                 pure rules: client step/collision ports, damage roll, EXP and levels (no I/O)
+internal/usecase/{auth,character}
+                                 one file per operation; declares its own ports; returns views, never rows
+internal/world                   the realtime game: players, monsters, AI, 20 Hz snapshots (uses domain rules)
+internal/gamedata                static catalog loaded from data/game.json (zones, monsters, spawns, stats, EXP)
+internal/database/{migrations,dbmigrate,entities}
+                                 SQL migrations (embedded), the migrator, one struct per table (db tags only)
+internal/repositories/postgres/{account,game}
+                                 SQL per schema; maps driver errors to internal/pkg/fault; never begins a transaction
+internal/platform/{sqldb,persistence}
+                                 pgx pool/transaction handle; Provider.Transact, the only place a transaction begins
+internal/wire                    shared constructors: bind repositories to a usecase
+internal/pkg/{fault,password}    error vocabulary (NotFound, Conflict, Unauthorized, Invalid); bcrypt adapter
+data/game.json                   exported from the client bundle by tools/extract-data.mjs, embedded at build time
 ```
+
+- **Layering.** handler -> usecase -> repository ports, one direction. A handler decodes, calls one usecase
+  method and maps its view to the client's JSON; errors become HTTP statuses only in `writeError`. A usecase
+  declares the interfaces it needs (`ports.go`) and is tested with in-memory fakes; the postgres repositories
+  fill them. Only a usecase decides what is atomic, through `persistence.Provider.Transact` (register creates
+  the account and its first session in one transaction). `internal/domain` imports no I/O package and is
+  tested with plain case tables. The world takes its collaborators (`Deps`: data, progress store, clock,
+  randomness, logger) so its tests need no database.
 
 - **One game loop.** `World.Run` ticks every 50 ms (the client's `fixedStep`). Each tick updates players
   (regen, attack swings, walking into range) and monsters (wander, aggro, chase, leash, wind-up and hit, death,
