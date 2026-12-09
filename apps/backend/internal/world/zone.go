@@ -222,6 +222,10 @@ func (z *zone) hurtPlayerBy(p *Player, dmg int, now int64, by *Player) {
 	if p.hp > 0 {
 		return
 	}
+	if by != nil && z.w.dueling(by, p, now) {
+		z.w.duelLost(p, by)
+		return
+	}
 	p.hp, p.deadUntil, p.attacking, p.cast, p.fx, p.shield = 0, now+autoReviveMs, false, nil, effects{}, 0
 	z.forget(p.char.ID)
 	if by != nil {

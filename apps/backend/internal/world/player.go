@@ -51,33 +51,35 @@ type Player struct {
 	potionReadyAt int64 // health potion cooldown end (ms)
 	manaReadyAt   int64 // mana potion cooldown end (ms)
 
-	build       skill.Build
-	cdReady     map[string]int64 // skill cooldown ends (ms)
-	nodeCd      map[string]int64 // gathered node regrowth ends (ms)
-	fishReadyAt int64            // next cast allowed (ms), the client's FISH_COOLDOWN_MS; in memory only
-	gcdUntil    int64
-	cast        *pendingCast
-	fx          effects
-	shield      float64 // barrier pool left
-	auraAt      int64   // next aura tick
-	cleanseAt   int64   // next purity cleanse
-	party       int64   // party id, 0 when solo
-	allyTarget  int64   // the party member an "ally" skill was aimed at
-	run         *dungeonRun
-	trade       *trade
-	friends     []int64         // accepted friends, from the last list
-	mail        []entities.Mail // the last mailbox page
-	combo       int             // combo steps done
-	comboAt     int64           // when the last combo step was cast
-	quests      quest.State
-	rep         map[string]int // faction reputation
-	asc         ascState
-	life        lifeState
-	buffs       []profession.Buff // stat effects of the dishes being eaten
-	ult         float64           // ultimate gauge, 0..UltMax; not saved
-	disc        []string          // attuned waypoints
-	onPortal    bool              // standing on a portal tile (it fires once per step onto it)
-	autoCfg     json.RawMessage   // auto-hunt settings the client last sent; nil until then
+	build         skill.Build
+	cdReady       map[string]int64 // skill cooldown ends (ms)
+	nodeCd        map[string]int64 // gathered node regrowth ends (ms)
+	fishReadyAt   int64            // next cast allowed (ms), the client's FISH_COOLDOWN_MS; in memory only
+	gcdUntil      int64
+	cast          *pendingCast
+	fx            effects
+	shield        float64 // barrier pool left
+	auraAt        int64   // next aura tick
+	cleanseAt     int64   // next purity cleanse
+	party         int64   // party id, 0 when solo
+	allyTarget    int64   // the party member an "ally" skill was aimed at
+	run           *dungeonRun
+	duel          *duelState
+	lastChallenge int64
+	trade         *trade
+	friends       []int64         // accepted friends, from the last list
+	mail          []entities.Mail // the last mailbox page
+	combo         int             // combo steps done
+	comboAt       int64           // when the last combo step was cast
+	quests        quest.State
+	rep           map[string]int // faction reputation
+	asc           ascState
+	life          lifeState
+	buffs         []profession.Buff // stat effects of the dishes being eaten
+	ult           float64           // ultimate gauge, 0..UltMax; not saved
+	disc          []string          // attuned waypoints
+	onPortal      bool              // standing on a portal tile (it fires once per step onto it)
+	autoCfg       json.RawMessage   // auto-hunt settings the client last sent; nil until then
 
 	pvp      pvpState         // kills, deaths and honour (saved); the rest of the PvP state lives in memory
 	pvpMode  pvp.Mode         // how this player meets others; the client resends it on every welcome
@@ -214,6 +216,7 @@ func (w *World) Leave(p *Player) {
 func (w *World) leaveLocked(p *Player) {
 	delete(w.invites, p.char.ID)
 	delete(w.tradeInvites, p.char.ID)
+	w.leaveDuel(p)
 	w.presence(p, false)
 	w.guildPresence(p, false)
 	delete(w.guildInvites, p.char.ID)

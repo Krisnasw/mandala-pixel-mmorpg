@@ -62,6 +62,8 @@ func (w *World) pvpBlock(a, v *Player, now int64) string {
 		return errNotThere.Error()
 	case !a.alive() || !v.alive():
 		return errNotThere.Error()
+	case w.dueling(a, v, now): // a duel goes before any zone rule (the client's oz)
+		return ""
 	}
 	if why := pvp.Block(w.fighter(a), w.fighter(v), w.pvpRule(a.zone), now); why != "" {
 		return why
@@ -135,7 +137,11 @@ func (w *World) hitPlayer(a, v *Player, hit combat.Hit, now int64) {
 	hit.Amount, extra = w.absorb(v, hit.Amount)
 	hit.Flags |= extra
 	z.damage(v.char.ID, hit, a.char.ID)
-	w.strike(a, v, now)
+	if w.dueling(a, v, now) { // no tags or hostility for a duel
+		a.lastCombat, v.lastCombat = now, now
+	} else {
+		w.strike(a, v, now)
+	}
 	w.gainUlt(a, w.deps.Data.Abilities.Asc.UltPerHit)
 	w.leech(a, hit.Amount)
 	w.gainUlt(v, w.deps.Data.Abilities.Asc.UltPerHurt)
@@ -329,6 +335,10 @@ func (w *World) pvpOp(p *Player, in Input) {
 		}
 	case "rank":
 		w.sendPvpRank(p)
+	case "duel", "accept", "decline", "forfeit":
+		if err := w.duelOp(p, in); err != nil {
+			w.refuse(p, err)
+		}
 	default:
 		w.refuse(p, errNotYet)
 	}

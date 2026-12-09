@@ -56,11 +56,12 @@ type World struct {
 	guildInvites map[int64]invite // invite.party holds the guild id
 	wq           writeQueue
 
-	runs       map[int64]*dungeonRun
-	runSeq     int64
-	runOfParty map[int64]int64       // party id -> its dungeon run
-	ready      map[int64]*readyCheck // by party id
-	wbSentAt   int64
+	runs        map[int64]*dungeonRun
+	runSeq      int64
+	runOfParty  map[int64]int64       // party id -> its dungeon run
+	ready       map[int64]*readyCheck // by party id
+	wbSentAt    int64
+	duelInvites map[int64]duelInvite // by the challenged player
 
 	auctions   map[int64]*auction
 	auctionSeq int64
@@ -73,7 +74,7 @@ func New(d Deps) *World {
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
 		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
 		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{},
-		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}}
+		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }
@@ -124,6 +125,7 @@ func (w *World) tick(now int64) {
 	}
 	w.tickDungeons(now)
 	w.tickWorldBosses(now)
+	w.tickDuels(now)
 }
 
 func (w *World) saveAll() {
