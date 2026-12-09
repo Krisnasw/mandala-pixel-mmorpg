@@ -160,7 +160,7 @@ func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
 	if p.hp > 0 {
 		return
 	}
-	p.hp, p.deadUntil, p.attacking, p.cast, p.fx = 0, now+autoReviveMs, false, nil, effects{}
+	p.hp, p.deadUntil, p.attacking, p.cast, p.fx, p.shield = 0, now+autoReviveMs, false, nil, effects{}, 0
 	z.forget(p.char.ID)
 }
 

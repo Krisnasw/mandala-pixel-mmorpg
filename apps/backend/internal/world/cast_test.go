@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
@@ -185,3 +186,122 @@ func TestDamageOverTimeAndSelfBuff(t *testing.T) {
 		t.Fatal("statuses expire")
 	}
 }
+
+func TestMovementSkillsAndKnockback(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job, c.Level = "assassin", 200
+	c.Build = []byte(`{"skills":{"shadow_step":1}}`)
+	p := w.Join(&fakeConn{}, c)
+	if w.deps.Data.Abilities.Get("shadow_step").Move != "behind" {
+		t.Skip("data changed")
+	}
+	m := fightSpot(t, w, p, 1)[0]
+	w.mu.Lock()
+	m.x += 120 // 150 px away: inside shadow step's range
+	w.mu.Unlock()
+	w.Handle(p, Input{T: "use", A: "shadow_step", TID: m.id})
+	if p.x <= m.x {
+		t.Fatalf("shadow step lands behind the target: player %v monster %v", p.x, m.x)
+	}
+
+	c2 := c
+	c2.ID, c2.Job = 2, "ranger"
+	c2.Build = []byte(`{"skills":{"power_shot":1}}`)
+	r := w.Join(&fakeConn{}, c2)
+	m2 := fightSpot(t, w, r, 1)[0]
+	x0 := m2.x
+	w.Handle(r, Input{T: "use", A: "power_shot", TID: m2.id})
+	if m2.x <= x0 {
+		t.Fatalf("power shot pushes the target away: %v -> %v", x0, m2.x)
+	}
+}
+
+func TestBarrierAbsorbs(t *testing.T) {
+	w, _, c := setup(t)
+	p := w.Join(&fakeConn{}, c)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	p.shield = 30
+	left, flags := w.absorb(p, 50)
+	if left != 20 || flags&flagShield == 0 || p.shield != 0 {
+		t.Fatalf("the barrier takes the hit first: left %d shield %v", left, p.shield)
+	}
+	left, flags = w.absorb(p, 10)
+	if left != 10 || flags != 0 {
+		t.Fatal("an empty barrier absorbs nothing")
+	}
+	ab := *w.deps.Data.Abilities.Get("sacred_ward")
+	w.grantBarrier(p, &ab, 1)
+	if want := ab.Barrier * p.stats.Matk; p.shield != float64(int(want+0.5)) {
+		t.Fatalf("barrier = share × matk: %v want %v", p.shield, want)
+	}
+}
+
+func TestRunesBuyCastAndLevel(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job = "mage"
+	conn := &fakeConn{}
+	p := w.Join(conn, c)
+	w.Handle(p, Input{T: "inv", Op: "buyrune", El: ptr("fire")})
+	if conn.last("no")["why"] != errNoRuneHere.Error() {
+		t.Fatal("runes are bought from a rune merchant")
+	}
+	standBy(t, w, p, "runesmith:eldoria")
+	gold := p.char.Gold
+	w.Handle(p, Input{T: "inv", Op: "buyrune", El: ptr("fire")})
+	if p.build.Runes.Lv["fire"] != 1 || p.char.Gold != gold {
+		t.Fatalf("the first rune is free: lv %v gold %d", p.build.Runes.Lv, p.char.Gold)
+	}
+	w.Handle(p, Input{T: "inv", Op: "buyrune", El: ptr("water")})
+	if conn.last("no")["why"] != errNoGold.Error() {
+		t.Fatal("the second rune costs gold")
+	}
+
+	m := fightSpot(t, w, p, 1)[0]
+	hp := m.hp
+	w.Handle(p, Input{T: "use", A: "fireball", TID: m.id})
+	if why := conn.last("no"); m.hp >= hp {
+		t.Fatalf("fireball hits: %v", why)
+	}
+	if p.build.Runes.Xp["fire"] != w.deps.Data.Abilities.RuneXpPerCast {
+		t.Fatal("a rune cast trains its element")
+	}
+	ab := w.deps.Data.Abilities
+	w.mu.Lock()
+	ab.GainRuneXp(&p.build, "fire", ab.RuneXp[1]+ab.RuneXp[2])
+	w.mu.Unlock()
+	if p.build.Runes.Lv["fire"] != 3 {
+		t.Fatalf("rune XP levels the rune: %d", p.build.Runes.Lv["fire"])
+	}
+	var locked string
+	for _, a := range ab.List {
+		if a.Kind == "rune" && a.El == "water" && a.Proc == nil {
+			locked = a.ID
+			break
+		}
+	}
+	w.Handle(p, Input{T: "use", A: locked, TID: m.id})
+	if why, _ := conn.last("no")["why"].(string); why == "" || why[:8] != "Requires" {
+		t.Fatalf("an unowned rune element is locked: %v", why)
+	}
+}
+
+func TestRuneSlotFromTheWire(t *testing.T) {
+	w, _, c := setup(t)
+	c.Build = []byte(`{"skills":{},"runes":{"lv":{"fire":1}}}`)
+	p := w.Join(&fakeConn{}, c)
+	var in Input
+	if err := json.Unmarshal([]byte(`{"t":"rune","slot":1,"el":"fire"}`), &in); err != nil || in.Slot2 != 1 {
+		t.Fatalf("a numeric slot decodes: %+v %v", in, err)
+	}
+	var eq Input
+	if err := json.Unmarshal([]byte(`{"t":"inv","op":"unequip","slot":"weapon"}`), &eq); err != nil || eq.Slot != "weapon" || eq.Slot2 != -1 {
+		t.Fatalf("an equipment slot still decodes: %+v %v", eq, err)
+	}
+	w.Handle(p, in)
+	if s := p.build.Runes.Slots; len(s) != 2 || s[1] == nil || *s[1] != "fire" {
+		t.Fatalf("the rune goes in its slot: %v", s)
+	}
+}
+
+func ptr(s string) *string { return &s }

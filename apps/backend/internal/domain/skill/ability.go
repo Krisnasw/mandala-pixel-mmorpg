@@ -8,27 +8,33 @@ import (
 // Ability is one castable skill as the client defines it (its vc/ABILITIES list), reduced to the fields
 // the server applies. Status effects, displacement and visual fields are the client's business for now.
 type Ability struct {
-	ID       string        `json:"id"`
-	Kind     string        `json:"kind"` // skill, rune, fusion, ult
-	Job      string        `json:"job"`
-	Cost     float64       `json:"cost"`
-	CostAll  bool          `json:"costAll"`
-	CdMs     float64       `json:"cdMs"`
-	CastMs   float64       `json:"castMs"`
-	Range    float64       `json:"range"`
-	Target   string        `json:"target"` // enemy, self, ally, deadAlly
-	Hit      *Hit          `json:"hit"`
-	Heal     float64       `json:"heal"`
-	HealOn   string        `json:"healOn"`
-	HealSelf bool          `json:"healSelf"`
-	HpScale  bool          `json:"hpScale"`
-	Field    *Field        `json:"field"`
-	Radius   float64       `json:"radius"`
-	Taunt    bool          `json:"taunt"`
-	Move     string        `json:"move"`
-	Dist     float64       `json:"dist"`
-	Status   []StatusApply `json:"status"`
-	Grant    *struct {
+	ID            string        `json:"id"`
+	Kind          string        `json:"kind"`   // skill, rune, fusion, ult
+	El            string        `json:"el"`     // runes: element
+	Unlock        int           `json:"unlock"` // runes: rune level needed
+	Proc          any           `json:"proc"`   // runes that fire on their own (not castable)
+	Job           string        `json:"job"`
+	Cost          float64       `json:"cost"`
+	CostAll       bool          `json:"costAll"`
+	CdMs          float64       `json:"cdMs"`
+	CastMs        float64       `json:"castMs"`
+	Range         float64       `json:"range"`
+	Target        string        `json:"target"` // enemy, self, ally, deadAlly
+	Hit           *Hit          `json:"hit"`
+	Heal          float64       `json:"heal"`
+	HealOn        string        `json:"healOn"`
+	HealSelf      bool          `json:"healSelf"`
+	HpScale       bool          `json:"hpScale"`
+	Field         *Field        `json:"field"`
+	Radius        float64       `json:"radius"`
+	Taunt         bool          `json:"taunt"`
+	Move          string        `json:"move"` // blink, back, behind, toTarget, toAlly
+	Disp          *Disp         `json:"disp"`
+	Barrier       float64       `json:"barrier"`
+	BarrierGrowth *float64      `json:"barrierGrowth"`
+	Dist          float64       `json:"dist"`
+	Status        []StatusApply `json:"status"`
+	Grant         *struct {
 		Level int `json:"level"`
 		Stage int `json:"stage"`
 	} `json:"grant"`
@@ -48,6 +54,13 @@ type Hit struct {
 	CritAdd      float64 `json:"critAdd"`
 	ExecuteBelow float64 `json:"executeBelow"`
 	ExecuteMul   float64 `json:"executeMul"`
+}
+
+// Disp displaces the enemies a skill hits.
+type Disp struct {
+	Kind string  `json:"kind"` // push, pull
+	Dist float64 `json:"dist"`
+	At   string  `json:"at"` // pull toward "target" instead of the caster
 }
 
 type Field struct {
@@ -76,8 +89,10 @@ type StatusDef struct {
 	Debuff      bool     `json:"debuff"`
 	Ms          float64  `json:"ms"`
 	MaxStacks   int      `json:"maxStacks"`
-	Dot         float64  `json:"dot"`     // share of the source's attack per second, per stack
-	MoveMul     *float64 `json:"moveMul"` // 0 roots
+	Dot         float64  `json:"dot"`        // share of the source's attack per second, per stack
+	MoveMul     *float64 `json:"moveMul"`    // 0 roots
+	AbsorbMana  float64  `json:"absorbMana"` // share of damage taken paid from mana instead (mana shield)
+	AbsorbPool  bool     `json:"absorbPool"` // a barrier: absorbs damage up to a pool
 	Stun        bool     `json:"stun"`
 	AtkMul      float64  `json:"atkMul"`
 	IntervalMul float64  `json:"intervalMul"`
@@ -96,15 +111,20 @@ type Mod struct {
 
 // AbilityRules is the ability list plus the combat constants that go with it.
 type AbilityRules struct {
-	RankScale       float64     `json:"rankScale"`       // BC: +12% per skill rank above 1
-	GcdMs           float64     `json:"gcdMs"`           // dW
-	RagePerHit      float64     `json:"ragePerHit"`      // lPe
-	RagePerHitTaken float64     `json:"ragePerHitTaken"` // uPe
-	CombatTimeoutMs float64     `json:"combatTimeoutMs"` // U8
-	ClericHeal      []float64   `json:"clericHeal"`      // iW: cleric heal factor per stage band
-	StageLevels     []int       `json:"stageLevels"`     // Am: level each stage band starts at
-	List            []Ability   `json:"list"`
-	Statuses        []StatusDef `json:"statuses"`
+	RankScale       float64              `json:"rankScale"`       // BC: +12% per skill rank above 1
+	GcdMs           float64              `json:"gcdMs"`           // dW
+	RagePerHit      float64              `json:"ragePerHit"`      // lPe
+	RagePerHitTaken float64              `json:"ragePerHitTaken"` // uPe
+	CombatTimeoutMs float64              `json:"combatTimeoutMs"` // U8
+	ClericHeal      []float64            `json:"clericHeal"`      // iW: cleric heal factor per stage band
+	StageLevels     []int                `json:"stageLevels"`     // Am: level each stage band starts at
+	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
+	RuneMaxLevel    int                  `json:"runeMaxLevel"`    // B0
+	RuneXpPerCast   int64                `json:"runeXpPerCast"`   // IPe
+	RuneLevelScale  float64              `json:"runeLevelScale"`  // OC: +2% per rune level above 1
+	RuneXp          []int64              `json:"runeXp"`          // Y4: XP for each rune level
+	List            []Ability            `json:"list"`
+	Statuses        []StatusDef          `json:"statuses"`
 
 	statusIndex map[string]int
 	byID        map[string]*Ability
@@ -263,6 +283,54 @@ func (r *AbilityRules) HealFactor(job string, level int) float64 {
 		}
 	}
 	return r.ClericHeal[min(len(r.ClericHeal), max(1, t))-1]
+}
+
+// BarrierShare mirrors the client's DC: the barrier's share of the scaling stat at a rank multiplier.
+func (a *Ability) BarrierShare(rankMul float64) float64 {
+	g := 1.0
+	if a.BarrierGrowth != nil {
+		g = *a.BarrierGrowth
+	}
+	return a.Barrier * (1 + g*(rankMul-1))
+}
+
+// RuneOffer is one rune at the rune merchant.
+type RuneOffer struct {
+	Price int64 `json:"price"`
+	Level int   `json:"level"`
+	Sold  *bool `json:"sold"` // false: bosses only
+}
+
+// RuneLevel is the level a rune element casts at: owned level plus gear's runeLevel.
+func RuneLevel(b Build, el string, gear float64) int { return b.Runes.Lv[el] + int(gear) }
+
+// RuneMul mirrors the client's yta for runes: +RuneLevelScale per level above 1 (unowned counts as 1).
+func (r *AbilityRules) RuneMul(b Build, el string, gear float64) float64 {
+	lv := b.Runes.Lv[el]
+	if lv == 0 {
+		lv = 1
+	}
+	return 1 + r.RuneLevelScale*(float64(lv)+gear-1)
+}
+
+// GainRuneXp mirrors the client's w0e: XP toward the next levels, up to the cap; returns levels gained.
+func (r *AbilityRules) GainRuneXp(b *Build, el string, xp int64) int {
+	lv := b.Runes.Lv[el]
+	if lv == 0 {
+		lv = 1
+	}
+	s, n := b.Runes.Xp[el]+xp, 0
+	for lv < r.RuneMaxLevel && lv < len(r.RuneXp) && s >= r.RuneXp[lv] {
+		s -= r.RuneXp[lv]
+		lv++
+		n++
+	}
+	b.Runes.Lv[el] = lv
+	if lv >= r.RuneMaxLevel {
+		s = 0
+	}
+	b.Runes.Xp[el] = s
+	return n
 }
 
 // RankMul mirrors the client's tooltip (yta): +RankScale per rank above 1.

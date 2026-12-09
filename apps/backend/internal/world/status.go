@@ -226,6 +226,9 @@ func (w *World) tickPlayerEffects(p *Player, now int64, dt float64) {
 	}
 	if p.fx.expire(now) {
 		p.hpDirty = true
+		if i, _ := w.deps.Data.Abilities.Status("barrier"); p.fx[i] == nil {
+			p.shield = 0 // the barrier ran out of time
+		}
 	}
 	if f := p.fx.byID("regen"); f != nil && p.hp < p.stats.MaxHP {
 		p.hp = math.Min(p.stats.MaxHP, p.hp+p.stats.MaxHP*f.pow*dt)

@@ -107,6 +107,8 @@ func (w *World) inventoryOp(p *Player, in Input) {
 		err = w.sell(p, in.UIDs, 0)
 	case "buy":
 		err = w.buy(p, in.Base, in.Qty)
+	case "buyrune":
+		err = w.buyRune(p, deref(in.El))
 	case "sort":
 		r.Sort(&p.bag, in.By)
 	case "destroy":

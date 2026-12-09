@@ -132,6 +132,9 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul(), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
 				p.stats.Def*p.fx.defMul(), z.w.deps.Rand)
 			z.event(m.id, evAttack, p.char.ID)
+			var extra int
+			hit.Amount, extra = z.w.absorb(p, hit.Amount)
+			hit.Flags |= extra
 			z.damage(p.char.ID, hit, m.id)
 			z.hurtPlayer(p, hit.Amount, now)
 		}

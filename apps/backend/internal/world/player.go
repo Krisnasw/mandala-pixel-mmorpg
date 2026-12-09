@@ -54,6 +54,7 @@ type Player struct {
 	gcdUntil int64
 	cast     *pendingCast
 	fx       effects
+	shield   float64 // barrier pool left
 	quests   quest.State
 	rep      map[string]int // faction reputation
 	disc     []string       // attuned waypoints
@@ -212,6 +213,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.questOp(p, in)
 	case "use":
 		w.useSkill(p, in)
+	case "rune":
+		w.slotRune(p, in)
 	}
 }
 

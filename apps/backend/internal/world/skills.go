@@ -13,6 +13,9 @@ func loadBuild(ch Character) skill.Build {
 		_ = json.Unmarshal(ch.Build, &b) // a corrupt build starts empty rather than blocking the join
 	}
 	b.Normalize()
+	for len(b.Runes.Slots) < runeSlots(ch.Job) { // the client's qoe: one slot list per class size
+		b.Runes.Slots = append(b.Runes.Slots, nil)
+	}
 	return b
 }
 

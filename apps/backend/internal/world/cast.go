@@ -2,6 +2,7 @@ package world
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"sort"
 
@@ -37,7 +38,8 @@ var (
 // pendingCast is a skill with a cast time waiting to go off.
 type pendingCast struct {
 	ab     skill.Ability
-	rank   int
+	mul    float64 // rank or rune level multiplier
+	el     string  // runes: the element that gains XP
 	at     int64
 	tid    int64
 	ax, ay float64
@@ -59,18 +61,28 @@ func (w *World) useSkill(p *Player, in Input) {
 		switch {
 		case base == nil:
 			return errNoSkill
-		case base.Kind != "skill":
-			return errNotYet // shortcut: runes, fusions and ultimates come with their own milestone
+		case base.Kind != "skill" && (base.Kind != "rune" || base.Proc != nil):
+			return errNotYet // shortcut: fusions, ultimates and proc runes come later
 		case base.Job != "" && base.Job != p.char.Job:
 			return errWrongClass
 		case !p.alive() || p.fx.stunned():
 			return errSkillNotReady
 		}
-		rank := skill.Rank(base, p.build, p.char.Level, max(1, p.char.Stage))
-		if rank <= 0 {
-			return errNoSkill
-		}
 		ab := d.Skills.Effective(base, p.build)
+		var mul float64
+		if base.Kind == "rune" {
+			if lv := skill.RuneLevel(p.build, base.El, p.stats.RuneLevel); lv < base.Unlock {
+				return fmt.Errorf("Requires rune level %d", base.Unlock)
+			}
+			ab.Cost = math.Round(ab.Cost * p.stats.RuneCost)
+			mul = d.Abilities.RuneMul(p.build, base.El, p.stats.RuneLevel)
+		} else {
+			rank := skill.Rank(base, p.build, p.char.Level, max(1, p.char.Stage))
+			if rank <= 0 {
+				return errNoSkill
+			}
+			mul = d.Abilities.RankMul(rank)
+		}
 		if now < p.gcdUntil || now < p.cdReady[ab.ID] || p.cast != nil {
 			return errSkillNotReady
 		}
@@ -80,7 +92,7 @@ func (w *World) useSkill(p *Player, in Input) {
 			}
 			return errNoMana
 		}
-		c := &pendingCast{ab: ab, rank: rank, at: now + int64(ab.CastMs), tid: in.TID, ax: in.AX, ay: in.AY,
+		c := &pendingCast{ab: ab, mul: mul, el: base.El, at: now + int64(ab.CastMs), tid: in.TID, ax: in.AX, ay: in.AY,
 			aimed: in.AX != 0 || in.AY != 0}
 		if err := w.checkTarget(p, c); err != nil {
 			return err
@@ -151,13 +163,16 @@ func (w *World) tickCast(p *Player, now int64) {
 // fire applies a skill: damage, heal and taunt, then tells everyone with the skill event.
 func (w *World) fire(p *Player, c *pendingCast, now int64) {
 	z, ab := p.zone, &c.ab
+	if ab.Move != "" {
+		w.moveCaster(p, ab, c.tid)
+	}
 	ex, ey := p.x, p.y // effect centre
 	if c.aimed {
 		ex, ey = c.ax, c.ay
 	} else if m := z.monsters[c.tid]; m != nil && ab.Target == "enemy" {
 		ex, ey = m.x, m.y
 	}
-	mul := w.deps.Data.Abilities.RankMul(c.rank)
+	mul := c.mul
 	var hitIDs []int64
 	if ab.Hit != nil {
 		hitIDs = z.skillTargets(p, c, ex, ey)
@@ -182,6 +197,10 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 		w.healSelf(p, ab, mul)
 	}
 	w.applyStatuses(p, ab.Status, hitIDs, ex, ey, now)
+	w.grantBarrier(p, ab, mul)
+	if ab.Disp != nil {
+		z.displace(p, ab.Disp, hitIDs, ex, ey)
+	}
 	if ab.Field != nil && len(ab.Field.Status) > 0 { // shortcut: a field's statuses land once on what stands in it
 		var in []int64
 		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
@@ -195,6 +214,10 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 				m.state, m.target = chase, p.char.ID
 			}
 		}
+	}
+	if c.el != "" { // a rune cast trains its element
+		w.deps.Data.Abilities.GainRuneXp(&p.build, c.el, w.deps.Data.Abilities.RuneXpPerCast)
+		w.sendBuild(p)
 	}
 	w.fxKey++
 	ev := []any{p.char.ID, evSkill, w.deps.Data.Abilities.Index(ab.ID), math.Round(ex), math.Round(ey), c.tid, w.fxKey}
@@ -381,4 +404,105 @@ func facingAngle(dir int) float64 {
 func angleDiff(a, b float64) float64 {
 	d := math.Mod(a-b+3*math.Pi, 2*math.Pi) - math.Pi
 	return d
+}
+
+var (
+	errNoRuneHere  = errors.New("Talk to a Rune Merchant to do that")
+	errRuneOwned   = errors.New("You already know this rune")
+	errRuneNotSold = errors.New("This rune is not sold: it is found on bosses")
+)
+
+// buyRune mirrors the rune merchant (the client's sra and CV): the first rune is free, later ones cost
+// their price; some need a level, some are never sold.
+func (w *World) buyRune(p *Player, el string) error {
+	ab := w.deps.Data.Abilities
+	offer, ok := ab.RuneShop[el]
+	switch {
+	case !ok:
+		return errNothingThere
+	case !w.nearKind(p, "runesmith"):
+		return errNoRuneHere
+	case p.build.Runes.Lv[el] >= 1:
+		return errRuneOwned
+	case offer.Sold != nil && !*offer.Sold:
+		return errRuneNotSold
+	case p.char.Level < offer.Level:
+		return fmt.Errorf("Requires level %d", offer.Level)
+	}
+	price := offer.Price
+	if len(p.build.Runes.Lv) == 0 || !ownsAnyRune(p) {
+		price = 0
+	}
+	if p.char.Gold < price {
+		return errNoGold
+	}
+	p.char.Gold -= price
+	p.build.Runes.Lv[el] = 1
+	w.sendBuild(p)
+	w.sendInv(p)
+	w.save(p.char.ID, p.progress())
+	return nil
+}
+
+func ownsAnyRune(p *Player) bool {
+	for _, lv := range p.build.Runes.Lv {
+		if lv >= 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// nearKind reports whether an NPC of this kind of the player's zone is within reach.
+func (w *World) nearKind(p *Player, kind string) bool {
+	for _, o := range w.deps.Data.Objects[p.zone.def.ID] {
+		if o.Kind == kind && w.nearNPC(p, o.ID) {
+			return true
+		}
+	}
+	return false
+}
+
+// runeSlots mirrors the client's qoe: mages carry three rune slots, everyone else two.
+func runeSlots(job string) int {
+	if job == "mage" {
+		return 3
+	}
+	return 2
+}
+
+// slotRune puts an owned rune element into a slot, or clears it (the client's attune).
+func (w *World) slotRune(p *Player, in Input) {
+	slots := p.build.Runes.Slots
+	for len(slots) < runeSlots(p.char.Job) {
+		slots = append(slots, nil)
+	}
+	p.build.Runes.Slots = slots
+	if in.Slot2 < 0 || in.Slot2 >= len(slots) {
+		return
+	}
+	if in.El == nil {
+		slots[in.Slot2] = nil
+	} else {
+		el := *in.El
+		if p.build.Runes.Lv[el] < 1 {
+			w.refuse(p, errors.New("Not owned yet: buy it from a Rune Merchant or read a Rune Scroll"))
+			return
+		}
+		for i, s := range slots {
+			if s != nil && *s == el {
+				slots[i] = nil // one slot per element
+			}
+		}
+		slots[in.Slot2] = &el
+	}
+	w.sendBuild(p)
+	w.save(p.char.ID, p.progress())
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

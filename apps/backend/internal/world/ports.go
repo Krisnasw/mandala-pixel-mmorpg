@@ -54,18 +54,25 @@ type Character struct {
 	Rep        []byte // JSON map[faction]points
 }
 
-// UnmarshalJSON reads "id" as an entity id or a string key: the client uses both.
+// UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
+// rune slot number: the client uses both shapes.
 func (in *Input) UnmarshalJSON(b []byte) error {
 	type plain Input
 	aux := struct {
 		*plain
-		ID json.RawMessage `json:"id"`
+		ID   json.RawMessage `json:"id"`
+		Slot json.RawMessage `json:"slot"`
 	}{plain: (*plain)(in)}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
 	if len(aux.ID) > 0 && json.Unmarshal(aux.ID, &in.ID) != nil {
 		_ = json.Unmarshal(aux.ID, &in.Key)
+	}
+	in.Slot2 = -1
+	if len(aux.Slot) > 0 && json.Unmarshal(aux.Slot, &in.Slot2) != nil {
+		in.Slot2 = -1
+		_ = json.Unmarshal(aux.Slot, &in.Slot)
 	}
 	return nil
 }
@@ -85,13 +92,14 @@ type Input struct {
 	Ch   string  `json:"ch"`
 
 	// "inv" and "shop" operations
-	Op   string   `json:"op"`
-	UID  string   `json:"uid"`
-	UIDs []string `json:"uids"`
-	Slot string   `json:"slot"`
-	Base string   `json:"base"`
-	Qty  int      `json:"qty"`
-	By   string   `json:"by"`
+	Op    string   `json:"op"`
+	UID   string   `json:"uid"`
+	UIDs  []string `json:"uids"`
+	Slot  string   `json:"-"` // "slot" when it is a string (equipment)
+	Slot2 int      `json:"-"` // "slot" when it is a number (rune slot); -1 when absent
+	Base  string   `json:"base"`
+	Qty   int      `json:"qty"`
+	By    string   `json:"by"`
 
 	NPC string `json:"npc"` // "quest" talk
 
@@ -100,6 +108,7 @@ type Input struct {
 	TID int64   `json:"tid"`
 	AX  float64 `json:"ax"`
 	AY  float64 `json:"ay"`
+	El  *string `json:"el"` // "inv" buyrune, "rune" (null clears the slot)
 
 	// "obj" operations
 	To string `json:"to"`
