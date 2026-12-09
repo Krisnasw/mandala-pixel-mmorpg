@@ -58,6 +58,7 @@ type Character struct {
 	BankGold   int64           `db:"bank_gold"`
 	BankItems  json.RawMessage `db:"bank_items"` // []item.Item
 	BankLog    json.RawMessage `db:"bank_log"`   // newest first
+	Sigils     json.RawMessage `db:"sigils"`     // [6]*item.Item, one per shape
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -84,6 +85,7 @@ type CharacterProgress struct {
 	HonorSpent          int64
 	PvpRating           int32 // duel (later arena) rating
 	DuelsWon, DuelsLost int64
+	Sigils              json.RawMessage // [6]*item.Item worn sigils
 }
 
 // RankRow is one line of a leaderboard: its place, the character and the value shown (V, with V2 beside it).

@@ -31,6 +31,7 @@ type Player struct {
 	conn  Conn
 	char  Character
 	bank  bank
+	sig   [6]*item.Item // worn sigils by shape
 	ap    map[string]any
 	zone  *zone
 	stats gamedata.Stats
@@ -107,7 +108,7 @@ func (p *Player) progress() entities.CharacterProgress {
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
 		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life,
 		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor, HonorSpent: p.pvp.HonorSpent,
-		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost}
+		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost, Sigils: p.sigilsJSON()}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -137,6 +138,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 			*f = r.Round(stat, *f+v)
 		}
 	}
+	p.applySigilSets()
 	p.applyAsc(d)
 	p.applyFood() // after the path bonus: dishes add flat amounts on top
 	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
@@ -184,6 +186,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
 		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor, HonorSpent: ch.HonorSpent,
 			Rating: cmp.Or(ch.PvpRating, startRating), DuelsWon: ch.DuelsWon, DuelsLost: ch.DuelsLost}, lastKill: map[int64]int64{}}
+	p.sig = loadSigils(ch)
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)

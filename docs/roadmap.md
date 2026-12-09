@@ -22,6 +22,9 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   bosses are never displaced; lingering fields (including awakened aftershocks and afterimages)
   hit once when placed; dodge applies to monster blows only; parties are in memory only (they end on restart), and merging parties is not available. Damage over time is
   `dot × the caster's higher attack` per second per stack (the backend's own). Mana regen and rage decay rates are the backend's own.
+- Sigils: worn sigils are saved in column `sigils` with the bag; Armageddon dungeon bosses give each player a 35%
+  chance of one (tier by the boss's level, symbol, shape and skills random); world bosses and raids give none yet. The
+  backend does not compute class passive skills at all, so a sigil on a passive changes nothing server-side.
 - Quest `boss` objectives only count when you land the kill. The hidden cache reward is
   the backend's own. Faction shops are closed.
 - Life (professions, cooking, workshop, forge): only `prof`, `energy` and `food` are stored (column `life`); the rest of the

@@ -193,7 +193,11 @@ func jsRound(v float64) float64 { return math.Floor(v + 0.5) }
 
 // Effective mirrors the client's pC: the ability with every learned evolution of it applied, in the
 // client's evolution order.
-func (s *Rules) Effective(a *Ability, b Build) Ability {
+func (s *Rules) Effective(a *Ability, b Build) Ability { return s.EffectiveWith(a, b, nil) }
+
+// EffectiveWith is Effective with extra evolution ranks on top of learned ones (the third argument of the
+// client pC: worn sigils; an evolution that is not learned stays off).
+func (s *Rules) EffectiveWith(a *Ability, b Build, extra map[string]int) Ability {
 	n := *a
 	if a.Kind != "skill" {
 		return n
@@ -219,7 +223,7 @@ func (s *Rules) Effective(a *Ability, b Build) Ability {
 			continue
 		}
 		if t := min(e.MaxRank, b.Skills[e.ID]); t > 0 {
-			applyMod(&n, e.Mod, float64(t))
+			applyMod(&n, e.Mod, float64(t+extra[e.ID]))
 		}
 	}
 	return n

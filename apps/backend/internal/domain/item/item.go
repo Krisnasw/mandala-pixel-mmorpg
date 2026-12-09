@@ -155,6 +155,9 @@ type Item struct {
 	Qty  int     `json:"qty"`
 	Set  string  `json:"set,omitempty"`
 	Bd   int     `json:"bd,omitempty"` // bound: equipped items become bound
+	// sigils: the tier (1..6) and the skills it raises, as [id, n]
+	St  int          `json:"st,omitempty"`
+	Sks []SigilSkill `json:"sks,omitempty"`
 }
 
 // plain is a non-equipment item (potion, stone, scroll...).
