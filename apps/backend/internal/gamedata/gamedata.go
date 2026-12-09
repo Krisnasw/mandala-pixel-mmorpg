@@ -199,24 +199,28 @@ type Job struct {
 }
 
 type Data struct {
-	MaxLevel    int                    `json:"maxLevel"`
-	Blocking    []int                  `json:"blocking"`
-	ExpNext     []int64                `json:"expNext"` // [level] -> EXP needed for the next level
-	Jobs        map[string]*Job        `json:"jobs"`
-	Monsters    map[string]*Monster    `json:"monsters"`
-	Spawns      map[string][]SpawnArea `json:"spawns"`
-	Zones       map[string]*Zone       `json:"zones"`
-	Items       *item.Rules            `json:"items"`
-	Skills      *skill.Rules           `json:"skills"`
-	Abilities   *skill.AbilityRules    `json:"abilities"`
-	Souls       *item.SoulRules        `json:"souls"`
-	Life        *profession.Rules      `json:"life"` // professions, cooking, workshop, forge
-	Quests      *quest.Rules           `json:"quests"`
-	Objects     map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
-	Dungeons    *Dungeons              `json:"dungeons"`
-	WorldBosses WorldBosses            `json:"worldBosses"`
-	Guild       Guild                  `json:"guild"`
-	Auto        json.RawMessage        `json:"auto"` // the client's default auto-hunt settings (cleanAutoConfig of {})
+	MaxLevel  int                    `json:"maxLevel"`
+	Blocking  []int                  `json:"blocking"`
+	ExpNext   []int64                `json:"expNext"` // [level] -> EXP needed for the next level
+	Jobs      map[string]*Job        `json:"jobs"`
+	Monsters  map[string]*Monster    `json:"monsters"`
+	Spawns    map[string][]SpawnArea `json:"spawns"`
+	Zones     map[string]*Zone       `json:"zones"`
+	Items     *item.Rules            `json:"items"`
+	Skills    *skill.Rules           `json:"skills"`
+	Abilities *skill.AbilityRules    `json:"abilities"`
+	Souls     *item.SoulRules        `json:"souls"`
+	Pets      struct {
+		Kinds  []string `json:"kinds"`  // gacha pets of tiers Normal..Mythic
+		Divine []string `json:"divine"` // the Divine pets (drawn at the Divine tier only)
+	} `json:"pets"`
+	Life        *profession.Rules   `json:"life"` // professions, cooking, workshop, forge
+	Quests      *quest.Rules        `json:"quests"`
+	Objects     map[string][]Object `json:"objects"` // per zone: NPCs and interactables (the client's vr)
+	Dungeons    *Dungeons           `json:"dungeons"`
+	WorldBosses WorldBosses         `json:"worldBosses"`
+	Guild       Guild               `json:"guild"`
+	Auto        json.RawMessage     `json:"auto"` // the client's default auto-hunt settings (cleanAutoConfig of {})
 	Travel      struct {
 		Gated         []string `json:"gated"`         // ct: zones with a minimum level
 		InteractRange float64  `json:"interactRange"` // sw

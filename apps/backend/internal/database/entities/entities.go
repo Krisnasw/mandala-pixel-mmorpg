@@ -50,6 +50,7 @@ type Character struct {
 	Life       json.RawMessage `db:"life"`
 	Gear       json.RawMessage `db:"gear"` // armaments (and later sigils, souls) in the client's shape
 	Souls      json.RawMessage `db:"souls"`
+	Shop       json.RawMessage `db:"shop"`
 	PvpKills   int64           `db:"pvp_kills"`
 	PvpDeaths  int64           `db:"pvp_deaths"`
 	Honor      int64           `db:"honor"`
@@ -85,6 +86,7 @@ type CharacterProgress struct {
 	Life                json.RawMessage // professions, energy, food
 	Gear                json.RawMessage // armaments, sigils, souls
 	Souls               json.RawMessage // worn souls and slot levels
+	Shop                json.RawMessage // Red Diamonds, free draw day, gacha history and pets
 	Stage               int16           // class stage, raised by class trials
 	PvpKills            int64           // players defeated in open PvP
 	PvpDeaths           int64           // times defeated by a player

@@ -91,6 +91,7 @@ type Character struct {
 	Life                []byte // JSON life state (professions, energy, food)
 	Gear                []byte // JSON gear state: armaments (and later sigils, souls)
 	Souls               []byte // JSON worn souls and slot levels
+	Shop                []byte // JSON shop state: Red Diamonds, free draw day, gacha history, pets
 	PvpKills            int64  // open PvP record
 	PvpDeaths           int64
 	Honor               int64

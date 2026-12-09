@@ -32,6 +32,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   backend does not compute class passive skills at all, so a sigil on a passive changes nothing server-side.
 - Quest `boss` objectives only count when you land the kill. The hidden cache reward is
   the backend's own. Faction shops are closed.
+- Game shop and Pet Gacha: draws, the free daily draw, odds (the backend's own except Divine 0.05%), history and the drawn pets are saved (column `shop`), but pets only sit in that record until companions exist, and Red Diamonds have no source yet (Depths crystals are not implemented). No real-money purchase exists.
 - Souls: worn souls and slot levels are saved (column `souls`); main stats and Cooldown Reduction apply, the other sub-stats (pen, effHit, tenacity, bossDmg, block, healRecv, area, acc, critRes) and the class set effects do not yet. No source drops souls yet: they come from Endless Rift floors and dismantling, which are not implemented.
 - Life (professions, cooking, workshop, forge): only `prof`, `energy` and `food` are stored (column `life`); the rest of the
   client's life object (home, garden, season, cosmetics, activity) is sent as defaults and not implemented. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order
