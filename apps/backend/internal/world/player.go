@@ -68,9 +68,10 @@ type Player struct {
 	quests     quest.State
 	rep        map[string]int // faction reputation
 	asc        ascState
-	ult        float64  // ultimate gauge, 0..UltMax; not saved
-	disc       []string // attuned waypoints
-	onPortal   bool     // standing on a portal tile (it fires once per step onto it)
+	ult        float64         // ultimate gauge, 0..UltMax; not saved
+	disc       []string        // attuned waypoints
+	onPortal   bool            // standing on a portal tile (it fires once per step onto it)
+	autoCfg    json.RawMessage // auto-hunt settings the client last sent; nil until then
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -233,6 +234,10 @@ func (w *World) Handle(p *Player, in Input) {
 	case "act":
 		if in.K == 0 && p.alive() {
 			p.zone.startAttack(p, w.nowMs())
+		}
+	case "auto":
+		if autoCfgValid(in.Cfg) {
+			p.autoCfg = in.Cfg
 		}
 	case "respawn":
 		if !p.alive() {

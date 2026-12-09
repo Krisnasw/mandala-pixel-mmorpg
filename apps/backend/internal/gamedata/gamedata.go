@@ -122,6 +122,7 @@ type Data struct {
 	Abilities *skill.AbilityRules    `json:"abilities"`
 	Quests    *quest.Rules           `json:"quests"`
 	Objects   map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
+	Auto      json.RawMessage        `json:"auto"`    // the client's default auto-hunt settings (cleanAutoConfig of {})
 	Travel    struct {
 		Gated         []string `json:"gated"`         // ct: zones with a minimum level
 		InteractRange float64  `json:"interactRange"` // sw

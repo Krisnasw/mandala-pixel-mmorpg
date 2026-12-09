@@ -17,7 +17,7 @@ func (w *World) welcome(p *Player) map[string]any {
 		"stats": p.stats, "res": p.res, "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
 		"build": p.build,
 		"inv":   p.bag.Inv, "eq": p.bag.Eq, "disc": p.disc,
-		"auto": map[string]any{"skillList": []any{}, "bar": []any{}},
+		"auto": w.autoCfg(p),
 	}
 }
 
