@@ -9,6 +9,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/progression"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
 
@@ -45,6 +46,10 @@ type Player struct {
 	bag           item.Bag
 	potionReadyAt int64 // health potion cooldown end (ms)
 	manaReadyAt   int64 // mana potion cooldown end (ms)
+
+	build    skill.Build
+	disc     []string // attuned waypoints
+	onPortal bool     // standing on a portal tile (it fires once per step onto it)
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -52,8 +57,10 @@ func (p *Player) alive() bool { return p.deadUntil == 0 }
 func (p *Player) progress() entities.CharacterProgress {
 	inv, _ := json.Marshal(p.bag.Inv) // plain structs: cannot fail
 	eq, _ := json.Marshal(p.bag.Eq)
+	disc, _ := json.Marshal(p.disc)
+	build, _ := json.Marshal(p.build)
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
-		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq}
+		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -123,12 +130,10 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		old.conn.Close("Signed in from another window.")
 		w.leaveLocked(old)
 	}
-	z := w.zone(StartZone)
-	x, y := gamedata.TileCenter(z.def.Spawn.TX), gamedata.TileCenter(z.def.Spawn.TY)
-	if ch.HasPos && ch.Zone == z.def.ID && !z.def.Blocked(ch.X, ch.Y) {
-		x, y = ch.X, ch.Y
-	}
-	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch)}
+	z, x, y := w.entryPoint(ch)
+	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
+		disc: loadDiscovered(ch), build: loadBuild(ch)}
+	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
 	p.recalcStats(w.deps.Data)
@@ -183,6 +188,12 @@ func (w *World) Handle(p *Player, in Input) {
 		w.chat(p, in.Text)
 	case "inv":
 		w.inventoryOp(p, in)
+	case "obj":
+		w.objectOp(p, in)
+	case "learn":
+		w.learn(p, in.Key)
+	case "respec":
+		w.respec(p)
 	}
 }
 

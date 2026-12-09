@@ -17,7 +17,7 @@ type Repository struct{ db *sqldb.DB }
 
 func New(db *sqldb.DB) *Repository { return &Repository{db: db} }
 
-const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, inventory, equipment, created_at, updated_at`
+const characterCols = `id, account_id, uuid, name, job, stage, appearance, level, exp, gold, zone, pos_x, pos_y, inventory, equipment, discovered, build, created_at, updated_at`
 
 func (r *Repository) ListCharacters(ctx context.Context, accountID int64) ([]entities.Character, error) {
 	return sqldb.All[entities.Character](ctx, r.db,
@@ -57,9 +57,10 @@ func (r *Repository) DeleteCharacter(ctx context.Context, accountID, id int64) e
 func (r *Repository) SaveProgress(ctx context.Context, id int64, p entities.CharacterProgress, at time.Time) error {
 	_, err := r.db.Exec(ctx,
 		`UPDATE game.characters SET level = $2, exp = $3, gold = $4, zone = $5, pos_x = $6, pos_y = $7,
-		 inventory = $8, equipment = $9, updated_at = $10
+		 inventory = $8, equipment = $9, discovered = $10, build = $12, updated_at = $11
 		 WHERE id = $1`, id, p.Level, p.Exp, p.Gold, p.Zone, p.PosX, p.PosY, jsonOr(p.Inventory, "[]"),
-		jsonOr(p.Equipment, "{}"), at)
+		jsonOr(p.Equipment, "{}"), jsonOr(p.Discovered, `["wp:eldoria"]`), at,
+		jsonOr(p.Build, "{}"))
 	return err
 }
 

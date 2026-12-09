@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const BASE = process.env.BASE || "http://127.0.0.1:8080";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUT = `${ROOT}apps/backend/data/game.json`;
-const VECTORS = `${ROOT}apps/backend/internal/domain/item/testdata/client_vectors.json`;
+const VECTORS = `${ROOT}apps/backend/data/testdata/client_vectors.json`;
 // Top-level declaration in the bundle's IIFE: a statement placed before it can see every top-level binding.
 // Rename here if a new build minifies these differently (check with grep on apps/client/site/app/app.js).
 const HOOK = "function I0(e){";
@@ -21,7 +21,7 @@ const EXPOSE = "window.__ml={zone:(z)=>I0(z),te:()=>te,qr:()=>qr,fe:()=>fe,Ve:()
   "upMul:yle,divine:Tc,setFrom:Wz,maxIlvl:Oz,slots:$r,loot:H5,goldMul:x3,scrollChance:TT,potions:xT,potionCdMs:vl," +
   "rageFromPotion:Iz,bagSize:Bd,sets:fle,merchantRange:Dz,essenceChance:_T," +
   "essences:{always:AT,banded:Lz.map((i)=>({id:i,band:on[i.slice(4)].band}))}}),vr:(z)=>vr(z),y3:(r,b,l,n)=>y3(r,b,l,n)," +
-  "wBe:(r,l,e,j)=>wBe(r,l,e,j),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s)};";
+  "wBe:(r,l,e,j)=>wBe(r,l,e,j),dT:(z,x,y)=>dT(z,x,y),skillsData:()=>({y2,b5,H8,stages:Am.length}),v5:(t,l,s)=>v5(t,l,s),J4:(j,l,b,i,s)=>J4(j,l,b,i,s),travel:()=>({gated:ct,interactRange:sw,tpArrive:Mea,townRadius:P5,eldoriaWalls:{wx:Mc.wx,wy:Mc.wy}}),j5:(i)=>j5(i),Sle:(eq)=>Sle(eq),wp:(i)=>wp(i),G5:(i,j,l)=>G5(i,j,l),zz:(s)=>zz(s)};";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const bundle = readFileSync(`${ROOT}apps/client/site/app/app.js`, "utf8");
@@ -59,6 +59,40 @@ const COLLECT = `(() => {
     if (m.length) merchants[id] = m;
   }
   const items = { ...it, list: JSON.parse(JSON.stringify(it.list)), merchants };
+  // Every zone's NPCs and objects (waykeepers, merchants, quest givers, caches...), id/kind/name/position.
+  const objects = {};
+  for (const id of Object.keys(zones)) {
+    objects[id] = (ml.vr(id) ?? []).map((o) => ({ id: o.id, kind: o.kind, name: o.name ?? "", x: o.x, y: o.y }));
+  }
+  const travel = ml.travel();
+  // Skills: each class's tree, evolutions (y2), talent slots (b5) and options per class (H8), and the
+  // skill points each tier grants by level and stage (v5), so the server never re-derives the curve.
+  const sd = ml.skillsData();
+  const skills = { classes: {}, evolutions: sd.y2.map((e) => ({ id: e.id, job: e.job, parent: e.parent, maxRank: e.maxRank })),
+    talents: sd.b5.map((t, i) => ({ level: t.level, options: Object.fromEntries(Object.keys(Ve).map((j) => [j, (sd.H8[j]?.[i] ?? []).length])) })),
+    points: [] };
+  for (const [id, j] of Object.entries(Ve)) {
+    skills.classes[id] = j.skills.map((k) => ({ id: k.id, name: k.name, maxRank: k.maxRank, level: k.level, tier: k.tier,
+      requires: k.requires ?? [] }));
+  }
+  for (let tier = 1; tier <= sd.stages; tier++) {
+    const byStage = [];
+    for (let stage = 1; stage <= sd.stages; stage++) {
+      const row = [0];
+      for (let l = 1; l <= maxLevel; l++) row.push(ml.v5(tier, l, stage));
+      byStage.push(row);
+    }
+    skills.points.push(byStage);
+  }
+  // Test vectors for the town check (the client's dT), on a grid around every town.
+  const inTown = [];
+  for (const [id, z] of Object.entries(zones)) {
+    if (!z.town) continue;
+    for (let dy = -20; dy <= 20; dy += 3) for (let dx = -20; dx <= 20; dx += 3) {
+      const x = (z.town.tx + dx) * 32 + 7, y = (z.town.ty + dy) * 32 + 21;
+      inTown.push([id, x, y, ml.dT(id, x, y)]);
+    }
+  }
 
   // Test vectors: the client's own answers for the item rules the Go port must reproduce. Each case records
   // the random numbers it consumed, so the Go test replays exactly the same rolls.
@@ -86,10 +120,29 @@ const COLLECT = `(() => {
   const checks = rolls.slice(0, 30).map((r, i) => ({ item: r.item, job: jobIds[i % jobIds.length], level: 1 + (i * 17) % 200,
     why: ml.G5(r.item, jobIds[i % jobIds.length], 1 + (i * 17) % 200) }));
   const setNames = ["a", "uid-1", "x9f3", "longsword17"].map((s) => ({ s, set: ml.zz(s) }));
+  // The client's learn check (J4) on random builds: ids from every kind (skill, evolution, talent, bogus).
+  function learnCases() {
+    const out = [];
+    const jobsList = Object.keys(Ve);
+    for (let i = 0; i < 400; i++) {
+      const job = jobsList[i % jobsList.length], level = 1 + Math.floor(next() * 200), stage = 1 + Math.floor(next() * 3);
+      const tree = skills.classes[job], evo = skills.evolutions.filter((e) => e.job === job);
+      const build = { skills: {} };
+      for (const k of tree) if (next() < 0.4) build.skills[k.id] = 1 + Math.floor(next() * k.maxRank);
+      for (const e of evo) if (next() < 0.2) build.skills[e.id] = 1 + Math.floor(next() * e.maxRank);
+      if (next() < 0.3) build.skills["talent.1"] = 1 + Math.floor(next() * 3);
+      const r = next();
+      const pool = r < 0.6 ? tree.map((k) => k.id) : r < 0.85 ? (evo.length ? evo.map((e) => e.id) : ["nope"])
+        : r < 0.97 ? ["talent.1.1", "talent.1.2", "talent.2.3", "talent.9.1", "talent.1.9"] : ["nope", "awake.x"];
+      const id = pool[Math.floor(next() * pool.length)];
+      out.push({ job, level, stage, build: JSON.parse(JSON.stringify(build)), id, why: ml.J4(job, level, build, id, stage) });
+    }
+    return out;
+  }
   const vectors = { rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
-    sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
+    learn: learnCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
 
-  return { maxLevel, blocking, expNext, jobs, monsters: ml.fe(), spawns: ml.qr(), zones, items, vectors, failed };
+  return { maxLevel, blocking, expNext, jobs, monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, skills, vectors, failed };
 })()`;
 
 const profile = mkdtempSync(join(tmpdir(), "mythlore-data-"));

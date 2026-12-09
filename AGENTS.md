@@ -24,6 +24,7 @@ node apps/client/server.mjs                  # client on :8080 against UPSTREAM 
 node apps/client/scripts/check-site.mjs      # every file the client references exists in site/
 node tools/smoke-combat.mjs                  # e2e bot: walk to a monster, kill it, EXP saved (needs both servers)
 node tools/smoke-play.mjs                    # e2e in headless chromium: create, play, walk, chat
+node tools/smoke-travel.mjs                  # e2e bot: walk through a portal into Starfields, zone saved (local DB only)
 node tools/extract-data.mjs                  # regenerate apps/backend/data/game.json from the client bundle
 ```
 

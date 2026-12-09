@@ -39,17 +39,23 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `chat` | `text, ch` | Zone chat (`ch` is currently always treated as zone). |
 | `inv` | `op` + per op: `equip {uid}`, `unequip {slot}`, `use {uid}` (potion), `sell {uid, qty}`, `sellall {uids}`, `buy {base, qty}`, `sort {by}`, `destroy {uid}` | Bag and equipment. Buying and selling need a merchant within range; the merchant sells potions; bound items (once equipped) cannot be sold. A refusal is a `no`; a change resends `inv` (and `stats` when gear changed). Other ops (upgrade, dismantle, sigils...) are refused until their milestone. |
 
+| `obj` | `op: "tp", to` \| `op: "recall"` | Travel. `tp`: standing by this zone's waykeeper, to an attuned zone's waykeeper, costs `level[0] × 5` gold, arrives just below it. `recall`: to this region's town (Eldoria from dungeons). Both refused in combat (5 s after a hit) and for zones above your level. |
+| `learn` | `id` (string) | Learn the next rank of a skill or evolution, or pick a talent (`talent.<slot>.<choice>`). Checked with the client's own rule (level, stage, prerequisites, skill points per tier); refusal is `no` with the client's message, success resends `build`. |
+| `respec` | | Refund every skill point (talents kept); free, out of combat only. |
+
 Other types the client sends (`use`, `auto`, `pvp`, `party`, `trade`, `quest`, …) are ignored until implemented.
 
 ### Server → client
 
 | `t` | Fields | Meaning |
 |-----|--------|---------|
-| `welcome` | `zone, channel, x, y, hp, res, self, stats, exp, next, gold, build, inv, eq, disc, auto` | Enter a zone. `stats` is the client's stat block (`maxHp, maxRes, atk, def, crit, critDmg, moveMul, atkIntervalMs, range, …`). |
+| `welcome` | `zone, channel, x, y, hp, res, self, stats, exp, next, gold, build, inv, eq, disc, auto` | Enter a zone; sent again on the same socket on every zone change (portal, `tp`, `recall`). `stats` is the client's stat block (`maxHp, maxRes, atk, def, crit, critDmg, moveMul, atkIntervalMs, range, …`). |
 | `snap` | see below | Every 50 ms. |
 | `stats` | `level, stats, exp, next` | After a level-up or a gear change. |
 | `inv` | `inv, eq, gold, ap, pcd, mcd` | The whole bag (`[Item]`), equipment (`{slot: Item}`), gold, appearance (follows the equipped weapon) and potion cooldowns left in ms. |
 | `loot` | `gold, items` | What a kill gave (auto-collected into the bag). |
+| `build` | `build` | Learned skills after `learn`/`respec` (`{skills: {id: rank}, runes}`). |
+| `disc` | `list` | Attuned waypoints (`wp:<zone>`), sent when you first stand by a waykeeper. |
 | `no` | `why` | A refused action; the client shows `why`. |
 | `chat` | `ch, from, id, text` | A chat line. |
 | `pong` | `c` | Reply to `ping`. |

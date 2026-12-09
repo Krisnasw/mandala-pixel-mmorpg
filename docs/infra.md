@@ -53,7 +53,7 @@ Request routing:
 
 | Tool | What it does |
 |------|--------------|
-| `extract-data.mjs` | Loads the client in headless chromium with `app.js` patched to expose its data, writes `apps/backend/data/game.json` (maps, monsters, classes, items) and the item rule test vectors `apps/backend/internal/domain/item/testdata/client_vectors.json`. Needs the client server on `:8080`. |
+| `extract-data.mjs` | Loads the client in headless chromium with `app.js` patched to expose its data, writes `apps/backend/data/game.json` (maps, monsters, classes, items, skills, travel) and the test vectors (the client's own answers for items, loot, towns and skill learning) `apps/backend/data/testdata/client_vectors.json`. Needs the client server on `:8080`. |
 | `smoke-combat.mjs [base] [account.json]` | Bot over `/ws`: checks the starter weapon, walks to a monster (BFS on the collision grid), kills it, checks EXP, loot, and that EXP, bag and gold were saved. No browser. |
 | `smoke-play.mjs [base] [shot.png]` | Headless chromium: create, play, walk, chat with a second player; with `SMOKE_ACCOUNT=account.json` also fights and opens the bag. Fails on any page error. |
 

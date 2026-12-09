@@ -10,6 +10,7 @@ import (
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
 )
 
 const (
@@ -116,6 +117,29 @@ type Data struct {
 	Spawns   map[string][]SpawnArea `json:"spawns"`
 	Zones    map[string]*Zone       `json:"zones"`
 	Items    *item.Rules            `json:"items"`
+	Skills   *skill.Rules           `json:"skills"`
+	Objects  map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
+	Travel   struct {
+		Gated         []string `json:"gated"`         // ct: zones with a minimum level
+		InteractRange float64  `json:"interactRange"` // sw
+		TpArrive      float64  `json:"tpArrive"`      // Mea: arrival offset below the waykeeper
+		TownRadius    float64  `json:"townRadius"`    // P5: tiles around a town centre that are safe
+		EldoriaWalls  struct {
+			WX float64 `json:"wx"`
+			WY float64 `json:"wy"`
+		} `json:"eldoriaWalls"` // Mc: Eldoria's walled city, half size in tiles around its spawn
+	} `json:"travel"`
+
+	gated map[string]bool
+}
+
+// Object is an NPC or interactable placed in a zone.
+type Object struct {
+	ID   string  `json:"id"`
+	Kind string  `json:"kind"` // waykeeper, merchant, lorekeeper, banker, runesmith, cache, node, ...
+	Name string  `json:"name"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
 }
 
 func Load(raw []byte) (*Data, error) {
@@ -139,6 +163,16 @@ func Load(raw []byte) (*Data, error) {
 	}
 	if err := d.Items.Init(); err != nil {
 		return nil, err
+	}
+	if d.Skills == nil {
+		return nil, fmt.Errorf("game data: no skill rules")
+	}
+	if err := d.Skills.Init(); err != nil {
+		return nil, err
+	}
+	d.gated = map[string]bool{}
+	for _, z := range d.Travel.Gated {
+		d.gated[z] = true
 	}
 	for zone, areas := range d.Spawns {
 		for _, a := range areas {
@@ -188,6 +222,83 @@ func (d *Data) StarterGear(job string, weapon int) (inventory, equipment json.Ra
 	}
 	equipment, err = json.Marshal(bag.Eq)
 	return inventory, equipment, err
+}
+
+// Object returns the first object of a kind in a zone (each field zone has one waykeeper, merchant...).
+func (d *Data) Object(zone, kind string) *Object {
+	for i, o := range d.Objects[zone] {
+		if o.Kind == kind {
+			return &d.Objects[zone][i]
+		}
+	}
+	return nil
+}
+
+// CanEnter mirrors the client's Ene: "" when a character of this level may travel to the zone, else why
+// not. Dungeons are entered through their own flow, never by walking or teleporting.
+func (d *Data) CanEnter(zone string, level int) string {
+	z := d.Zones[zone]
+	switch {
+	case z == nil:
+		return "There is no way there"
+	case z.Kind == "dungeon":
+		return "Dungeons are entered from their gate"
+	case d.gated[zone] && len(z.Level) > 0 && level < z.Level[0]:
+		return fmt.Sprintf("%s requires level %d", z.Name, z.Level[0])
+	}
+	return ""
+}
+
+// InTown mirrors the client's dT: inside Eldoria's walls, or within TownRadius tiles of a zone's town
+// centre. Towns are safe: monsters do not go there and do not attack anyone there.
+func (d *Data) InTown(zone string, x, y float64) bool {
+	z := d.Zones[zone]
+	if z == nil {
+		return false
+	}
+	if zone == "eldoria" { // VC: the walled city
+		w := d.Travel.EldoriaWalls
+		if math.Abs(x/TileSize-float64(z.Spawn.TX)-0.5) <= w.WX+1 && math.Abs(y/TileSize-float64(z.Spawn.TY)-0.5) <= w.WY+2 {
+			return true
+		}
+	}
+	return z.Town != nil && math.Hypot(x/TileSize-float64(z.Town.TX), y/TileSize-float64(z.Town.TY)) <= d.Travel.TownRadius
+}
+
+// TeleportCost mirrors the client's Y2: a waykeeper trip costs five gold per minimum level of the target.
+func (d *Data) TeleportCost(zone string) int64 {
+	if z := d.Zones[zone]; z != nil && len(z.Level) > 0 {
+		return int64(z.Level[0]) * 5
+	}
+	return 0
+}
+
+// FirstOpenTile returns the centre of the first walkable tile of a spawn area (row by row) that ok
+// accepts.
+func (z *Zone) FirstOpenTile(a SpawnArea, ok func(x, y float64) bool) (float64, float64, bool) {
+	for ty := a.TY - a.R; ty <= a.TY+a.R; ty++ {
+		for tx := a.TX - a.R; tx <= a.TX+a.R; tx++ {
+			if (tx-a.TX)*(tx-a.TX)+(ty-a.TY)*(ty-a.TY) > a.R*a.R {
+				continue
+			}
+			x, y := TileCenter(tx), TileCenter(ty)
+			if !z.Blocked(x, y) && ok(x, y) {
+				return x, y, true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
+// PortalAt returns the portal whose tile contains (x, y), if any.
+func (z *Zone) PortalAt(x, y float64) *Portal {
+	tx, ty := floorDiv(x), floorDiv(y)
+	for i, p := range z.Portals {
+		if p.TX == tx && p.TY == ty {
+			return &z.Portals[i]
+		}
+	}
+	return nil
 }
 
 // HasJob reports whether id is a playable class.

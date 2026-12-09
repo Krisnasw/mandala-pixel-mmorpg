@@ -42,6 +42,8 @@ type Character struct {
 	PosY       *float64        `db:"pos_y"`
 	Inventory  json.RawMessage `db:"inventory"`
 	Equipment  json.RawMessage `db:"equipment"`
+	Discovered json.RawMessage `db:"discovered"`
+	Build      json.RawMessage `db:"build"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -55,4 +57,6 @@ type CharacterProgress struct {
 	PosX, PosY float64
 	Inventory  json.RawMessage // []item.Item
 	Equipment  json.RawMessage // map[slot]item.Item
+	Discovered json.RawMessage // []string
+	Build      json.RawMessage // skill.Build
 }

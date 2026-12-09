@@ -97,6 +97,8 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 		z.attack(p, now, dt)
 	}
 	p.regen(now, dt)
+	z.w.attune(p)
+	z.w.checkPortal(p) // last: it may move the player to another zone
 }
 
 // attack walks the player into range, then swings on its attack interval. The client reconciles to the
@@ -164,10 +166,13 @@ func (z *zone) revive(p *Player) {
 	p.attacking, p.target = false, 0
 }
 
+// inTown reports whether a point is in this zone's safe town area.
+func (z *zone) inTown(x, y float64) bool { return z.w.deps.Data.InTown(z.def.ID, x, y) }
+
 func (z *zone) nearestPlayer(x, y, within float64) *Player {
 	var best *Player
 	for _, p := range z.players {
-		if !p.alive() {
+		if !p.alive() || z.inTown(p.x, p.y) {
 			continue
 		}
 		if d := math.Hypot(p.x-x, p.y-y); d < within {

@@ -2,6 +2,7 @@ package world
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
@@ -47,6 +48,24 @@ type Character struct {
 	HasPos     bool
 	Inventory  []byte // JSON []item.Item
 	Equipment  []byte // JSON map[slot]item.Item
+	Discovered []byte // JSON []string of waypoint ids
+	Build      []byte // JSON skill.Build
+}
+
+// UnmarshalJSON reads "id" as an entity id or a string key: the client uses both.
+func (in *Input) UnmarshalJSON(b []byte) error {
+	type plain Input
+	aux := struct {
+		*plain
+		ID json.RawMessage `json:"id"`
+	}{plain: (*plain)(in)}
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	if len(aux.ID) > 0 && json.Unmarshal(aux.ID, &in.ID) != nil {
+		_ = json.Unmarshal(aux.ID, &in.Key)
+	}
+	return nil
 }
 
 // Input is one decoded client message. Unknown types are ignored until the feature exists.
@@ -56,7 +75,8 @@ type Input struct {
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
 	R    int     `json:"r"`
-	ID   int64   `json:"id"`
+	ID   int64   `json:"-"` // "id" when it is a number (an entity)
+	Key  string  `json:"-"` // "id" when it is a string (a skill, for "learn")
 	K    int     `json:"k"`
 	C    any     `json:"c"`
 	Text string  `json:"text"`
@@ -70,4 +90,7 @@ type Input struct {
 	Base string   `json:"base"`
 	Qty  int      `json:"qty"`
 	By   string   `json:"by"`
+
+	// "obj" operations
+	To string `json:"to"`
 }

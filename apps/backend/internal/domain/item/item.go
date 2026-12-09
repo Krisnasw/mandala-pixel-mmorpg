@@ -1,7 +1,7 @@
 // Package item is the item rules, ported from the client bundle so the server's numbers are the ones the
 // client shows: rolling an item (the client's y3), monster loot (wBe), gear stats (B2/j5/Sle), the equip
 // check (G5) and sell price (wp). The tables come from game.json (Rules); the functions are pure.
-// testdata/client_vectors.json holds the client's own answers, and the tests replay them.
+// data/testdata/client_vectors.json holds the client's own answers, and the tests replay them.
 package item
 
 import (

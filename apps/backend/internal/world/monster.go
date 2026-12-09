@@ -107,7 +107,7 @@ func (z *zone) idle(m *monster, now int64, dt float64) {
 // wind-up dodges the hit.
 func (z *zone) chase(m *monster, now int64, dt float64) {
 	p := z.players[m.target]
-	if p == nil || !p.alive() || math.Hypot(m.x-m.homeX, m.y-m.homeY) > m.def.Leash {
+	if p == nil || !p.alive() || math.Hypot(m.x-m.homeX, m.y-m.homeY) > m.def.Leash || z.inTown(p.x, p.y) {
 		m.dropTarget()
 		return
 	}
@@ -138,7 +138,7 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 
 func (z *zone) walk(m *monster, tx, ty, dist float64) {
 	x, y, d, moved := movement.Toward(z.def, m.x, m.y, tx, ty, dist)
-	if !moved {
+	if !moved || (z.inTown(x, y) && !z.inTown(m.x, m.y)) { // towns are safe: monsters stop at the edge
 		return
 	}
 	m.x, m.y, m.moved, m.moving = x, y, true, true
@@ -154,9 +154,14 @@ func (z *zone) randomPoint(a gamedata.SpawnArea) (float64, float64) {
 	for range 30 {
 		ang, d := z.w.deps.Rand.Float64()*2*math.Pi, math.Sqrt(z.w.deps.Rand.Float64())*r
 		x, y := movement.Round2(cx+math.Cos(ang)*d), movement.Round2(cy+math.Sin(ang)*d)
-		if !z.def.Blocked(x, y) {
+		if !z.def.Blocked(x, y) && !z.inTown(x, y) {
 			return x, y
 		}
+	}
+	// Unlucky rolls (or an area mostly inside a town, as two of Eldoria's are): take the first allowed
+	// tile of the area instead of its centre, so a monster never appears in town.
+	if x, y, ok := z.def.FirstOpenTile(a, func(x, y float64) bool { return !z.inTown(x, y) }); ok {
+		return x, y
 	}
 	return cx, cy
 }
