@@ -83,6 +83,7 @@ type Character struct {
 	Rep                 []byte // JSON map[faction]points
 	Asc                 []byte // JSON ascension state
 	Life                []byte // JSON life state (professions, energy, food)
+	Souls               []byte // JSON worn souls and slot levels
 	PvpKills            int64  // open PvP record
 	PvpDeaths           int64
 	Honor               int64
@@ -101,9 +102,13 @@ func (in *Input) UnmarshalJSON(b []byte) error {
 		*plain
 		ID   json.RawMessage `json:"id"`
 		Slot json.RawMessage `json:"slot"`
+		N    json.RawMessage `json:"n"` // a number, or "max" (soulup)
 	}{plain: (*plain)(in)}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
+	}
+	if json.Unmarshal(aux.N, &in.N) != nil && string(aux.N) == `"max"` {
+		in.N = nMax
 	}
 	if in.T == "eco" {
 		in.Raw = slices.Clone(b)

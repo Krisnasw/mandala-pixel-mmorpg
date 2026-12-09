@@ -209,6 +209,7 @@ type Data struct {
 	Items       *item.Rules            `json:"items"`
 	Skills      *skill.Rules           `json:"skills"`
 	Abilities   *skill.AbilityRules    `json:"abilities"`
+	Souls       *item.SoulRules        `json:"souls"`
 	Life        *profession.Rules      `json:"life"` // professions, cooking, workshop, forge
 	Quests      *quest.Rules           `json:"quests"`
 	Objects     map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)

@@ -135,7 +135,7 @@ func (w *World) useSkill(p *Player, in Input) {
 		} else {
 			p.res -= ab.Cost
 		}
-		p.cdReady[ab.ID] = now + int64(ab.CdMs*(1-p.fx.cdr()))
+		p.cdReady[ab.ID] = now + int64(ab.CdMs*(1-p.cdr()))
 		if base.Kind == "ult" {
 			p.ult = 0
 			w.send(p.conn, map[string]any{"t": "ult", "v": 0})
@@ -687,7 +687,7 @@ func (w *World) procs(p *Player, on, skillID string, tid int64, now int64) {
 			continue
 		}
 		p.res -= cost
-		p.cdReady[a.ID] = now + int64(a.CdMs*(1-p.fx.cdr()))
+		p.cdReady[a.ID] = now + int64(a.CdMs*(1-p.cdr()))
 		w.fire(p, &pendingCast{ab: *a, mul: mul, el: a.El, tid: tid}, now)
 	}
 }

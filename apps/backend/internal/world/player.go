@@ -77,6 +77,7 @@ type Player struct {
 	rep           map[string]int // faction reputation
 	asc           ascState
 	life          lifeState
+	souls         soulState
 	buffs         []profession.Buff // stat effects of the dishes being eaten
 	ult           float64           // ultimate gauge, 0..UltMax; not saved
 	disc          []string          // attuned waypoints
@@ -103,9 +104,10 @@ func (p *Player) progress() entities.CharacterProgress {
 	rep, _ := json.Marshal(p.rep)
 	asc, _ := json.Marshal(p.asc)
 	life, _ := json.Marshal(p.life)
+	souls, _ := json.Marshal(p.souls)
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
-		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life,
+		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life, Souls: souls,
 		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor, HonorSpent: p.pvp.HonorSpent,
 		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost}
 }
@@ -137,6 +139,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 			*f = r.Round(stat, *f+v)
 		}
 	}
+	p.applySouls(d)
 	p.applyAsc(d)
 	p.applyFood() // after the path bonus: dishes add flat amounts on top
 	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
@@ -187,6 +190,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)
+	w.loadSouls(p, ch.Souls)
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full

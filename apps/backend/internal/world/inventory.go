@@ -57,7 +57,7 @@ func (w *World) sendStats(p *Player) {
 func (w *World) sendInv(p *Player) {
 	now := w.nowMs()
 	w.send(p.conn, map[string]any{"t": "inv", "inv": p.bag.Inv, "eq": p.bag.Eq, "gold": p.char.Gold,
-		"ap": p.ap, "pcd": max(0, p.potionReadyAt-now), "mcd": max(0, p.manaReadyAt-now)})
+		"ap": p.ap, "gear": p.gear(), "pcd": max(0, p.potionReadyAt-now), "mcd": max(0, p.manaReadyAt-now)})
 }
 
 func (w *World) refuse(p *Player, err error) {
@@ -99,6 +99,8 @@ func (w *World) inventoryOp(p *Player, in Input) {
 		if err = r.Unequip(&p.bag, in.Slot); err == nil {
 			statsChanged = true
 		}
+	case "soul", "unsoul", "soulup", "soulmerge":
+		err = w.soulOp(p, in)
 	case "use":
 		err = w.usePotion(p, in.UID)
 	case "tinker":

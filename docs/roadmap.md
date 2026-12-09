@@ -24,6 +24,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   `dot × the caster's higher attack` per second per stack (the backend's own). Mana regen and rage decay rates are the backend's own.
 - Quest `boss` objectives only count when you land the kill. The hidden cache reward is
   the backend's own. Faction shops are closed.
+- Souls: worn souls and slot levels are saved (column `souls`); main stats and Cooldown Reduction apply, the other sub-stats (pen, effHit, tenacity, bossDmg, block, healRecv, area, acc, critRes) and the class set effects do not yet. No source drops souls yet: they come from Endless Rift floors and dismantling, which are not implemented.
 - Life (professions, cooking, workshop, forge): only `prof`, `energy` and `food` are stored (column `life`); the rest of the
   client's life object (home, garden, season, cosmetics, activity) is sent as defaults and not implemented. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order
   of random rolls (rarity, then picks, then values) and flat food buffs applied after gear and the ascension path are the

@@ -16,7 +16,7 @@ const VECTORS = `${ROOT}apps/backend/data/testdata/client_vectors.json`;
 // Top-level declaration in the bundle's IIFE: a statement placed before it can see every top-level binding.
 // Rename here if a new build minifies these differently (check with grep on apps/client/site/app/app.js).
 const HOOK = "function I0(e){";
-const EXPOSE = "window.__ml={zone:(z)=>I0(z),te:()=>te,qr:()=>qr,fe:()=>fe,Ve:()=>Ve,up:(j,l,w)=>up(j,l,w),AC:(l)=>AC(l),G4:()=>G4,du:()=>du," +
+const EXPOSE = "window.__ml={souls:()=>JSON.parse(JSON.stringify({types:di,names:_p,tiers:Tp,maxLevel:Yu,essence:Qh,stats:Wb,statNames:SOe,caps:h_,main:f9,roll:g$,combineN:p_,combineUp:w9,dismantle:Gde,setMin:b9,setStep:k9,setRadius:OOe,setFair:COe,setIcdMs:BOe,setNames:IOe,pvpMul:AOe,berserkerMs:DOe})),zone:(z)=>I0(z),te:()=>te,qr:()=>qr,fe:()=>fe,Ve:()=>Ve,up:(j,l,w)=>up(j,l,w),AC:(l)=>AC(l),G4:()=>G4,du:()=>du," +
   "items:()=>({list:Go,stats:Cm,aff:Yh,affRange:B5,rarMul:Pz,affCount:wT,slotMul:gle,affSlotMul:ple,round2:cBe," +
   "upMul:yle,divine:Tc,setFrom:Wz,maxIlvl:Oz,slots:$r,loot:H5,goldMul:x3,scrollChance:TT,potions:xT,potionCdMs:vl," +
   "rageFromPotion:Iz,bagSize:Bd,sets:fle,merchantRange:Dz,essenceChance:_T," +
@@ -188,7 +188,7 @@ const COLLECT = `(() => {
 
   const life = ml.life();
   const abilities = { ...ml.abilityRules(), awakenKinds: ml.awakenKinds(), combos: ml.combos(), auras: ml.auras(), awakenCost: ml.awakenCost, list: ml.abilities(), statuses: ml.statuses() };
-  return { worldBosses: ml.worldBosses(), dungeons: ml.dungeons(), maxLevel, blocking, expNext, jobs, auto: ml.autoDefaults(), monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, skills, quests, abilities, life, vectors, failed };
+  return { worldBosses: ml.worldBosses(), dungeons: ml.dungeons(), maxLevel, blocking, expNext, jobs, auto: ml.autoDefaults(), monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, skills, quests, abilities, life, souls: ml.souls(), vectors, failed };
 })()`;
 
 const profile = mkdtempSync(join(tmpdir(), "mythlore-data-"));

@@ -155,6 +155,9 @@ type Item struct {
 	Qty  int     `json:"qty"`
 	Set  string  `json:"set,omitempty"`
 	Bd   int     `json:"bd,omitempty"` // bound: equipped items become bound
+	St   int     `json:"st,omitempty"` // soul tier (1..3)
+	Ss   []Affix `json:"ss,omitempty"` // soul sub-stat rolls
+	Sl   int     `json:"sl,omitempty"` // soul slot level, set only on a soul shown as worn
 }
 
 // plain is a non-equipment item (potion, stone, scroll...).
