@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -19,24 +18,6 @@ type constRand float64
 func (c constRand) Float64() float64     { return float64(c) }
 func (c constRand) Int64N(n int64) int64 { return 0 }
 
-// testClock is a clock the test moves while the world's save goroutines read it.
-type testClock struct {
-	mu sync.Mutex
-	t  time.Time
-}
-
-func (c *testClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.t
-}
-
-func (c *testClock) Add(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.t = c.t.Add(d)
-}
-
 // give puts items in the player's bag.
 func give(t *testing.T, w *World, p *Player, base string, qty int) {
 	t.Helper()
@@ -49,7 +30,7 @@ func give(t *testing.T, w *World, p *Player, base string, qty int) {
 func joinLife(t *testing.T, life string) (*World, *Player, *fakeConn, *testClock, *fakeProgress) {
 	t.Helper()
 	w, fp, c := setup(t)
-	now := &testClock{t: time.UnixMilli(1_000_000)}
+	now := &testClock{now: time.UnixMilli(1_000_000)}
 	w.deps.Now = now.Now
 	w.deps.Rand = constRand(0.99)
 	c.Life = []byte(life)
