@@ -42,7 +42,12 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   bounty streak, tag, status nerf). Duels, the arena, matches, queues, rankings, rating and the honour shop are not implemented
   (`pvp` ops other than `pmode` and `rank` are refused); no zone allows duels yet, so everything outside the Depths is safe.
   These are the backend's own choices:
-  - Dying to a player costs nothing (the client's text); `pvpDeathPenalty` is the one hook for a later loot-drop rule.
+  - Dying to a player in the Depths drops bag items (`pvpDeathPenalty`): each bag stack, whole, with chance 1/3
+    (`pvpDropChance`), never worn gear, gold, EXP or bound items (trade and mail refuse those too). This is the project's own
+    rule; the real game's is unknown. The client has no ground items, so the stacks go straight into the killer's bag (or the
+    party's loot pick, `looter`); a stack that does not fit whole stays with the victim. The receiver gets a `loot` message,
+    the victim a `sys` line listing what they lost, both get `inv`, and both bags are saved in one transaction (the trade
+    path). The client's "Dying to a player costs nothing" text was changed to say so (EN and ID, `src/` and `site/`).
   - Streak and bounty live in memory: they end on death, on leaving the Depths and on logout. Every kill counts toward the
     streak, even a weak or repeated victim. Ending a bounty pays 30 honour on top of the kill's, whatever the victim's level
     or the repeat window. Rating is not tracked: `pvprank` reports 1000. The `pvprank` list is empty.

@@ -191,14 +191,15 @@ func (w *World) settleTrade(t *trade) error {
 		w.sendInv(o)
 		w.sys(o, "", "Trade complete")
 	}
-	w.saveTrade(pa, pb)
+	w.savePair(pa, pb)
 	return nil
 }
 
-// saveTrade stores both sides of a finished trade together, so a crash keeps both bags or neither.
+// savePair stores two players together (a finished trade, loot taken on a PvP death), so a crash keeps
+// both bags or neither.
 // shortcut: if the transaction fails, both stay traded in memory and their next saves store them one
 // at a time, as before this was atomic; the store being down usually fails those too.
-func (w *World) saveTrade(pa, pb *Player) {
+func (w *World) savePair(pa, pb *Player) {
 	if w.deps.Trades == nil {
 		w.save(pa.char.ID, pa.progress())
 		w.save(pb.char.ID, pb.progress())

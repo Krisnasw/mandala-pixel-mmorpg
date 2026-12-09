@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/pvp"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
@@ -17,6 +19,9 @@ const (
 	bountyResendMs = 5_000 // shortcut: marks carry positions, so they are resent on a timer, not on every step
 	hostileStatus  = "hostile"
 	startRating    = 1000 // the backend's own: ratings come with duels and the arena, not built yet
+	// pvpDropChance is the chance each bag stack drops when its owner dies to a player in the Depths.
+	// shortcut: the project's own number, the real game's rule is unknown; tune it when it is known.
+	pvpDropChance = 1.0 / 3
 )
 
 var (
@@ -206,15 +211,66 @@ func (w *World) pvpKill(killer, victim *Player, now int64) {
 	if ended || started {
 		z.bountyAt = 0
 	}
-	w.pvpDeathPenalty(victim, killer)
+	if to := w.pvpDeathPenalty(victim, killer); to != nil {
+		w.savePair(victim, to) // the dropped stacks leave one bag and enter the other in one transaction
+		if to != killer {
+			w.save(killer.char.ID, killer.progress())
+		}
+		return
+	}
 	w.save(killer.char.ID, killer.progress())
 	w.save(victim.char.ID, victim.progress())
 }
 
-// pvpDeathPenalty is what dying to a player costs. Today nothing: "Dying to a player costs nothing" (the
-// client's text), so no EXP, gold or item is lost. A later rule that drops loot on death hooks in here
-// and nowhere else.
-func (w *World) pvpDeathPenalty(victim, killer *Player) {}
+// pvpDeathPenalty is what dying to a player costs: each bag stack the victim holds (not worn gear, not
+// gold, not bound items, which trade and mail refuse too) drops whole with chance pvpDropChance into the
+// bag of whoever the party's loot rule picks for the killer, since the client has no ground items. A
+// stack the receiver's bag cannot hold whole stays with the victim. It returns the receiver, nil when
+// nothing moved. The caller saves both bags together.
+func (w *World) pvpDeathPenalty(victim, killer *Player) *Player {
+	r := w.deps.Data.Items
+	to := w.looter(killer, w.partyNear(killer, victim.x, victim.y, partyShareRng))
+	toBag := to.bag.Clone()
+	var lost, got []item.Item
+	var gone []string
+	for _, it := range victim.bag.Inv {
+		if it.Bd != 0 || w.deps.Rand.Float64() >= pvpDropChance {
+			continue
+		}
+		trial := toBag.Clone()
+		added, short := r.Add(&trial, []item.Item{it}, newUID)
+		if short > 0 || len(added) == 0 {
+			continue // does not fit whole: the victim keeps it
+		}
+		toBag = trial
+		gone = append(gone, it.UID)
+		lost = append(lost, it)
+		got = append(got, added...)
+	}
+	if len(lost) == 0 {
+		return nil
+	}
+	for _, uid := range gone {
+		it, _ := victim.bag.Peek(uid)
+		_, _ = victim.bag.Take(uid, it.Qty)
+	}
+	to.bag = toBag
+	names := make([]string, len(lost))
+	for i, it := range lost {
+		names[i] = it.Base
+		if d := r.Def(it.Base); d != nil {
+			names[i] = d.Name
+		}
+		if it.Qty > 1 {
+			names[i] += fmt.Sprintf(" \u00d7%d", it.Qty)
+		}
+	}
+	w.sys(victim, "", "You lost: "+strings.Join(names, ", ")+".")
+	w.send(to.conn, map[string]any{"t": "loot", "gold": 0, "items": got})
+	w.sendInv(victim)
+	w.sendInv(to)
+	return to
+}
 
 func (w *World) zoneSys(z *zone, text string) {
 	for _, o := range z.players {

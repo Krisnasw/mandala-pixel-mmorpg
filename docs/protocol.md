@@ -71,7 +71,7 @@ Other types the client sends (`comp`, …) are ignored until implemented.
 | `snap` | see below | Every 50 ms. |
 | `stats` | `level, stats, exp, next` | After a level-up or a gear change. |
 | `inv` | `inv, eq, gold, ap, pcd, mcd` | The whole bag (`[Item]`), equipment (`{slot: Item}`), gold, appearance (follows the equipped weapon) and potion cooldowns left in ms. |
-| `loot` | `gold, items` | What a kill gave (auto-collected into the bag). |
+| `loot` | `gold, items` | What a kill gave (auto-collected into the bag); also the stacks a player who killed another in the Depths takes from the victim's bag (`gold` 0). |
 | `build` | `build` | Learned skills after `learn`/`respec` (`{skills: {id: rank}, runes}`). |
 | `disc` | `list` | Attuned waypoints (`wp:<zone>`), sent when you first stand by a waykeeper. |
 | `life` | `life` | The client's whole life object. The server owns `prof` (`{mining, herbalism, fishing, smithing: {lv, xp}}`, level 1–50), `energy` (`{n, day}`, day = UTC day number) and `food` (`{kind: {t, until}}`); every other sub-object (home, season, cosmetics...) is the client's default, unsaved. Sent on join and after every change. |

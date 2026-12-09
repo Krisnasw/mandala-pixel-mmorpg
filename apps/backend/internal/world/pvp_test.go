@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/pvp"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
@@ -78,7 +79,7 @@ func TestPvpKillInTheDepths(t *testing.T) {
 		t.Fatalf("both are tagged and the victim is not hostile: tags %d %d", a.tagUntil, b.tagUntil)
 	}
 	if b.char.Exp != exp || b.char.Gold != gold || len(b.bag.Inv) != bag {
-		t.Fatal("dying to a player costs nothing")
+		t.Fatal("dying to a player costs no EXP or gold, and an empty bag drops nothing")
 	}
 	w.saves.Wait()
 	if s := fp.saves[a.char.ID]; s.PvpKills != 1 || s.Honor != 10 {
@@ -442,4 +443,90 @@ func TestPvpDamageOverTimeIsHalvedAndCredited(t *testing.T) {
 	if b.hp < hp {
 		t.Fatalf("no damage over time in the sanctuary: %v -> %v", hp, b.hp)
 	}
+}
+
+// seqRand rolls the given values in turn, then 0.999 (every chance fails).
+type seqRand struct{ v []float64 }
+
+func (r *seqRand) Float64() float64 {
+	if len(r.v) == 0 {
+		return 0.999
+	}
+	x := r.v[0]
+	r.v = r.v[1:]
+	return x
+}
+func (r *seqRand) Int64N(n int64) int64 { return 0 }
+
+func sword(bound int) item.Item {
+	return item.Item{Base: "greatsword", Ilvl: 1, Aff: []item.Affix{}, Qty: 1, Bd: bound}
+}
+
+func TestPvpDeathDropsBagStacksToTheKiller(t *testing.T) {
+	w, fp, a, b, ca, cb := pvpPair(t)
+	ft := &fakeTrader{progress: fp}
+	w.deps.Trades = ft
+	w.mu.Lock()
+	a.bag, b.bag = item.NewBag(), item.NewBag()
+	r := w.deps.Data.Items
+	r.Add(&b.bag, []item.Item{{Base: "hp_potion", Qty: 5}, sword(0), sword(1), sword(0), {Base: "mana_potion", Qty: 2}}, newUID)
+	worn := item.Item{Base: "longsword", Ilvl: 1, Aff: []item.Affix{}, Qty: 1, Bd: 1}
+	b.bag.Eq["weapon"] = worn
+	b.char.Gold, b.char.Exp = 700, 55
+	// rolls in bag order: potion drops, free sword stays, bound sword is never rolled, last sword drops, mp potion stays
+	w.deps.Rand = &seqRand{[]float64{0.1, 0.5, 0.2, 0.9}}
+	w.pvpKill(a, b, clock0)
+	w.mu.Unlock()
+	w.saves.Wait()
+
+	if got := bases(a.bag.Inv); len(got) != 2 || got[0] != "hp_potion" || got[1] != "greatsword" {
+		t.Fatalf("killer bag: %v", got)
+	}
+	if got := bases(b.bag.Inv); len(got) != 3 || got[0] != "greatsword" || got[1] != "greatsword" || got[2] != "mana_potion" || b.bag.Inv[1].Bd == 0 {
+		t.Fatalf("victim keeps the unrolled, the bound and the unlucky stacks: %v", got)
+	}
+	if b.bag.Eq["weapon"].Base != "longsword" || b.char.Gold != 700 || b.char.Exp != 55 {
+		t.Fatal("worn gear, gold and EXP are untouched")
+	}
+	if loot := ca.last("loot"); loot == nil || len(loot["items"].([]any)) != 2 {
+		t.Fatalf("the killer is told with a loot message: %v", loot)
+	}
+	if cb.last("inv") == nil || ca.last("inv") == nil {
+		t.Fatal("both bags are resent")
+	}
+	if len(ft.settled) != 1 || len(ft.settled[0][0].Progress.Inventory) == 0 || len(ft.settled[0][1].Progress.Inventory) == 0 {
+		t.Fatalf("both bags are saved in one transaction: %d", len(ft.settled))
+	}
+	if sys := cb.last("sys"); sys == nil {
+		t.Fatal("the victim is told what was lost")
+	}
+}
+
+func TestPvpDeathFullBagKeepsItems(t *testing.T) {
+	w, _, a, b, _, cb := pvpPair(t)
+	w.mu.Lock()
+	r := w.deps.Data.Items
+	a.bag = item.NewBag()
+	for range r.BagSize {
+		r.Add(&a.bag, []item.Item{sword(0)}, newUID)
+	}
+	b.bag = item.NewBag()
+	r.Add(&b.bag, []item.Item{{Base: "hp_potion", Qty: 5}}, newUID)
+	w.deps.Rand = lowRand{}
+	to := w.pvpDeathPenalty(b, a)
+	w.mu.Unlock()
+	if to != nil || len(b.bag.Inv) != 1 || len(a.bag.Inv) != r.BagSize {
+		t.Fatalf("a stack that does not fit stays with the victim: %v", to)
+	}
+	if cb.last("sys") != nil {
+		t.Fatal("nothing was lost, nothing is said")
+	}
+}
+
+func bases(inv []item.Item) []string {
+	out := []string{}
+	for _, it := range inv {
+		out = append(out, it.Base)
+	}
+	return out
 }
