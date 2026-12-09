@@ -44,6 +44,11 @@ func (w *World) async(call func(ctx context.Context) func()) {
 	if w.deps.Social == nil {
 		return
 	}
+	w.offLock(call)
+}
+
+// offLock runs call on its own goroutine with a deadline; the func it returns (if any) runs under the lock.
+func (w *World) offLock(call func(ctx context.Context) func()) {
 	w.saves.Add(1)
 	go func() {
 		defer w.saves.Done()

@@ -62,6 +62,7 @@ type Player struct {
 	party      int64   // party id, 0 when solo
 	allyTarget int64   // the party member an "ally" skill was aimed at
 	trade      *trade
+	marketBusy bool            // a market action of this player is in flight; one at a time
 	friends    []int64         // accepted friends, from the last list
 	mail       []entities.Mail // the last mailbox page
 	combo      int             // combo steps done
@@ -284,6 +285,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.ascOp(p, in)
 	case "life":
 		w.lifeOp(p, in)
+	case "eco":
+		w.ecoOp(p, in)
 	case "aura":
 		w.setAura(p, in.Key)
 	case "use":
