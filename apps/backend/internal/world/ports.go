@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	guildbank "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/guildbank"
 	tradeuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
@@ -40,6 +41,11 @@ type socialStore interface {
 // trader commits both sides of a finished trade in one transaction (the trade usecase).
 type trader interface {
 	Settle(ctx context.Context, a, b tradeuc.Side) error
+}
+
+// guildBanker commits a guild economy change with the character who paid for it (the guildbank usecase).
+type guildBanker interface {
+	Commit(ctx context.Context, c guildbank.Change) error
 }
 
 // mailer commits a letter's attachments together with the character's progress (the mail usecase).
@@ -161,6 +167,8 @@ type Input struct {
 	Yes  bool   `json:"yes"`
 
 	// "guild"
+	B        string          `json:"b"`    // build: the building
+	Line     string          `json:"line"` // gbuy: the shop line
 	Tag      string          `json:"tag"`
 	Emblem   json.RawMessage `json:"emblem"`
 	Desc     string          `json:"desc"`

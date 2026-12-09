@@ -72,6 +72,7 @@ func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 	if drop.Gold == 0 && len(drop.Items) == 0 {
 		return
 	}
+	drop.Gold = int64(float64(drop.Gold) * w.guildMul(p, "treasury"))
 	p.char.Gold += drop.Gold
 	added, lost := r.Add(&p.bag, drop.Items, newUID)
 	if added == nil {
@@ -161,6 +162,9 @@ func (w *World) usePotion(p *Player, uid string) error {
 	}
 	if _, _, dish := w.deps.Data.Life.Dish(it.Base); dish {
 		return w.eat(p, uid)
+	}
+	if it.Base == w.deps.Data.Guild.Banner.Item {
+		return w.raiseBanner(p, uid)
 	}
 	now := w.nowMs()
 	cd := w.deps.Data.Items.PotionCdMs

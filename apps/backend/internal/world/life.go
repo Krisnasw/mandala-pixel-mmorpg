@@ -31,6 +31,7 @@ type lifeState struct {
 		Day int64 `json:"day"`
 		WB  int   `json:"wb"` // world boss rewards taken that day
 	} `json:"rw"`
+	GP gpState `json:"gp"` // Guild Points (guildeco.go)
 }
 
 const (
@@ -54,6 +55,7 @@ var (
 func (w *World) loadLife(p *Player, raw []byte) {
 	l := lifeState{}
 	l.Energy.N = profession.EnergyMax // the client's default when nothing was spent
+	l.GP = newGP()
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &l)
 	}
@@ -81,6 +83,9 @@ func (w *World) loadLife(p *Player, raw []byte) {
 		}
 	}
 	l.Food = food
+	if l.GP.B == nil {
+		l.GP.B = map[string]int{}
+	}
 	p.life = l
 	p.refreshFood(rules, now)
 }
@@ -108,7 +113,7 @@ func (w *World) sendLife(p *Player) {
 	if json.Unmarshal(w.deps.Data.Life.Empty, &out) != nil {
 		return
 	}
-	out["prof"], out["energy"], out["food"] = p.life.Prof, p.life.Energy, p.life.Food
+	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
 		rw["day"], rw["wb"] = p.life.RW.Day, p.life.RW.WB
 	}

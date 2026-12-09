@@ -12,17 +12,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/guildbank"
 )
 
 // Guilds are all loaded at start and the world is their authority; every change is written through
 // an ordered queue, so writes land in the order they happened and never block the lock.
-// shortcut: no guild levels, points, bank, buildings, tiers or shop yet (level 1, capacity 20);
-// add them with guild progression.
+// The guild economy (bank, buildings, tier, level, Guild Points, shop) is in guildeco.go.
 
 const (
 	guildCreateCost  = 1000 // the client's GUILD_CREATE_COST
 	guildCreateLevel = 5    // GUILD_CREATE_LEVEL
-	guildCapacity    = 20   // the backend's own until guild levels exist
 	guildApplyMax    = 3    // GUILD_APPLY_MAX
 	guildDescMax     = 160  // GUILD_DESC_MAX
 	guildMotdMax     = 200  // GUILD_MOTD_MAX
@@ -69,8 +68,11 @@ type guildMember struct {
 
 type guild struct {
 	entities.Guild
-	members []*guildMember // join order
-	apps    []*guildMember
+	members   []*guildMember // join order
+	apps      []*guildMember
+	buildings map[string]int // building -> level
+	log       []guildLogLine // newest first
+	unsaved   int64          // guild EXP gained since the last write
 }
 
 func (g *guild) member(id int64) *guildMember {
@@ -91,6 +93,8 @@ type guildStore interface {
 	RemoveGuildMember(ctx context.Context, characterID int64) error
 	AddGuildApp(ctx context.Context, a entities.GuildMember) error
 	RemoveGuildApp(ctx context.Context, guildID, characterID int64) error
+	GuildLogs(ctx context.Context, perGuild int) ([]entities.GuildLog, error)
+	SaveGuildEconomy(ctx context.Context, g entities.Guild) error
 }
 
 // writeQueue runs store writes one at a time, in order, off the world lock.
@@ -151,11 +155,22 @@ func (w *World) LoadGuilds(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	logs, err := w.deps.Guilds.GuildLogs(ctx, guildbank.LogKeep)
+	if err != nil {
+		return err
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, e := range gs {
-		w.guilds[e.ID] = &guild{Guild: e}
+		g := &guild{Guild: e}
+		w.fitGuild(g)
+		w.guilds[e.ID] = g
 		w.guildSeq = max(w.guildSeq, e.ID)
+	}
+	for _, l := range logs { // oldest first, so each guild's newest line ends up first
+		if g := w.guilds[l.GuildID]; g != nil {
+			g.log = append([]guildLogLine{{l.Text, l.At}}, g.log...)
+		}
 	}
 	for _, m := range ms {
 		if g := w.guilds[m.GuildID]; g != nil {
@@ -230,7 +245,7 @@ func (w *World) guildDo(p *Player, in Input) error {
 			return errNoInvite
 		case g != nil:
 			return errInGuild
-		case len(t.members) >= guildCapacity:
+		case len(t.members) >= w.guildCap(t):
 			return errGuildFull
 		}
 		w.joinGuild(t, p, now)
@@ -253,7 +268,7 @@ func (w *World) guildDo(p *Player, in Input) error {
 			return errNoPlayer
 		case w.guildOf(o) != nil:
 			return errInGuild
-		case len(g.members) >= guildCapacity:
+		case len(g.members) >= w.guildCap(g):
 			return errGuildFull
 		}
 		w.guildInvites[o.char.ID] = invite{party: g.ID, from: p.char.ID, until: w.nowMs() + guildInviteMs}
@@ -273,7 +288,7 @@ func (w *World) guildDo(p *Player, in Input) error {
 			w.sendGuild(g)
 			return nil
 		}
-		if len(g.members) >= guildCapacity {
+		if len(g.members) >= w.guildCap(g) {
 			return errGuildFull
 		}
 		if w.guildOfChar[a.id] != 0 { // joined another guild meanwhile
@@ -347,6 +362,21 @@ func (w *World) guildDo(p *Player, in Input) error {
 			return nil
 		}
 		w.removeMember(g, p.char.ID)
+	case "deposit":
+		return w.guildDeposit(p, g, me, in.Gold)
+	case "build":
+		if err := can(permInvite); err != nil { // the client's can(rank, "motd")
+			return err
+		}
+		return w.guildBuild(p, g, me, in.B)
+	case "tier":
+		return w.guildTierUp(p, g, me)
+	case "checkin":
+		return w.guildCheckin(p, g)
+	case "donate":
+		return w.guildDonate(p, g, me)
+	case "gbuy":
+		return w.guildShopBuy(p, in.Line, in.Qty)
 	case "disband":
 		if err := can(rankLeader); err != nil {
 			return err
@@ -407,7 +437,8 @@ func (w *World) createGuild(p *Player, in Input, now time.Time) error {
 	}
 	w.guildSeq++
 	raw, _ := json.Marshal(em)
-	g := &guild{Guild: entities.Guild{ID: w.guildSeq, Name: name, Tag: tag, Emblem: raw, CreatedAt: now}}
+	g := &guild{Guild: entities.Guild{ID: w.guildSeq, Name: name, Tag: tag, Emblem: raw, CreatedAt: now, Tier: 1, Level: 1}}
+	w.fitGuild(g)
 	if err := setRecruit(g, in); err != nil {
 		w.guildSeq--
 		return err
@@ -437,7 +468,7 @@ func (w *World) guildApply(p *Player, id int64, now time.Time) error {
 		return errInGuild
 	case p.char.Level < g.MinLevel:
 		return errGuildMinLevel
-	case len(g.members) >= guildCapacity:
+	case len(g.members) >= w.guildCap(g):
 		return errGuildFull
 	case g.Recruit == "auto":
 		w.joinGuild(g, p, now)
@@ -473,11 +504,13 @@ func (w *World) addMember(g *guild, m *guildMember) {
 	g.members = append(g.members, m)
 	w.guildOfChar[m.id] = g.ID
 	w.persistMember(g, m)
+	w.refreshStats(m.id)
 }
 
 func (w *World) removeMember(g *guild, id int64) {
 	g.members = slices.DeleteFunc(g.members, func(m *guildMember) bool { return m.id == id })
 	delete(w.guildOfChar, id)
+	w.refreshStats(id)
 	w.persist("guild remove", func(ctx context.Context) error { return w.deps.Guilds.RemoveGuildMember(ctx, id) })
 	if o := w.players[id]; o != nil {
 		w.send(o.conn, map[string]any{"t": "guild", "guild": nil, "rank": nil})
@@ -494,6 +527,7 @@ func (w *World) disband(g *guild) {
 	delete(w.guilds, g.ID)
 	for _, m := range g.members {
 		delete(w.guildOfChar, m.id)
+		w.refreshStats(m.id)
 		if o := w.players[m.id]; o != nil {
 			w.send(o.conn, map[string]any{"t": "guild", "guild": nil, "rank": nil})
 			w.sys(o, "", g.Name+" was disbanded")
@@ -522,7 +556,7 @@ func (w *World) playerByName(name string) *Player {
 	return nil
 }
 
-// guildView is the client's hud.guild. Bank, buildings, goals and the log are empty until they exist.
+// guildView is the client's hud.guild. Goals are empty until weekly goals exist.
 func (w *World) guildView(g *guild, rank int) map[string]any {
 	members := make([]map[string]any, 0, len(g.members))
 	for _, m := range g.members {
@@ -539,11 +573,14 @@ func (w *World) guildView(g *guild, rank int) map[string]any {
 			apps = append(apps, map[string]any{"id": a.id, "name": a.name, "level": a.level, "at": a.at.UnixMilli()})
 		}
 	}
+	log := make([]map[string]any, 0, len(g.log))
+	for _, l := range g.log {
+		log = append(log, map[string]any{"text": l.text, "at": l.at.UnixMilli()})
+	}
 	return map[string]any{"id": g.ID, "name": g.Name, "tag": g.Tag, "emblem": g.Emblem, "desc": g.Desc,
 		"recruit": g.Recruit, "minLevel": g.MinLevel, "motd": g.Motd, "members": members, "apps": apps,
-		"capacity": guildCapacity, "level": 1, "exp": 0, "next": 0, "points": 0, "tier": 1, "bank": 0,
-		"buildings": map[string]int{"barracks": 0, "treasury": 0, "weaponry": 0, "kitchen": 0, "fortress": 0},
-		"goals":     []any{}, "log": []any{}}
+		"capacity": w.guildCap(g), "level": g.Level, "exp": g.Exp, "next": w.guildNext(g), "points": w.guildPoints(g),
+		"tier": g.Tier, "bank": g.Bank, "buildings": g.buildings, "goals": []any{}, "log": log}
 }
 
 // sendGuild sends the guild to its online members, each with their rank.
@@ -562,7 +599,7 @@ func (w *World) sendGuildDir(p *Player) {
 	for _, g := range w.guilds {
 		rows = append(rows, map[string]any{"id": g.ID, "name": g.Name, "tag": g.Tag, "emblem": g.Emblem,
 			"desc": g.Desc, "recruit": g.Recruit, "minLevel": g.MinLevel, "members": len(g.members),
-			"capacity": guildCapacity, "level": 1, "gpWeek": 0})
+			"capacity": w.guildCap(g), "level": g.Level, "gpWeek": 0})
 		if slices.ContainsFunc(g.apps, func(a *guildMember) bool { return a.id == p.char.ID }) {
 			applied = append(applied, g.ID)
 		}
