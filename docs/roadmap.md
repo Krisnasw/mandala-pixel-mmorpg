@@ -9,7 +9,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 | **M1** | Monsters from the client's spawn tables (wander, aggro, chase, leash, wind-up attacks, respawn), basic attack with walk-into-range, damage and crits, player death and revive, EXP, levels with the client's stat table. | Done |
 | **M2** | Items: inventory, equipment (stats from gear), gold, loot drops, potions, shop. Starter kit: class weapon worn, 3 health potions. Later: upgrades, dismantle, sets bonuses, Divine items, sigils, souls, the market. | Done |
 | **M3** | All zones: portals and zone changes, towns, NPCs and dialogue, quests and the tutorial chain. Done: portals between all 58 zones (level gates), waykeeper attunement and travel, recall, safe towns, quests (all 547 from the client: talk, visit, kill, loot objectives; rewards, reputation, class trials raising the stage). | Done |
-| **M4** | Skill book (learn, talents, reset); casting skills (cost, cooldowns, cast times, rank and evolution scaling, areas, cones, chains, splash, heals, taunt); mana regen and rage; auto-hunt (client-side, level 3). Still to come: status effects (stun, burn, buffs…), movement skills, runes, fusions, ultimates. | In progress |
+| **M4** | Skill book (learn, talents, reset); casting skills (cost, cooldowns, cast times, rank and evolution scaling, areas, cones, chains, splash, heals, taunt); status effects (stun, root, slow, damage over time, weaken, armour breaks, guard, fortify, might, haste, regeneration); mana regen and rage; auto-hunt (client-side, level 3). Still to come: shields and the rarer statuses, movement skills, runes, fusions, ultimates. | In progress |
 | **M5** | Social: parties, guilds, trade, market, mail, friends; dungeons, world bosses, PvP. | |
 
 ## Current limits
@@ -17,9 +17,10 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 - Damage formula is the backend's own (`atk × mul × ±10% × 100/(100+def)`, crits from `crit`/`critDmg`); the
   real game's formula is unknown. Monster wind-up events and status effects are not sent.
 - Attacking walks straight toward the target with wall sliding, no pathfinding.
-- Skills deal damage and heal, but their status effects (stun, root, burn, buffs, debuffs), displacement and
-  movement (dashes, blinks) are not applied; lingering fields hit once when placed; heals land on the caster
-  (no parties). Mana regen and rage decay rates are the backend's own.
+- Skills deal damage, heal and apply the common statuses; shields (barrier, mana shield), control without a
+  stat (silence, taunted, fear), displacement and movement skills (dashes, blinks) are not applied; lingering
+  fields hit once when placed; heals and ally buffs land on the caster (no parties). Damage over time is
+  `dot × the caster's higher attack` per second per stack (the backend's own). Mana regen and rage decay rates are the backend's own.
 - Quest objectives that need later systems never progress yet: `clear` (dungeons), and `boss` only counts
   when you land the kill. Gathering has no profession levels (tier-1 nodes only); the hidden cache reward is
   the backend's own. Faction shops are closed.

@@ -24,12 +24,12 @@ func (w *World) welcome(p *Player) map[string]any {
 func (p *Player) remote() map[string]any {
 	return map[string]any{"id": p.char.ID, "name": p.char.Name, "job": p.char.Job, "level": p.char.Level,
 		"stage": p.char.Stage, "ap": rawJSON(p.char.Appearance), "x": p.x, "y": p.y, "d": p.dir,
-		"hp": math.Ceil(p.hp), "mhp": p.stats.MaxHP, "st": []any{}}
+		"hp": math.Ceil(p.hp), "mhp": p.stats.MaxHP, "st": p.fx.bits()}
 }
 
 func (m *monster) remote() map[string]any {
 	return map[string]any{"id": m.id, "mt": m.def.ID, "name": m.def.Name, "level": m.def.Level,
-		"x": m.x, "y": m.y, "d": m.dir, "hp": m.hp, "mhp": m.def.HP, "st": []any{}}
+		"x": m.x, "y": m.y, "d": m.dir, "hp": m.hp, "mhp": m.def.HP, "st": m.fx.bits()}
 }
 
 // broadcast sends each player its snapshot: newly visible entities (add), gone ones (rm), movement (mv),
@@ -41,7 +41,7 @@ func (z *zone) broadcast(now int64) {
 			mv = append(mv, []any{p.char.ID, p.x, p.y, p.dir, 1})
 		}
 		if p.hpDirty {
-			hp = append(hp, []any{p.char.ID, math.Ceil(p.hp), p.stats.MaxHP, []any{}})
+			hp = append(hp, []any{p.char.ID, math.Ceil(p.hp), p.stats.MaxHP, p.fx.bits()})
 		}
 	}
 	for _, m := range z.monsters {
@@ -49,7 +49,7 @@ func (z *zone) broadcast(now int64) {
 			mv = append(mv, []any{m.id, m.x, m.y, m.dir, b2i(m.moving)})
 		}
 		if m.hpDirty && m.visible {
-			hp = append(hp, []any{m.id, m.hp, m.def.HP, []any{}})
+			hp = append(hp, []any{m.id, m.hp, m.def.HP, m.fx.bits()})
 		}
 	}
 	for _, p := range z.players {
@@ -96,7 +96,7 @@ func (z *zone) snapFor(p *Player, now int64, mv, hp [][]any) map[string]any {
 	if !p.alive() {
 		deadMs = max(1, p.deadUntil-now)
 	}
-	me := map[string]any{"st": []any{}, "dead": deadMs, "hp": math.Ceil(p.hp), "res": p.res, "exp": p.char.Exp,
+	me := map[string]any{"st": p.fx.mine(now), "dead": deadMs, "hp": math.Ceil(p.hp), "res": p.res, "exp": p.char.Exp,
 		"tgt": p.target, "atk": b2i(p.attacking)}
 	if p.xpGain > 0 {
 		me["xp"], p.xpGain = p.xpGain, 0

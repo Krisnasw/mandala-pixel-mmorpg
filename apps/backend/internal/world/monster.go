@@ -47,6 +47,7 @@ type monster struct {
 	visible          bool
 	moved, moving    bool
 	hpDirty          bool
+	fx               effects
 }
 
 func (m *monster) alive() bool { return m.state != dead }
@@ -63,11 +64,18 @@ func (z *zone) spawn(m *monster) {
 	m.wanderX, m.wanderY = m.x, m.y
 	m.hp, m.state, m.target, m.visible = m.def.HP, idle, 0, true
 	m.windupUntil, m.nextAttack = 0, 0
+	m.fx = effects{}
 	m.moved, m.hpDirty = true, true // viewers that never saw it die get its new place and full HP
 }
 
 func (z *zone) tickMonster(m *monster, now int64, dt float64) {
 	m.moving = false
+	if m.alive() {
+		z.tickMonsterEffects(m, now)
+		if m.fx.stunned() {
+			return
+		}
+	}
 	switch m.state {
 	case dead:
 		if m.visible && now >= m.hideAt {
@@ -121,8 +129,8 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 		}
 		m.windupUntil, m.nextAttack = 0, now+int64(m.def.IntervalMs)
 		if dist <= reach+reachSlack {
-			hit := combat.Roll(combat.Attack{Atk: m.def.Atk, Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
-				p.stats.Def, z.w.deps.Rand)
+			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul(), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
+				p.stats.Def*p.fx.defMul(), z.w.deps.Rand)
 			z.event(m.id, evAttack, p.char.ID)
 			z.damage(p.char.ID, hit, m.id)
 			z.hurtPlayer(p, hit.Amount, now)
@@ -132,7 +140,7 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 			m.windupUntil = now + int64(atk.WindupMs)
 		}
 	default:
-		z.walk(m, p.x, p.y, m.def.Speed*dt)
+		z.walk(m, p.x, p.y, m.def.Speed*dt*m.fx.moveMul())
 	}
 }
 

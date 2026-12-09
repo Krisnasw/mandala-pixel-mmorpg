@@ -63,7 +63,7 @@ func (w *World) useSkill(p *Player, in Input) {
 			return errNotYet // shortcut: runes, fusions and ultimates come with their own milestone
 		case base.Job != "" && base.Job != p.char.Job:
 			return errWrongClass
-		case !p.alive():
+		case !p.alive() || p.fx.stunned():
 			return errSkillNotReady
 		}
 		rank := skill.Rank(base, p.build, p.char.Level, max(1, p.char.Stage))
@@ -180,6 +180,14 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 	}
 	if ab.Heal > 0 || (ab.Field != nil && ab.Field.Heal > 0) { // shortcut: no parties yet, so heals land on the caster
 		w.healSelf(p, ab, mul)
+	}
+	w.applyStatuses(p, ab.Status, hitIDs, ex, ey, now)
+	if ab.Field != nil && len(ab.Field.Status) > 0 { // shortcut: a field's statuses land once on what stands in it
+		var in []int64
+		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
+			in = append(in, m.id)
+		}
+		w.applyStatuses(p, ab.Field.Status, in, ex, ey, now)
 	}
 	if ab.Taunt {
 		for _, m := range z.monstersNear(p.x, p.y, ab.Radius, 0) {
@@ -309,8 +317,8 @@ func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, mul float64, now in
 		if !m.alive() {
 			return
 		}
-		hit := combat.Roll(combat.Attack{Atk: atk, Mul: h.Mul * mul, CritPct: p.stats.Crit + h.CritAdd, CritDmg: p.stats.CritDmg},
-			m.def.Def, z.w.deps.Rand)
+		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul(), Mul: h.Mul * mul, CritPct: p.stats.Crit + h.CritAdd, CritDmg: p.stats.CritDmg},
+			m.def.Def*m.fx.defMul(), z.w.deps.Rand)
 		z.damage(m.id, hit, p.char.ID)
 		z.hurtMonster(m, p, hit.Amount, now)
 	}

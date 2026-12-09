@@ -96,6 +96,7 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 	if p.attacking {
 		z.attack(p, now, dt)
 	}
+	z.w.tickPlayerEffects(p, now, dt)
 	z.w.tickCast(p, now)
 	p.regen(now, dt)
 	z.w.regenResource(p, now, dt)
@@ -126,9 +127,9 @@ func (z *zone) attack(p *Player, now int64, dt float64) {
 	if now < p.nextSwing {
 		return
 	}
-	p.nextSwing, p.lastCombat = now+int64(p.stats.AtkIntervalMs), now
-	hit := combat.Roll(combat.Attack{Atk: p.stats.Atk, Mul: 1, CritPct: p.stats.Crit, CritDmg: p.stats.CritDmg},
-		m.def.Def, z.w.deps.Rand)
+	p.nextSwing, p.lastCombat = now+int64(p.stats.AtkIntervalMs*p.fx.intervalMul()), now
+	hit := combat.Roll(combat.Attack{Atk: p.stats.Atk * p.fx.atkMul(), Mul: 1, CritPct: p.stats.Crit, CritDmg: p.stats.CritDmg},
+		m.def.Def*m.fx.defMul(), z.w.deps.Rand)
 	z.event(p.char.ID, evAttack, m.id)
 	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHit)
 	z.damage(m.id, hit, p.char.ID)
@@ -159,7 +160,7 @@ func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
 	if p.hp > 0 {
 		return
 	}
-	p.hp, p.deadUntil, p.attacking, p.cast = 0, now+autoReviveMs, false, nil
+	p.hp, p.deadUntil, p.attacking, p.cast, p.fx = 0, now+autoReviveMs, false, nil, effects{}
 	z.forget(p.char.ID)
 }
 

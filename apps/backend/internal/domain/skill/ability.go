@@ -8,25 +8,26 @@ import (
 // Ability is one castable skill as the client defines it (its vc/ABILITIES list), reduced to the fields
 // the server applies. Status effects, displacement and visual fields are the client's business for now.
 type Ability struct {
-	ID       string  `json:"id"`
-	Kind     string  `json:"kind"` // skill, rune, fusion, ult
-	Job      string  `json:"job"`
-	Cost     float64 `json:"cost"`
-	CostAll  bool    `json:"costAll"`
-	CdMs     float64 `json:"cdMs"`
-	CastMs   float64 `json:"castMs"`
-	Range    float64 `json:"range"`
-	Target   string  `json:"target"` // enemy, self, ally, deadAlly
-	Hit      *Hit    `json:"hit"`
-	Heal     float64 `json:"heal"`
-	HealOn   string  `json:"healOn"`
-	HealSelf bool    `json:"healSelf"`
-	HpScale  bool    `json:"hpScale"`
-	Field    *Field  `json:"field"`
-	Radius   float64 `json:"radius"`
-	Taunt    bool    `json:"taunt"`
-	Move     string  `json:"move"`
-	Dist     float64 `json:"dist"`
+	ID       string        `json:"id"`
+	Kind     string        `json:"kind"` // skill, rune, fusion, ult
+	Job      string        `json:"job"`
+	Cost     float64       `json:"cost"`
+	CostAll  bool          `json:"costAll"`
+	CdMs     float64       `json:"cdMs"`
+	CastMs   float64       `json:"castMs"`
+	Range    float64       `json:"range"`
+	Target   string        `json:"target"` // enemy, self, ally, deadAlly
+	Hit      *Hit          `json:"hit"`
+	Heal     float64       `json:"heal"`
+	HealOn   string        `json:"healOn"`
+	HealSelf bool          `json:"healSelf"`
+	HpScale  bool          `json:"hpScale"`
+	Field    *Field        `json:"field"`
+	Radius   float64       `json:"radius"`
+	Taunt    bool          `json:"taunt"`
+	Move     string        `json:"move"`
+	Dist     float64       `json:"dist"`
+	Status   []StatusApply `json:"status"`
 	Grant    *struct {
 		Level int `json:"level"`
 		Stage int `json:"stage"`
@@ -50,10 +51,40 @@ type Hit struct {
 }
 
 type Field struct {
-	R    float64 `json:"r"`
-	Ms   float64 `json:"ms"`
-	Hit  *Hit    `json:"hit"`
-	Heal float64 `json:"heal"`
+	Status []StatusApply `json:"status"`
+	R      float64       `json:"r"`
+	Ms     float64       `json:"ms"`
+	Hit    *Hit          `json:"hit"`
+	Heal   float64       `json:"heal"`
+}
+
+// StatusApply is one status a skill puts on its targets or its caster.
+type StatusApply struct {
+	ID     string   `json:"id"`
+	On     string   `json:"on"` // enemy, self, ally, allies
+	Ms     float64  `json:"ms"` // overrides the status's own duration
+	Stacks int      `json:"stacks"`
+	Chance float64  `json:"chance"` // percent; 0 = always
+	Near   float64  `json:"near"`   // only enemies within this of the effect centre
+	Pow    *float64 `json:"pow"`
+	DurMul float64  `json:"durMul"`
+}
+
+// StatusDef is one status as the client defines it (its Fn list); the index is its wire id.
+type StatusDef struct {
+	ID          string   `json:"id"`
+	Debuff      bool     `json:"debuff"`
+	Ms          float64  `json:"ms"`
+	MaxStacks   int      `json:"maxStacks"`
+	Dot         float64  `json:"dot"`     // share of the source's attack per second, per stack
+	MoveMul     *float64 `json:"moveMul"` // 0 roots
+	Stun        bool     `json:"stun"`
+	AtkMul      float64  `json:"atkMul"`
+	IntervalMul float64  `json:"intervalMul"`
+	DefMul      float64  `json:"defMul"`
+	Cat         string   `json:"cat"` // control, break, boost, ...
+	Pow         float64  `json:"pow"`
+	NoBoss      bool     `json:"noBoss"`
 }
 
 // Mod is an evolution's effect per rank (the client's E7e cases the server applies).
@@ -65,22 +96,28 @@ type Mod struct {
 
 // AbilityRules is the ability list plus the combat constants that go with it.
 type AbilityRules struct {
-	RankScale       float64   `json:"rankScale"`       // BC: +12% per skill rank above 1
-	GcdMs           float64   `json:"gcdMs"`           // dW
-	RagePerHit      float64   `json:"ragePerHit"`      // lPe
-	RagePerHitTaken float64   `json:"ragePerHitTaken"` // uPe
-	CombatTimeoutMs float64   `json:"combatTimeoutMs"` // U8
-	ClericHeal      []float64 `json:"clericHeal"`      // iW: cleric heal factor per stage band
-	StageLevels     []int     `json:"stageLevels"`     // Am: level each stage band starts at
-	List            []Ability `json:"list"`
+	RankScale       float64     `json:"rankScale"`       // BC: +12% per skill rank above 1
+	GcdMs           float64     `json:"gcdMs"`           // dW
+	RagePerHit      float64     `json:"ragePerHit"`      // lPe
+	RagePerHitTaken float64     `json:"ragePerHitTaken"` // uPe
+	CombatTimeoutMs float64     `json:"combatTimeoutMs"` // U8
+	ClericHeal      []float64   `json:"clericHeal"`      // iW: cleric heal factor per stage band
+	StageLevels     []int       `json:"stageLevels"`     // Am: level each stage band starts at
+	List            []Ability   `json:"list"`
+	Statuses        []StatusDef `json:"statuses"`
 
-	byID  map[string]*Ability
-	index map[string]int // position in the client's list: the id it sends in events
+	statusIndex map[string]int
+	byID        map[string]*Ability
+	index       map[string]int // position in the client's list: the id it sends in events
 }
 
 func (r *AbilityRules) Init() error {
 	if len(r.List) == 0 || r.RankScale == 0 {
 		return fmt.Errorf("ability rules: missing tables")
+	}
+	r.statusIndex = map[string]int{}
+	for i, st := range r.Statuses {
+		r.statusIndex[st.ID] = i
 	}
 	r.byID, r.index = map[string]*Ability{}, map[string]int{}
 	for i := range r.List {
@@ -90,7 +127,16 @@ func (r *AbilityRules) Init() error {
 }
 
 func (r *AbilityRules) Get(id string) *Ability { return r.byID[id] }
-func (r *AbilityRules) Index(id string) int    { return r.index[id] }
+
+// Status returns a status's wire index and definition.
+func (r *AbilityRules) Status(id string) (int, *StatusDef) {
+	i, ok := r.statusIndex[id]
+	if !ok {
+		return -1, nil
+	}
+	return i, &r.Statuses[i]
+}
+func (r *AbilityRules) Index(id string) int { return r.index[id] }
 
 func jsRound(v float64) float64 { return math.Floor(v + 0.5) }
 

@@ -53,6 +53,7 @@ type Player struct {
 	nodeCd   map[string]int64 // gathered node regrowth ends (ms)
 	gcdUntil int64
 	cast     *pendingCast
+	fx       effects
 	quests   quest.State
 	rep      map[string]int // faction reputation
 	disc     []string       // attuned waypoints
@@ -142,7 +143,8 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	}
 	z, x, y := w.entryPoint(ch)
 	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
-		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{}}
+		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
+		fx: effects{}}
 	w.loadQuests(p)
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
@@ -226,7 +228,11 @@ func (w *World) move(p *Player, in Input) {
 	}
 	p.dir = movement.Facing(float64(dx), float64(dy))
 	p.attacking = false // walking away cancels the attack and its approach
-	if x, y := movement.Step(p.zone.def, p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul); x != p.x || y != p.y {
+	if p.fx.stunned() {
+		return
+	}
+	// The client predicts with stats.moveMul × its status moveMul (its h3 call): match it.
+	if x, y := movement.Step(p.zone.def, p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul*p.fx.moveMul()); x != p.x || y != p.y {
 		p.x, p.y, p.moved = x, y, true
 	}
 }
