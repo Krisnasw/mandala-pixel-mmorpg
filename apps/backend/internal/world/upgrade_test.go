@@ -3,6 +3,7 @@ package world
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 )
@@ -213,7 +214,7 @@ func TestDailyStoneOncePerDay(t *testing.T) {
 	if lastNo(conn) != errDailyTaken.Error() || p.bag.CountBase("upgrade_stone") != item.DailyStones {
 		t.Fatalf("second take: %q", lastNo(conn))
 	}
-	clock.now = clock.now.AddDate(0, 0, 1)
+	clock.Add(24 * time.Hour)
 	w.inventoryOp(p, Input{Op: "dailystone"})
 	if p.bag.CountBase("upgrade_stone") != 2*item.DailyStones {
 		t.Fatal("a new day gives again")
