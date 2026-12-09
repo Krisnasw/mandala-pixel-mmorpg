@@ -1,6 +1,6 @@
 // Local MYTH LORE server: serves the cloned client from site/ and proxies every
-// /api/* request and the /ws websocket to the live backend, so the local client
-// runs against the real servers (accounts, characters, world).
+// /api/* request and the /ws websocket to UPSTREAM: a local backend by default, so
+// testing never touches real accounts unless UPSTREAM is set to production.
 import http from "node:http";
 import https from "node:https";
 import { readFile, stat } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { extname, join, normalize } from "node:path";
 
 const ROOT = "site";
 const PORT = Number(process.env.PORT || 8080);
-const UPSTREAM = process.env.UPSTREAM || "https://playmythlore.com";
+const UPSTREAM = process.env.UPSTREAM || "http://localhost:8081";
 const up = new URL(UPSTREAM);
 const transport = up.protocol === "https:" ? https : http;
 

@@ -7,7 +7,22 @@ Zero-dependency Node HTTP server.
 | Env var | Default | Meaning |
 |---------|---------|---------|
 | `PORT` | `8080` | Local listen port. |
-| `UPSTREAM` | `https://playmythlore.com` | Backend base URL for `/api/*` and `/ws`. `http:` and `https:` both work. |
+| `UPSTREAM` | `http://localhost:8081` | Backend base URL for `/api/*` and `/ws`. `http:` and `https:` both work. |
+
+## Dev backend (`scripts/dev-backend.mjs`)
+
+Zero-dependency, in-memory stand-in for the game API on `BACKEND_PORT` (default `8081`): register/login, account,
+settings, character list/create/delete. Data is lost on restart.
+
+`/ws` runs a minimal game world: one shared town (Eldoria), server-side movement with the client's own step and
+collision rules, other players visible, zone chat. Not implemented: monsters, combat, skills, items, quests, NPC
+dialogue, zone changes, parties/guilds/trade. Unknown messages are ignored; an invalid session gets a `kick`.
+
+- Collision comes from `scripts/data/maps.json`, generated from the client's map generator by
+  `node scripts/extract-map.mjs [zone ...]` (needs `server.mjs` on `:8080` and chromium). Regenerate it when
+  `site/app/app.js` changes.
+- `node scripts/smoke-play.mjs [baseUrl] [shot.png]` (chromium) registers, creates a character, enters the world,
+  walks, checks a second player sees the move and receives chat, and fails on any page error.
 
 Request routing:
 
@@ -21,11 +36,13 @@ Request routing:
 
 | Environment | Client | Backend |
 |-------------|--------|---------|
-| Local | `node server.mjs` | `UPSTREAM` (production by default) |
-| Local + local backend | `UPSTREAM=http://localhost:<port> node server.mjs` | your backend |
+| Local | `node scripts/dev-backend.mjs` + `node server.mjs` | dev backend on `http://localhost:8081` |
+| Local + other backend | `UPSTREAM=http://localhost:<port> node server.mjs` | your backend |
+| Local against production | `UPSTREAM=https://playmythlore.com node server.mjs` | production |
 | Production | https://playmythlore.com | same origin |
 
-> Default `UPSTREAM` is production: actions you take locally (create/delete characters, settings) are real.
+> Default `UPSTREAM` is a local backend; with no backend on `:8081`, `/api/*` returns `502`. With `UPSTREAM` set to
+> production, actions you take locally (create/delete characters, settings) are real.
 
 ## Deployment
 
