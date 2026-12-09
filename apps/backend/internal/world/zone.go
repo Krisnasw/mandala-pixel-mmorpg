@@ -129,13 +129,14 @@ func (z *zone) attack(p *Player, now int64, dt float64) {
 		return
 	}
 	p.nextSwing, p.lastCombat = now+int64(p.stats.AtkIntervalMs*p.fx.intervalMul()), now
-	hit := combat.Roll(combat.Attack{Atk: p.stats.Atk * p.fx.atkMul() * m.fx.takeMul(), Mul: 1,
+	hit := combat.Roll(combat.Attack{Atk: p.stats.Atk * p.fx.atkMul() * m.fx.takeMul(""), Mul: 1,
 		CritPct: p.stats.Crit + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
 		m.def.Def*m.fx.defMul(), z.w.deps.Rand)
 	z.event(p.char.ID, evAttack, m.id)
 	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHit)
 	z.damage(m.id, hit, p.char.ID)
 	z.hurtMonster(m, p, hit.Amount, now)
+	z.w.afterHit(p, m, hit.Amount, now)
 	z.w.procs(p, "attack", "", m.id, now)
 }
 

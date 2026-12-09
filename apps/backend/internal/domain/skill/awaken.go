@@ -68,7 +68,6 @@ func orV(v, d float64) float64 {
 }
 
 // Awaken mirrors the client's IR: the awakened form of an (already evolved) skill.
-// shortcut: litany's cleanse-all is not applied (no cleanse yet).
 func (r *AbilityRules) Awaken(e Ability) Ability {
 	t := e
 	cloneHit := func() *Hit { h := *e.Hit; return &h }
@@ -77,6 +76,7 @@ func (r *AbilityRules) Awaken(e Ability) Ability {
 		t.Status = append(boostStatuses(e.Status, 0.1, 0, 1), StatusApply{ID: "barrier", On: "allies", DurMul: 0.8})
 		t.Barrier = 0.4
 	case "litany":
+		t.Special = "cleanseAll"
 		t.Radius = math.Round(orV(e.Radius, 200) * 1.2)
 	case "radiance":
 		f := *e.Field

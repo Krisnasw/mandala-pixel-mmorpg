@@ -222,12 +222,12 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 					share = splashMulDef
 				}
 			}
-			z.skillHit(p, m, ab.Hit, mul*share, now)
+			z.skillHit(p, m, ab.Hit, hitElement(ab), mul*share, now)
 		}
 	}
 	if ab.Field != nil && ab.Field.Hit != nil { // shortcut: a lingering field hits once, when placed
 		for _, m := range z.monstersNear(ex, ey, ab.Field.R, 0) {
-			z.skillHit(p, m, ab.Field.Hit, mul, now)
+			z.skillHit(p, m, ab.Field.Hit, hitElement(ab), mul, now)
 		}
 	}
 	if ab.Heal > 0 || (ab.Field != nil && ab.Field.Heal > 0) { // shortcut: no parties yet, so heals land on the caster
@@ -235,6 +235,9 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 	}
 	w.applyStatuses(p, ab.Status, hitIDs, ex, ey, now)
 	w.grantBarrier(p, ab, mul)
+	if (ab.Special == "cleanse" || ab.Special == "cleanseAll") && p.fx.cleanse(-1) { // no parties: the caster
+		p.hpDirty = true
+	}
 	if ab.Disp != nil {
 		z.displace(p, ab.Disp, hitIDs, ex, ey)
 	}
@@ -366,7 +369,7 @@ func (z *zone) chain(first int64, n int) []*monster {
 	return out
 }
 
-func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, mul float64, now int64) {
+func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, el string, mul float64, now int64) {
 	if m == nil || !m.alive() {
 		return
 	}
@@ -381,11 +384,12 @@ func (z *zone) skillHit(p *Player, m *monster, h *skill.Hit, mul float64, now in
 		if !m.alive() {
 			return
 		}
-		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * m.fx.takeMul(), Mul: h.Mul * mul,
+		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * m.fx.takeMul(el), Mul: h.Mul * mul,
 			CritPct: p.stats.Crit + h.CritAdd + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
 			m.def.Def*m.fx.defMul(), z.w.deps.Rand)
 		z.damage(m.id, hit, p.char.ID)
 		z.hurtMonster(m, p, hit.Amount, now)
+		z.w.afterHit(p, m, hit.Amount, now)
 	}
 }
 

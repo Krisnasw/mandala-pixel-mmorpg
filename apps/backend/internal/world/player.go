@@ -48,22 +48,23 @@ type Player struct {
 	potionReadyAt int64 // health potion cooldown end (ms)
 	manaReadyAt   int64 // mana potion cooldown end (ms)
 
-	build    skill.Build
-	cdReady  map[string]int64 // skill cooldown ends (ms)
-	nodeCd   map[string]int64 // gathered node regrowth ends (ms)
-	gcdUntil int64
-	cast     *pendingCast
-	fx       effects
-	shield   float64 // barrier pool left
-	auraAt   int64   // next aura tick
-	combo    int     // combo steps done
-	comboAt  int64   // when the last combo step was cast
-	quests   quest.State
-	rep      map[string]int // faction reputation
-	asc      ascState
-	ult      float64  // ultimate gauge, 0..UltMax; not saved
-	disc     []string // attuned waypoints
-	onPortal bool     // standing on a portal tile (it fires once per step onto it)
+	build     skill.Build
+	cdReady   map[string]int64 // skill cooldown ends (ms)
+	nodeCd    map[string]int64 // gathered node regrowth ends (ms)
+	gcdUntil  int64
+	cast      *pendingCast
+	fx        effects
+	shield    float64 // barrier pool left
+	auraAt    int64   // next aura tick
+	cleanseAt int64   // next purity cleanse
+	combo     int     // combo steps done
+	comboAt   int64   // when the last combo step was cast
+	quests    quest.State
+	rep       map[string]int // faction reputation
+	asc       ascState
+	ult       float64  // ultimate gauge, 0..UltMax; not saved
+	disc      []string // attuned waypoints
+	onPortal  bool     // standing on a portal tile (it fires once per step onto it)
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }

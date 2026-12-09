@@ -16,6 +16,7 @@ type effect struct {
 	pow    float64
 	dps    float64 // damage per second per stack for damage over time, from the source's attack
 	aux    float64
+	el     string // elem_weak: the element it weakens to
 	src    int64
 	nextAt int64 // next damage-over-time tick
 }
@@ -26,7 +27,7 @@ type effects map[int]*effect
 const dotTickMs = 1000
 
 // add applies a status: refreshes its duration, adds stacks up to the maximum.
-func (e effects) add(idx int, d *skill.StatusDef, until int64, stacks int, pow, dps float64, src, now int64) {
+func (e effects) add(idx int, d *skill.StatusDef, until int64, stacks int, pow, dps float64, src, now int64) *effect {
 	cur := e[idx]
 	if cur == nil {
 		cur = &effect{def: d, nextAt: now + dotTickMs}
@@ -36,6 +37,7 @@ func (e effects) add(idx int, d *skill.StatusDef, until int64, stacks int, pow, 
 	cur.stacks = min(max(1, d.MaxStacks), cur.stacks+max(1, stacks))
 	cur.pow, cur.src = pow, src
 	cur.dps = max(cur.dps, dps)
+	return cur
 }
 
 // expire drops ended statuses; true when something changed.
@@ -101,11 +103,15 @@ func (e effects) atkMul() float64 {
 	return m
 }
 
-// takeMul is how much more (expose) or less (petrify) damage the entity takes.
-func (e effects) takeMul() float64 {
+// takeMul is how much more (expose, elemental weakness to el) or less (petrify) damage the entity takes.
+func (e effects) takeMul(el string) float64 {
 	m := 1.0
 	for _, f := range e {
 		switch f.def.ID {
+		case "elem_weak":
+			if el != "" && f.el == el {
+				m *= 1 + f.pow
+			}
 		case "expose":
 			m *= 1 + f.pow
 		case "petrify":
@@ -226,7 +232,10 @@ func (w *World) applyStatuses(p *Player, list []skill.StatusApply, hit []int64, 
 				if s.Chance > 0 && w.deps.Rand.Float64()*100 >= s.Chance {
 					continue
 				}
-				m.fx.add(idx, d, until, s.Stacks, pow, dps, p.char.ID, now)
+				f := m.fx.add(idx, d, until, s.Stacks, pow, dps, p.char.ID, now)
+				if d.ID == "elem_weak" && len(ab.Elements) > 0 { // elRandom, and the client's default
+					f.el = ab.Elements[min(len(ab.Elements)-1, int(w.deps.Rand.Float64()*float64(len(ab.Elements))))]
+				}
 				m.hpDirty = true
 				if d.Stun {
 					m.windupUntil = 0 // a stun interrupts the wind-up
@@ -281,5 +290,59 @@ func (w *World) tickPlayerEffects(p *Player, now int64, dt float64) {
 	if f := p.fx.byID("regen"); f != nil && p.hp < p.stats.MaxHP {
 		p.hp = math.Min(p.stats.MaxHP, p.hp+p.stats.MaxHP*f.pow*dt)
 		p.hpDirty = true
+	}
+}
+
+// cleanse lifts up to n harmful effects (all when n < 0), lowest status index first.
+func (e effects) cleanse(n int) bool {
+	ids := make([]int, 0, len(e))
+	for i, f := range e {
+		if f.def.Debuff {
+			ids = append(ids, i)
+		}
+	}
+	sort.Ints(ids)
+	if n >= 0 && len(ids) > n {
+		ids = ids[:n]
+	}
+	for _, i := range ids {
+		delete(e, i)
+	}
+	return len(ids) > 0
+}
+
+const (
+	maxDodge   = 40 // the client caps dodge at 40%
+	venomDot   = "poison"
+	leechQuick = 3 // quicken: +3% of damage dealt back as health (the client's fPe)
+)
+
+// hitElement is the element a skill's hits carry: its own (smite: light) or its rune's.
+func hitElement(ab *skill.Ability) string {
+	if ab.Elem != "" {
+		return ab.Elem
+	}
+	return ab.El
+}
+
+// afterHit applies what a landed hit carries: lifesteal (the lifesteal stat, quicken's leech) and venom
+// (a chance to poison).
+func (w *World) afterHit(p *Player, m *monster, dmg int, now int64) {
+	if dmg <= 0 || !p.alive() {
+		return
+	}
+	leech := p.stats.Lifesteal + p.fx.sum("leech", 100)
+	if p.fx.byID("quicken") != nil {
+		leech += leechQuick
+	}
+	if leech > 0 && p.hp < p.stats.MaxHP {
+		p.hp = math.Min(p.stats.MaxHP, p.hp+float64(dmg)*leech/100)
+		p.hpDirty = true
+	}
+	if v := p.fx.sum("venom", 1); v > 0 && m.alive() && w.deps.Rand.Float64() < v {
+		if i, d := w.deps.Data.Abilities.Status(venomDot); d != nil {
+			m.fx.add(i, d, now+int64(d.Ms), 1, 0, d.Dot*math.Max(p.stats.Atk, p.stats.Matk), p.char.ID, now)
+			m.hpDirty = true
+		}
 	}
 }

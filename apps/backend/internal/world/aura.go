@@ -33,7 +33,6 @@ func (w *World) setAura(p *Player, id string) {
 
 // tickAura refreshes the active aura once per aura tick: its party statuses on the holder (no parties
 // yet, so only the holder), its enemy statuses on monsters in range.
-// shortcut: the purity aura's cleanse and the elements aura's rotating element are not applied.
 func (w *World) tickAura(p *Player, now int64) {
 	au := w.deps.Data.Abilities.Auras
 	n := p.build.Skills[skill.AuraKey]
@@ -51,14 +50,26 @@ func (w *World) tickAura(p *Player, now int64) {
 			p.fx.add(i, d, until, 1, s.Pow, 0, p.char.ID, now)
 		}
 	}
+	if a.CleanseMs > 0 && now >= p.cleanseAt { // purity: one harmful effect lifted per period
+		p.cleanseAt = now + a.CleanseMs
+		p.fx.cleanse(1)
+	}
+	els := w.deps.Data.Abilities.Elements
 	for _, s := range a.Enemy {
 		i, d := w.deps.Data.Abilities.Status(s.ID)
 		if d == nil {
 			continue
 		}
+		el := ""
+		if a.Rotate && len(els) > 0 { // a different element every tick
+			el = els[int(now/au.TickMs)%len(els)]
+		}
 		for _, m := range p.zone.monsters {
 			if m.alive() && math.Hypot(m.x-p.x, m.y-p.y) <= au.Range+m.def.Radius {
-				m.fx.add(i, d, until, 1, s.Pow, 0, p.char.ID, now)
+				f := m.fx.add(i, d, until, 1, s.Pow, 0, p.char.ID, now)
+				if el != "" {
+					f.el = el
+				}
 				m.hpDirty = true
 			}
 		}

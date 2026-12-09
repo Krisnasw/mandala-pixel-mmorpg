@@ -67,8 +67,8 @@ func TestStatusModsMatchTheClient(t *testing.T) {
 	add("expose", 0.2, 1)
 	add("clarity", 0.8, 1)
 	near := func(a, b float64) bool { return a-b < 1e-9 && b-a < 1e-9 }
-	if !near(fx.atkMul(), 1.15*0.9) || !near(fx.defMul(), 1.2*0.8) || !near(fx.takeMul(), 1.2) || fx.cdr() != 0.5 {
-		t.Fatalf("atk %v def %v take %v cdr %v", fx.atkMul(), fx.defMul(), fx.takeMul(), fx.cdr())
+	if !near(fx.atkMul(), 1.15*0.9) || !near(fx.defMul(), 1.2*0.8) || !near(fx.takeMul(""), 1.2) || fx.cdr() != 0.5 {
+		t.Fatalf("atk %v def %v take %v cdr %v", fx.atkMul(), fx.defMul(), fx.takeMul(""), fx.cdr())
 	}
 }
 
@@ -155,5 +155,92 @@ func TestLoadoutsSaveAndRelearn(t *testing.T) {
 	w.Handle(p, Input{T: "asc", Op: "load", Slot2: 0})
 	if conn.last("no")["why"] != errBadLoadout.Error() {
 		t.Fatal("an empty slot can't be loaded")
+	}
+}
+
+// fixedRand rolls the same value every time: 0 makes every chance succeed, 0.999 every chance fail.
+type fixedRand struct{ v float64 }
+
+func (r fixedRand) Float64() float64     { return r.v }
+func (r fixedRand) Int64N(n int64) int64 { return int64(r.v * float64(n)) }
+
+func TestDodgeLifestealVenomAndElements(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job, c.Level = "assassin", 30
+	p := w.Join(&fakeConn{}, c)
+	m := fightSpot(t, w, p, 1)[0]
+	ab := w.deps.Data.Abilities
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := w.nowMs()
+
+	// dodge: a roll under the dodge chance misses
+	w.deps.Rand = fixedRand{0}
+	p.stats.Dodge = 10
+	hp := p.hp
+	m.state, m.target, m.windupUntil = chase, p.char.ID, now-1
+	m.x, m.y = p.x+10, p.y
+	p.zone.chase(m, now, 0.05)
+	if p.hp != hp {
+		t.Fatalf("a dodged blow does no damage: %v -> %v", hp, p.hp)
+	}
+
+	// lifesteal and venom ride on landed hits
+	p.hp, p.stats.Lifesteal = 10, 50
+	i, venom := ab.Status("venom")
+	p.fx.add(i, venom, now+5000, 1, 0.15, 0, p.char.ID, now)
+	w.afterHit(p, m, 20, now)
+	if p.hp != 20 || m.fx.byID("poison") == nil {
+		t.Fatalf("50%% lifesteal heals 10, venom poisons: hp %v poison %v", p.hp, m.fx.byID("poison"))
+	}
+
+	// elemental weakness: only the weakened element hits harder
+	j, weak := ab.Status("elem_weak")
+	m.fx.add(j, weak, now+5000, 1, 0.1, 0, p.char.ID, now).el = "fire"
+	if m.fx.takeMul("fire") != 1.1 || m.fx.takeMul("water") != 1 || m.fx.takeMul("") != 1 {
+		t.Fatalf("elem_weak: fire %v water %v", m.fx.takeMul("fire"), m.fx.takeMul("water"))
+	}
+
+	// cleanse lifts harmful effects only
+	k, poison := ab.Status("poison")
+	p.fx.add(k, poison, now+5000, 1, 0, 1, 0, now)
+	if !p.fx.cleanse(-1) || p.fx.byID("poison") != nil || p.fx.byID("venom") == nil {
+		t.Fatal("cleanse removes debuffs and keeps buffs")
+	}
+}
+
+func TestPurityAuraLiftsOneDebuffPerPeriod(t *testing.T) {
+	w, _, c := setup(t)
+	c.Job, c.Level = "cleric", 120
+	p := w.Join(&fakeConn{}, c)
+	w.mu.Lock()
+	p.char.Stage = 4 // the stage comes from finished trials on join
+	w.mu.Unlock()
+	w.Handle(p, Input{T: "aura", Key: "purity"})
+	if p.build.Skills[skill.AuraKey] == 0 {
+		t.Fatal("purity is on")
+	}
+	ab := w.deps.Data.Abilities
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := w.nowMs()
+	for _, id := range []string{"poison", "burn"} {
+		i, d := ab.Status(id)
+		p.fx.add(i, d, now+60000, 1, 0, 1, 0, now)
+	}
+	w.tickAura(p, now)
+	left := 0
+	for _, f := range p.fx {
+		if f.def.Debuff {
+			left++
+		}
+	}
+	if left != 1 {
+		t.Fatalf("one debuff lifted per period: %d left", left)
+	}
+	p.auraAt = 0
+	w.tickAura(p, now+1000)
+	if len(p.fx) == 0 {
+		t.Fatal("not again before the period ends")
 	}
 }

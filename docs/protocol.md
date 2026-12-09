@@ -85,7 +85,7 @@ Other types the client sends (`auto` is client-side, unlocked at level 3; `pvp`,
 | `mv` | `[[id, x, y, dir, moving]]` | Movement of others. `dir`: 0 down, 1 left, 2 right, 3 up. |
 | `hp` | `[[id, hp, mhp, st]]` | HP or status changes. `st` (also in `add`) is the status bitmask: a number while every index is below 32, else an array of 32-bit words. `hp <= 0` plays the death animation. |
 | `ev` | `[[id, kind, ...]]` | Events: `[id, 0, targetId]` attack swing, `[id, 1, ability, castMs, stage]` cast start, `[id, 3, level]` level-up, `[id, 4, ability, x, y, targetId, key, ...chainIds]` skill effect (`ability` = index in the client's ability list). |
-| `dm` | `[[target, amount, flags, source]]` | Damage numbers. `flags`: 1 crit, 2 miss, 4 heal, 32 absorbed by a shield (the amount is what got through). |
+| `dm` | `[[target, amount, flags, source]]` | Damage numbers. `flags`: 1 crit, 2 miss (a monster blow you dodged: your `dodge` stat plus evasion, at most 40%), 4 heal, 32 absorbed by a shield (the amount is what got through). |
 
 Monster ids start at `2^30`, so they never collide with character ids.
 

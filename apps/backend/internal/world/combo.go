@@ -39,7 +39,7 @@ func (w *World) advanceCombo(p *Player, id string, tid int64, now int64) {
 		atk = p.stats.Matk
 	}
 	for _, m := range z.monstersNear(cx, cy, x.R, 0) {
-		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * m.fx.takeMul(), Mul: x.Mul,
+		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * m.fx.takeMul(""), Mul: x.Mul,
 			CritPct: p.stats.Crit + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
 			m.def.Def*m.fx.defMul(), w.deps.Rand)
 		z.damage(m.id, hit, p.char.ID)

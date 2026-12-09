@@ -10,11 +10,13 @@ import (
 // the server applies. Status effects, displacement and visual fields are the client's business for now.
 type Ability struct {
 	ID            string        `json:"id"`
-	Kind          string        `json:"kind"`   // skill, rune, fusion, ult
-	El            string        `json:"el"`     // runes: element
-	Unlock        int           `json:"unlock"` // runes: rune level needed
-	Proc          *Proc         `json:"proc"`   // runes that fire on their own (not castable)
-	Els           []string      `json:"els"`    // fusions: the two rune elements
+	Kind          string        `json:"kind"`    // skill, rune, fusion, ult
+	El            string        `json:"el"`      // runes: element
+	Unlock        int           `json:"unlock"`  // runes: rune level needed
+	Proc          *Proc         `json:"proc"`    // runes that fire on their own (not castable)
+	Els           []string      `json:"els"`     // fusions: the two rune elements
+	Elem          string        `json:"elem"`    // a skill's own element (smite: light)
+	Special       string        `json:"special"` // cleanse, cleanseAll, ...
 	Job           string        `json:"job"`
 	Cost          float64       `json:"cost"`
 	CostAll       bool          `json:"costAll"`
@@ -87,15 +89,16 @@ type Field struct {
 
 // StatusApply is one status a skill puts on its targets or its caster.
 type StatusApply struct {
-	ID     string   `json:"id"`
-	On     string   `json:"on"` // enemy, self, ally, allies
-	Ms     float64  `json:"ms"` // overrides the status's own duration
-	Stacks int      `json:"stacks"`
-	Chance float64  `json:"chance"` // percent; 0 = always
-	Near   float64  `json:"near"`   // only enemies within this of the effect centre
-	Pow    *float64 `json:"pow"`
-	DurMul float64  `json:"durMul"`
-	Aux    float64  `json:"aux"`
+	ID       string   `json:"id"`
+	On       string   `json:"on"` // enemy, self, ally, allies
+	Ms       float64  `json:"ms"` // overrides the status's own duration
+	Stacks   int      `json:"stacks"`
+	Chance   float64  `json:"chance"` // percent; 0 = always
+	Near     float64  `json:"near"`   // only enemies within this of the effect centre
+	Pow      *float64 `json:"pow"`
+	DurMul   float64  `json:"durMul"`
+	Aux      float64  `json:"aux"`
+	ElRandom bool     `json:"elRandom"` // elem_weak: a random element
 }
 
 // StatusDef is one status as the client defines it (its Fn list); the index is its wire id.
@@ -138,6 +141,7 @@ type AbilityRules struct {
 	RuneShop        map[string]RuneOffer `json:"runeShop"`        // Tx
 	Asc             Asc                  `json:"asc"`
 	Auras           Auras                `json:"auras"`
+	Elements        []string             `json:"elements"` // BPe: the elements elemental weakness picks from
 	Combos          Combos               `json:"combos"`
 	AwakenKinds     map[string]string    `json:"awakenKinds"` // C7e: skills with their own awakening
 	AwakenCost      struct {
@@ -402,12 +406,14 @@ type Auras struct {
 }
 
 type Aura struct {
-	ID    string      `json:"id"`
-	Job   string      `json:"job"`
-	Level int         `json:"level"`
-	Stage int         `json:"stage"`
-	Party []AuraApply `json:"party"`
-	Enemy []AuraApply `json:"enemy"`
+	ID        string      `json:"id"`
+	Rotate    bool        `json:"rotate"`    // enemy statuses pick a new element each tick
+	CleanseMs int64       `json:"cleanseMs"` // purity: lift one harmful effect this often
+	Job       string      `json:"job"`
+	Level     int         `json:"level"`
+	Stage     int         `json:"stage"`
+	Party     []AuraApply `json:"party"`
+	Enemy     []AuraApply `json:"enemy"`
 }
 
 type AuraApply struct {

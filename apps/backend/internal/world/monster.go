@@ -133,9 +133,14 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 		}
 		m.windupUntil, m.nextAttack = 0, now+int64(m.def.IntervalMs)
 		if dist <= reach+reachSlack {
-			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul() * p.fx.takeMul(), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
+			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul() * p.fx.takeMul(""), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
 				p.stats.Def*p.fx.defMul(), z.w.deps.Rand)
 			z.event(m.id, evAttack, p.char.ID)
+			if z.w.deps.Rand.Float64()*100 < math.Min(maxDodge, p.stats.Dodge+p.fx.sum("evasion", 100)) {
+				hit = combat.Hit{Flags: combat.FlagMiss} // dodged: the client floats "miss"
+				z.damage(p.char.ID, hit, m.id)
+				return
+			}
 			var extra int
 			hit.Amount, extra = z.w.absorb(p, hit.Amount)
 			hit.Flags |= extra
