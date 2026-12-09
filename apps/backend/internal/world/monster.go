@@ -33,6 +33,7 @@ type monster struct {
 	def              *gamedata.Monster
 	area             gamedata.SpawnArea
 	stage            int // a dungeon run's stage + 1; 0 elsewhere
+	swings           int // attacks made: steps through a boss's pattern
 	x, y             float64
 	homeX, homeY     float64
 	dir              int
@@ -124,7 +125,7 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 		m.dropTarget()
 		return
 	}
-	atk := m.def.Pattern[0]
+	atk := m.def.AttackAt(float64(m.hp)/float64(max(1, m.def.HP)), m.swings)
 	reach := atk.Range + playerRadius
 	dist := math.Hypot(p.x-m.x, p.y-m.y)
 	switch {
@@ -133,6 +134,7 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 			return
 		}
 		m.windupUntil, m.nextAttack = 0, now+int64(m.def.IntervalMs)
+		m.swings++
 		if dist <= reach+reachSlack {
 			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul() * p.fx.takeMul(""), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
 				p.stats.Def*p.fx.defMul(), z.w.deps.Rand)

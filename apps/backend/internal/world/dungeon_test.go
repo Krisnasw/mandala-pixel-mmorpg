@@ -143,3 +143,37 @@ func TestDungeonPartyReadyAndReconnect(t *testing.T) {
 		t.Fatal("leave goes back out")
 	}
 }
+
+// A dungeon boss fights: it chases and swings through its phase pattern without crashing the tick.
+func TestDungeonBossFights(t *testing.T) {
+	w, clock, c := dungeonWorld(t)
+	conn := &fakeConn{}
+	p := atRuinsGate(t, w, conn, c)
+	w.Handle(p, Input{T: "dng", Op: "enter", Key: "ruins"})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := p.run
+	for range r.last() {
+		clearStage(w, p)
+	}
+	room := r.m.Rooms[w.deps.Data.Dungeons.BossRoom]
+	p.x, p.y = gamedata.TileCenter(room.CX), gamedata.TileCenter(room.CY)
+	p.hp = 1e9
+	w.tickDungeons(w.nowMs())
+	var boss *monster
+	for _, m := range r.z.monsters {
+		if m.alive() {
+			boss = m
+		}
+	}
+	boss.x, boss.y = p.x+20, p.y
+	boss.hp = boss.def.HP / 4 // a later phase
+	boss.state, boss.target = chase, p.char.ID
+	for range 200 {
+		clock.Add(50 * time.Millisecond)
+		r.z.tick(w.nowMs())
+	}
+	if boss.swings == 0 {
+		t.Fatal("the boss attacked")
+	}
+}

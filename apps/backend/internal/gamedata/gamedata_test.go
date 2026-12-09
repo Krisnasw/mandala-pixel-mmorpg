@@ -182,3 +182,20 @@ func TestDepthMonsterScaling(t *testing.T) {
 		t.Fatal("scaling must not change the shared definition")
 	}
 }
+
+// Every monster, bosses included (their attacks live in their phases), has an attack at any health.
+func TestEveryMonsterCanAttack(t *testing.T) {
+	d := load(t)
+	for id, m := range d.Monsters {
+		for _, hp := range []float64{1, 0.5, 0.1} {
+			for n := range 9 {
+				if a := m.AttackAt(hp, n); a.Range <= 0 || a.Mul < 0 {
+					t.Fatalf("%s at %.1f, swing %d: %+v", id, hp, n, a)
+				}
+			}
+		}
+	}
+	if b := d.Monsters["shadow_knight"]; b.AttackAt(1, 0).Name == "Strike" {
+		t.Fatal("a boss uses its phases")
+	}
+}

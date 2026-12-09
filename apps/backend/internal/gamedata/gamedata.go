@@ -72,6 +72,33 @@ type Attack struct {
 	Mul      float64 `json:"mul"`
 }
 
+// Boss is a boss's phases: each from a share of health down, with its own attack pattern.
+type Boss struct {
+	Phases []struct {
+		At      float64  `json:"at"`
+		Pattern []Attack `json:"pattern"`
+	} `json:"phases"`
+}
+
+// AttackAt mirrors the client's H3 (phaseAt) and pattern cycle: the n-th attack of the phase for this
+// share of health. Bosses keep their attacks in their phases; everyone else has one pattern.
+func (m *Monster) AttackAt(hpFrac float64, n int) Attack {
+	pat := m.Pattern
+	if m.Boss != nil && len(m.Boss.Phases) > 0 {
+		ph := 0
+		for i := 1; i < len(m.Boss.Phases); i++ {
+			if hpFrac <= m.Boss.Phases[i].At {
+				ph = i
+			}
+		}
+		pat = m.Boss.Phases[ph].Pattern
+	}
+	if len(pat) == 0 {
+		return Attack{Name: "Strike", WindupMs: 600, Range: 40, Mul: 1}
+	}
+	return pat[n%len(pat)]
+}
+
 type Monster struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
@@ -88,7 +115,7 @@ type Monster struct {
 	Radius     float64  `json:"radius"`
 	RespawnMs  int      `json:"respawnMs"`
 	Pattern    []Attack `json:"pattern"`
-	Boss       any      `json:"boss"`
+	Boss       *Boss    `json:"boss"`
 
 	// Drop and gold multipliers of a Depths monster (the client's DEPTH_MONSTER); 0 means 1.
 	DropMul, GoldMul float64 `json:"-"`
