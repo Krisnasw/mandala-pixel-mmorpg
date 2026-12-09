@@ -10,7 +10,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 | **M2** | Items: inventory, equipment (stats from gear), gold, loot drops, potions, shop. Starter kit: class weapon worn, 3 health potions. Later: upgrades, dismantle, sets bonuses, Divine items, sigils, souls, the market. | Done |
 | **M3** | All zones: portals and zone changes, towns, NPCs and dialogue, quests and the tutorial chain. Done: portals between all 58 zones (level gates), waykeeper attunement and travel, recall, safe towns, quests (all 547 from the client: talk, visit, kill, loot objectives; rewards, reputation, class trials raising the stage). | Done |
 | **M4** | Skill book (learn, talents, reset); casting skills (cost, cooldowns, cast times, rank and evolution scaling, areas, cones, chains, splash, heals, taunt); status effects; barriers and mana shield; movement skills and knockback; runes and fusions (buy at the rune merchant, slots, casting, rune XP and levels); mana regen and rage; auto-hunt (client-side, level 3). Ascension paths (stat bonus per milestone), ultimates (charge gauge), mastery and awakening. Auras, proc runes (attack and signature skill), and the client's status table (might, enfeeble, fortify, sunder, expose, focus, ferocity, swiftness, quicken, clarity, mana flow, thorns). Combos with finishers and their procs, skill loadouts. Dodge and evasion, lifesteal, venom, elemental weakness, cleanse (skills and the purity aura). | Done |
-| **M5** | Parties (invite, accept, leave, kick, promote, finder, party chat, loot modes; shared kill EXP and quest kills within 640 px; ally heals, ally and party statuses and auras reach members). Trade between two nearby players (both confirm, 5% fee on gold). Friends (requests, presence, where) and mail (gold and item attachments, postage) in Postgres. Guilds (found, finder, apply or invite, ranks, kick, transfer, disband, message of the day, guild chat), kept in Postgres. Market (list, search, buy, cancel, claims, history, average prices; 20% tax), kept in Postgres. Still to come: guild bank, buildings, tiers and shop; personal bank; dungeons, world bosses, PvP. | In progress |
+| **M5** | Parties (invite, accept, leave, kick, promote, finder, party chat, loot modes; shared kill EXP and quest kills within 640 px; ally heals, ally and party statuses and auras reach members). Trade between two nearby players (both confirm, 5% fee on gold). Friends (requests, presence, where) and mail (gold and item attachments, postage) in Postgres. Guilds (found, finder, apply or invite, ranks, kick, transfer, disband, message of the day, guild chat), kept in Postgres. Market (list, search, buy, cancel, claims, history, average prices; 20% tax), kept in Postgres. Open PvP in the Depths (modes, attacks and skills on players, honour, kill streak and bounty, entry prompt, tougher monsters; saved kills, deaths and honour). Still to come: guild bank, buildings, tiers and shop; personal bank; dungeons, world bosses; duels, arena, matches, rankings and the honour shop. | In progress |
 
 ## Current limits
 
@@ -35,3 +35,24 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   logged (their logout save already holds the attachments). A trade whose transaction fails stays done in
   memory and is saved one player at a time afterwards.
 - Every monster in a zone is visible to every player in it (no interest management).
+- Open PvP (the Depths) follows the client's rules (`oz`, `lz`, `iz`, PVP_DAMAGE, honour per kill, repeat window, weak victim,
+  bounty streak, tag, status nerf). Duels, the arena, matches, queues, rankings, rating and the honour shop are not implemented
+  (`pvp` ops other than `pmode` and `rank` are refused); no zone allows duels yet, so everything outside the Depths is safe.
+  These are the backend's own choices:
+  - Dying to a player costs nothing (the client's text); `pvpDeathPenalty` is the one hook for a later loot-drop rule.
+  - Streak and bounty live in memory: they end on death, on leaving the Depths and on logout. Every kill counts toward the
+    streak, even a weak or repeated victim. Ending a bounty pays 30 honour on top of the kill's, whatever the victim's level
+    or the repeat window. Rating is not tracked: `pvprank` reports 1000. The `pvprank` list is empty.
+  - Honour, kills and deaths count only for open PvP; logging out in a fight is not punished; the repeat window is in memory.
+  - The 3 s sanctuary leave shield and the 30 s sanctuary shield (`SANCTUARY_LEAVE_SHIELD_MS`, `SANCTUARY_SHIELD_EVERY_MS`) are
+    unused by the client, so they are not implemented; `shieldUntil` of `oz` is ported but never set.
+  - Players use the same damage roll as monsters (the victim's `def` for physical and magic alike), x0.6. Dodge, thorns, venom,
+    procs and auras do not apply to players; lifesteal and the ultimate gauge do. A chain skill does not jump from a player;
+    movement skills do not charge to a player; pushes and pulls never move a player; a player cannot be taunted.
+  - Auras' enemy statuses do not reach players. Damage over time on a player ticks each second per stack (like monsters)
+    and stops while the rules forbid the caster to hurt it (sanctuary, town, mode change).
+  - Leaving a Depths map, teleporting or recalling is refused for 10 s after a PvP hit, with the client's own "You cannot
+    leave while you are fighting another player".
+  - Monsters of a Depths map are built from the host region's with the client's DEPTH_MONSTER (hp x1.6, atk x1.35, level +3,
+    EXP x1.1, gold x1.1, drop chances x1.1); the Depths' own spawn tables, elites and boss come from `game.json` unchanged.
+  - The Depths' level gate is its host region's minimum level (the client's `Ene`); `depthask.level` is that level.

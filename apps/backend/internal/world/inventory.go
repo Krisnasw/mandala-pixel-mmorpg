@@ -65,10 +65,10 @@ func (w *World) refuse(p *Player, err error) {
 }
 
 // giveLoot rolls the kill's drop into the killer's bag and tells the client what it got.
-func (w *World) giveLoot(p *Player, level int, elite bool) {
+func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 	r := w.deps.Data.Items
 	job := w.deps.Data.Jobs[p.char.Job]
-	drop := r.Loot(w.deps.Rand, level, elite, p.char.Job, job != nil && job.Resource == "rage")
+	drop := r.Loot(w.deps.Rand, level, elite, p.char.Job, job != nil && job.Resource == "rage", rate, gold)
 	if drop.Gold == 0 && len(drop.Items) == 0 {
 		return
 	}

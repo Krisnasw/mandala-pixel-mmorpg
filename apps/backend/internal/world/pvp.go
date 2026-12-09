@@ -1,0 +1,304 @@
+package world
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/pvp"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
+)
+
+const (
+	bountyResendMs = 5_000 // shortcut: marks carry positions, so they are resent on a timer, not on every step
+	hostileStatus  = "hostile"
+	startRating    = 1000 // the backend's own: ratings come with duels and the arena, not built yet
+)
+
+var (
+	errNoRecallPvp = errors.New("You cannot recall in open PvP ground") // the client's own text
+	errNoLeavePvp  = errors.New("You cannot leave while you are fighting another player")
+	errNotThere    = errors.New("That player is not there")
+)
+
+// pvpState is the saved open-PvP record of a character.
+type pvpState struct {
+	Kills, Deaths, Honor int64
+}
+
+// mode is the player's PvP mode (prepared until the client says otherwise, as the client's iz).
+func (p *Player) mode() pvp.Mode { return pvp.CleanMode(string(p.pvpMode)) }
+
+// hostile is the client's isHostile: the "hostile" status is on.
+func (p *Player) hostile() bool { return p.fx.byID(hostileStatus) != nil }
+
+// fighter is the player as the client's oz reads it.
+func (w *World) fighter(p *Player) pvp.Fighter {
+	d := w.deps.Data
+	return pvp.Fighter{ID: p.char.ID, Party: p.party, Guild: w.guildOfChar[p.char.ID], TagUntil: p.tagUntil,
+		InTown: d.InTown(p.zone.def.ID, p.x, p.y), InSanctuary: d.InSanctuary(p.zone.def.ID, p.x, p.y)}
+}
+
+// pvpRule is the client's rB for a zone; no duel zone is known to the backend yet, so anything outside
+// the Depths is safe.
+func (w *World) pvpRule(z *zone) pvp.Rule { return pvp.RuleOf(z.def.Depth != nil, false) }
+
+// pvpBlock says why a may not attack v right now, "" when it may: the client's canAttack (oz and lz),
+// plus the checks the client makes by looking (same zone, both alive).
+func (w *World) pvpBlock(a, v *Player, now int64) string {
+	switch {
+	case a == v:
+		return "You cannot attack yourself"
+	case v.zone != a.zone || w.players[v.char.ID] != v:
+		return errNotThere.Error()
+	case !a.alive() || !v.alive():
+		return errNotThere.Error()
+	}
+	if why := pvp.Block(w.fighter(a), w.fighter(v), w.pvpRule(a.zone), now); why != "" {
+		return why
+	}
+	return pvp.ModeBlock(a.mode(), v.hostile())
+}
+
+// pvpDamage scales a hit against a player (the client's PVP_DAMAGE).
+func pvpDamage(amount int) int {
+	if amount <= 0 {
+		return amount
+	}
+	return max(1, int(math.Round(float64(amount)*pvp.DamageMul)))
+}
+
+// strike marks a landed hit between two players: both are tagged, and a hit on a player who was not
+// hostile makes the attacker hostile (predator mode is the only way to land one).
+func (w *World) strike(a, v *Player, now int64) {
+	a.tagUntil, v.tagUntil = now+pvp.TagMs, now+pvp.TagMs
+	a.lastCombat, v.lastCombat = now, now
+	if !v.hostile() {
+		w.makeHostile(a, now)
+	}
+}
+
+func (w *World) makeHostile(p *Player, now int64) {
+	if i, d := w.deps.Data.Abilities.Status(hostileStatus); d != nil {
+		p.fx.add(i, d, now+int64(d.Ms), 1, d.Pow, 0, p.char.ID, now)
+		p.hpDirty = true
+	}
+}
+
+// attackPlayer is a basic attack on a player: walks into range and swings like one on a monster, with
+// the same roll, scaled by the PvP damage factor.
+func (z *zone) attackPlayer(p, v *Player, now int64, dt float64) {
+	w := z.w
+	if why := w.pvpBlock(p, v, now); why != "" {
+		w.refuse(p, errors.New(why))
+		p.attacking = false
+		return
+	}
+	reach := p.stats.Range + reachSlack
+	if gap := math.Hypot(v.x-p.x, v.y-p.y) - playerRadius; gap > reach {
+		step := movement.Round2(approachSpeed * dt * p.stats.MoveMul)
+		if x, y, d, ok := movement.Toward(z.def, p.x, p.y, v.x, v.y, min(step, gap-reach+1)); ok {
+			p.x, p.y, p.moved = x, y, true
+			if d >= 0 {
+				p.dir = d
+			}
+		}
+		return
+	}
+	if now < p.nextSwing {
+		return
+	}
+	p.nextSwing = now + int64(p.stats.AtkIntervalMs*p.fx.intervalMul())
+	hit := combat.Roll(combat.Attack{Atk: p.stats.Atk * p.fx.atkMul() * v.fx.takeMul(""), Mul: 1,
+		CritPct: p.stats.Crit + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
+		v.stats.Def*v.fx.defMul(), w.deps.Rand)
+	z.event(p.char.ID, evAttack, v.char.ID)
+	w.gainRage(p, w.deps.Data.Abilities.RagePerHit)
+	w.hitPlayer(p, v, hit, now)
+}
+
+// hitPlayer lands a rolled hit on a player: PvP scaling, the victim's barrier, damage numbers, tags and
+// hostility, lifesteal and ultimate charge for the attacker.
+func (w *World) hitPlayer(a, v *Player, hit combat.Hit, now int64) {
+	z := a.zone
+	hit.Amount = pvpDamage(hit.Amount)
+	var extra int
+	hit.Amount, extra = w.absorb(v, hit.Amount)
+	hit.Flags |= extra
+	z.damage(v.char.ID, hit, a.char.ID)
+	w.strike(a, v, now)
+	w.gainUlt(a, w.deps.Data.Abilities.Asc.UltPerHit)
+	w.leech(a, hit.Amount)
+	w.gainUlt(v, w.deps.Data.Abilities.Asc.UltPerHurt)
+	w.gainRage(v, w.deps.Data.Abilities.RagePerHitTaken)
+	z.hurtPlayerBy(v, hit.Amount, now, a)
+}
+
+// pvpStatus is the nerf a status gets against a player (the client's gPe with n.pvp): its power (for
+// the statuses that have one, and damage over time) and its duration are halved.
+func pvpStatus(def *skill.StatusDef, pow, ms, dps float64) (float64, float64, float64) {
+	if def.Pow != 0 || def.Dot != 0 {
+		pow *= pvp.StatusMul
+		dps *= pvp.StatusMul
+	}
+	return pow, ms * pvp.StatusMul, dps
+}
+
+// playersNear lists the players a hit by p may reach: alive, within r of a point (their body counts),
+// allowed by the PvP rules, nearest first; first, when set, goes to the front.
+func (z *zone) playersNear(p *Player, x, y, r float64, first int64, now int64) []*Player {
+	var out []*Player
+	for _, o := range z.players {
+		if o != p && math.Hypot(o.x-x, o.y-y)-playerRadius <= r && z.w.pvpBlock(p, o, now) == "" {
+			out = append(out, o)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if (out[i].char.ID == first) != (out[j].char.ID == first) {
+			return out[i].char.ID == first
+		}
+		di, dj := math.Hypot(out[i].x-x, out[i].y-y), math.Hypot(out[j].x-x, out[j].y-y)
+		if di != dj {
+			return di < dj
+		}
+		return out[i].char.ID < out[j].char.ID
+	})
+	return out
+}
+
+// pvpKill is the one place a death by a player is handled: the record, honour, streak and bounty of the
+// killer, the victim's death count, then the death penalty hook.
+func (w *World) pvpKill(killer, victim *Player, now int64) {
+	z := victim.zone
+	victim.pvp.Deaths++
+	victim.streak = 0
+	ended := victim.bounty
+	victim.bounty = false
+
+	killer.pvp.Kills++
+	honor := int64(pvp.KillHonor(killer.char.Level, victim.char.Level, killer.lastKill[victim.char.ID], now))
+	killer.lastKill[victim.char.ID] = now
+	if ended {
+		honor += pvp.BountyHonor
+	}
+	killer.pvp.Honor += honor
+	var started bool
+	killer.streak, started = pvp.Streak(killer.streak)
+	if started {
+		killer.bounty = true
+	}
+	w.gainUlt(killer, w.deps.Data.Abilities.Asc.UltPerKill)
+
+	w.sys(killer, "", fmt.Sprintf("You defeated %s: +%d honour.", victim.char.Name, honor))
+	w.sys(victim, "", fmt.Sprintf("%s defeated you.", killer.char.Name))
+	if ended {
+		w.zoneSys(z, fmt.Sprintf("%s has ended the rampage of %s and claims the bounty: +%d honour.",
+			killer.char.Name, victim.char.Name, pvp.BountyHonor)) // the client's bountyEnd
+	}
+	if started {
+		w.zoneSys(z, fmt.Sprintf("%s has defeated %d players in a row. There is a bounty on them, and the map shows where they are.",
+			killer.char.Name, killer.streak)) // the client's bountyStart
+	}
+	if ended || started {
+		z.bountyAt = 0
+	}
+	w.pvpDeathPenalty(victim, killer)
+	w.save(killer.char.ID, killer.progress())
+	w.save(victim.char.ID, victim.progress())
+}
+
+// pvpDeathPenalty is what dying to a player costs. Today nothing: "Dying to a player costs nothing" (the
+// client's text), so no EXP, gold or item is lost. A later rule that drops loot on death hooks in here
+// and nowhere else.
+func (w *World) pvpDeathPenalty(victim, killer *Player) {}
+
+func (w *World) zoneSys(z *zone, text string) {
+	for _, o := range z.players {
+		w.sys(o, "", text)
+	}
+}
+
+// bountyMarks is the client's `bounty.marks`: who has a bounty in this zone and where ({id, name, n, x, y},
+// pixels).
+func (z *zone) bountyMarks() []map[string]any {
+	marks := []map[string]any{}
+	for _, o := range z.players {
+		if o.bounty && o.alive() {
+			marks = append(marks, map[string]any{"id": o.char.ID, "name": o.char.Name, "n": o.streak, "x": o.x, "y": o.y})
+		}
+	}
+	sort.Slice(marks, func(i, j int) bool { return marks[i]["id"].(int64) < marks[j]["id"].(int64) })
+	return marks
+}
+
+// sendBounty tells everyone in a Depths map where the bounties are (an empty list clears them).
+func (z *zone) sendBounty() {
+	if z.def.Depth == nil {
+		return
+	}
+	msg := map[string]any{"t": "bounty", "marks": z.bountyMarks()}
+	for _, o := range z.players {
+		z.w.send(o.conn, msg)
+	}
+}
+
+// sendBountyTo gives a player entering a Depths map the bounties standing there.
+func (w *World) sendBountyTo(p *Player) {
+	if p.zone.def.Depth != nil {
+		w.send(p.conn, map[string]any{"t": "bounty", "marks": p.zone.bountyMarks()})
+	}
+}
+
+// tickBounty resends the marks while a bounty stands, so the map follows its holder.
+func (z *zone) tickBounty(now int64) {
+	if z.def.Depth == nil || now < z.bountyAt {
+		return
+	}
+	z.bountyAt = now + bountyResendMs
+	z.sendBounty()
+}
+
+// pvpOp applies one "pvp" message. Only the mode and the own record exist; duels, the arena, matches and
+// rankings are refused until they are built.
+func (w *World) pvpOp(p *Player, in Input) {
+	switch in.Op {
+	case "pmode":
+		switch pvp.Mode(in.Mode) {
+		case pvp.Peaceful, pvp.Prepared, pvp.Predator:
+			p.pvpMode = pvp.Mode(in.Mode)
+		}
+	case "rank":
+		w.sendPvpRank(p)
+	default:
+		w.refuse(p, errNotYet)
+	}
+}
+
+// sendPvpRank answers the rankings panel with the player's own line; the list of rows is empty until
+// rankings are built.
+func (w *World) sendPvpRank(p *Player) {
+	w.send(p.conn, map[string]any{"t": "pvprank", "rows": []any{}, "me": map[string]any{
+		"rating": startRating, "kills": p.pvp.Kills, "deaths": p.pvp.Deaths, "honor": p.pvp.Honor,
+		"duels_won": 0, "duels_lost": 0, "arena_kills": 0, "bg_won": 0, "bg_lost": 0}})
+}
+
+// depthOp applies "depth": "enter" confirms the Depths portal the player was asked about.
+func (w *World) depthOp(p *Player, in Input) {
+	if in.Op != "enter" || p.depthTo == nil {
+		return
+	}
+	pt := *p.depthTo
+	p.depthTo = nil
+	if !p.alive() || p.zone.def.PortalAt(p.x, p.y) == nil || p.zone.def.PortalAt(p.x, p.y).To != pt.To {
+		return // the player stepped away since it was asked
+	}
+	if why := w.deps.Data.CanEnter(pt.To, p.char.Level); why != "" {
+		w.refuse(p, errors.New(why))
+		return
+	}
+	w.transfer(p, pt.To, gamedata.TileCenter(pt.ToTX), gamedata.TileCenter(pt.ToTY))
+}

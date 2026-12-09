@@ -56,7 +56,12 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `quest` | `op` + `accept {id}`, `abandon {id}`, `turnin {id}`, `talk {npc}` | Quests. Accept and turn-in need the quest giver within reach; accept uses the client's own check (level, class, prerequisites, reputation, max 15 active, 10 dailies a day). `talk` credits "talk" objectives for an NPC you stand by. Turn-in pays EXP, gold, items (refused if the bag can't hold them) and reputation; "always" quests pay reputation only. Class trials raise the class stage. `shop` is refused for now. |
 | `auto` | `on, cfg?` | Auto hunting runs in the client (unlocked at level 3). The server keeps the last valid `cfg` (an object with `attack`, `skillList` and `bar`, at most 8 KB) and returns it in later welcomes this session; it is not saved across logins yet. |
 
-Other types the client sends (`pvp`, `party`, `trade`, …) are ignored until implemented.
+| `pvp` | `op, mode?, by?` | `pmode` (`mode`: `peaceful`, `prepared` or `predator`; anything else is ignored; the client resends it on every welcome, the server keeps it in memory only; prepared until then). `rank` answers with `pvprank` (own record only). Every other op (duels, arena, matches, queues) is refused with a `no` "Not available yet". |
+| `depth` | `op: "enter"` | Confirms the Depths portal the last `depthask` named. Ignored with nothing pending, when the player left the portal, or died. The level gate is checked again. |
+
+Other types the client sends (`comp`, …) are ignored until implemented.
+
+**Open PvP.** In a Depths map (`zones[id].depth`) players attack players with `tgt` + `act` (a player id is below `2^30`) and with `use` (`tid` a player, or any area that covers one). The server decides with the client's own rules (`oz`, `lz`): not yourself, party or guild members, nobody in town, nobody inside the sanctuary (the circle around the entrance) unless tagged, peaceful mode never attacks, prepared mode only attacks hostile players, predator attacks anyone. A refusal is a `no` with the client's wording. Damage to a player is x0.6; statuses a player puts on another player have half the power (for statuses that have a power, and damage over time) and half the duration. A hit on a player who was not hostile makes the attacker `hostile` (status, 20 s) and tags both for 10 s (a tagged player loses the sanctuary's protection, and cannot leave through a portal, waykeeper or recall). Recall is refused in the Depths ("You cannot recall in open PvP ground").
 
 ### Server → client
 
@@ -93,6 +98,9 @@ Other types the client sends (`pvp`, `party`, `trade`, …) are ignored until im
 | `sys` | `cue, text` | A system line in chat with a sound cue (`quest` accepted, `questdone`, `cache`, `upgrade_ok` after a forge). |
 | `no` | `why` | A refused action; the client shows `why`. |
 | `chat` | `ch, from, id, text` | A chat line. |
+| `depthask` | `zone, level` | The player stepped on a portal into a Depths map and may enter (`level` is the minimum). The client answers with `depth enter` or stays out. A player below the level gets a `no` ("The Depths open at level N") instead. |
+| `bounty` | `marks` | `[{id, name, n, x, y}]`: who has a bounty in this Depths map, their kill streak `n` and position (pixels). Sent on arrival, when a bounty starts or ends, and every 5 s while one stands; an empty list clears. |
+| `pvprank` | `rows, me` | `rows` is always `[]` for now; `me` is `{rating, kills, deaths, honor, duels_won, duels_lost, arena_kills, bg_won, bg_lost}` with the real kills, deaths and honour and zeros (`rating` 1000) for what is not built. |
 | `pong` | `c` | Reply to `ping`. |
 | `kick` | `reason` | The client shows the reason and stops reconnecting. Sent before the server closes. |
 
@@ -111,7 +119,7 @@ Other types the client sends (`pvp`, `party`, `trade`, …) are ignored until im
 | `ev` | `[[id, kind, ...]]` | Events: `[id, 0, targetId]` attack swing, `[id, 1, ability, castMs, stage]` cast start, `[id, 3, level]` level-up, `[id, 4, ability, x, y, targetId, key, ...chainIds]` skill effect (`ability` = index in the client's ability list). |
 | `dm` | `[[target, amount, flags, source]]` | Damage numbers. `flags`: 1 crit, 2 miss (a monster blow you dodged: your `dodge` stat plus evasion, at most 40%), 4 heal, 32 absorbed by a shield (the amount is what got through). |
 
-Monster ids start at `2^30`, so they never collide with character ids.
+Monster ids start at `2^30`, so they never collide with character ids. `dm` entries on a player have the attacking player's id as `source` in open PvP.
 
 ### Item
 

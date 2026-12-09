@@ -1,6 +1,7 @@
 package world
 
 import (
+	"errors"
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/combat"
@@ -25,6 +26,8 @@ type zone struct {
 	monsters map[int64]*monster
 	dm       [][]any // this tick's damage: [target, amount, flags, source]
 	ev       [][]any // this tick's events
+
+	bountyAt int64 // next time the bounty marks are resent (their positions move)
 }
 
 func newZone(w *World, def *gamedata.Zone) *zone {
@@ -32,6 +35,9 @@ func newZone(w *World, def *gamedata.Zone) *zone {
 	next := int64(monsterIDBase)
 	for _, a := range w.deps.Data.Spawns[def.ID] {
 		md := w.deps.Data.Monsters[a.Type]
+		if def.Depth != nil {
+			md = md.InDepths() // the Depths' tougher monsters (the client's DEPTH_MONSTER)
+		}
 		for range a.Count {
 			next++
 			m := &monster{id: next, def: md, area: a}
@@ -65,10 +71,20 @@ func (z *zone) tick(now int64) {
 	for _, m := range z.monsters {
 		z.tickMonster(m, now, dt)
 	}
+	z.tickBounty(now)
 }
 
 // startAttack mirrors the client: with no live target, pick the nearest monster within range+70.
 func (z *zone) startAttack(p *Player, now int64) {
+	if v := z.players[p.target]; v != nil { // a player target: the PvP rules decide, the nearest monster is not a fallback
+		if why := z.w.pvpBlock(p, v, now); why != "" {
+			z.w.refuse(p, errors.New(why))
+			p.attacking = false
+			return
+		}
+		p.attacking, p.lastCombat = true, now
+		return
+	}
 	if m := z.monsters[p.target]; m == nil || !m.alive() {
 		p.target = 0
 		best := p.stats.Range + targetSearchSlack
@@ -110,6 +126,10 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 // attack walks the player into range, then swings on its attack interval. The client reconciles to the
 // server's position while this approach runs.
 func (z *zone) attack(p *Player, now int64, dt float64) {
+	if v := z.players[p.target]; v != nil {
+		z.attackPlayer(p, v, now, dt)
+		return
+	}
 	m := z.monsters[p.target]
 	if m == nil || !m.alive() {
 		p.attacking = false
@@ -160,11 +180,16 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 		z.w.gainExp(o, partyExp(progression.KillExp(o.char.Level, m.def.Level, int64(m.def.Exp)), len(share)))
 		z.w.questKill(o, m.def.ID)
 	}
-	z.w.giveLoot(z.w.looter(by, share), m.def.Level, m.def.Elite)
+	gold, drop := m.def.Rates()
+	z.w.giveLoot(z.w.looter(by, share), m.def.Level, m.def.Elite, drop, gold)
 	z.w.gainUlt(by, ult.UltPerKill)
 }
 
-func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
+func (z *zone) hurtPlayer(p *Player, dmg int, now int64) { z.hurtPlayerBy(p, dmg, now, nil) }
+
+// hurtPlayerBy deals damage to a player; by is the player who dealt it (nil for monsters), who is
+// credited when this kills.
+func (z *zone) hurtPlayerBy(p *Player, dmg int, now int64, by *Player) {
 	p.hp -= float64(dmg)
 	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHitTaken)
 	z.w.gainUlt(p, z.w.deps.Data.Abilities.Asc.UltPerHurt)
@@ -174,6 +199,11 @@ func (z *zone) hurtPlayer(p *Player, dmg int, now int64) {
 	}
 	p.hp, p.deadUntil, p.attacking, p.cast, p.fx, p.shield = 0, now+autoReviveMs, false, nil, effects{}, 0
 	z.forget(p.char.ID)
+	if by != nil {
+		z.w.pvpKill(by, p, now)
+	} else if p.streak > 0 || p.bounty { // any death ends the streak and its bounty
+		p.streak, p.bounty, z.bountyAt = 0, false, 0
+	}
 }
 
 // revive brings a dead player back at the zone spawn with full HP and resource.

@@ -48,6 +48,9 @@ type Character struct {
 	Rep        json.RawMessage `db:"rep"`
 	Asc        json.RawMessage `db:"ascension"`
 	Life       json.RawMessage `db:"life"`
+	PvpKills   int64           `db:"pvp_kills"`
+	PvpDeaths  int64           `db:"pvp_deaths"`
+	Honor      int64           `db:"honor"`
 	CreatedAt  time.Time       `db:"created_at"`
 	UpdatedAt  time.Time       `db:"updated_at"`
 }
@@ -68,4 +71,7 @@ type CharacterProgress struct {
 	Asc        json.RawMessage // ascension: path, mastery, awake
 	Life       json.RawMessage // professions, energy, food
 	Stage      int16           // class stage, raised by class trials
+	PvpKills   int64           // players defeated in open PvP
+	PvpDeaths  int64           // times defeated by a player
+	Honor      int64
 }

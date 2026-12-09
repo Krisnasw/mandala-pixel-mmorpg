@@ -126,7 +126,7 @@ func TestCharactersAndProgress(t *testing.T) {
 	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 3, Exp: 42, Gold: 7, Zone: "eldoria",
 		PosX: 1152.5, PosY: 1208.25, Inventory: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
 		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`), Asc: []byte(`{"path":"warlord"}`),
-		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`)},
+		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`), PvpKills: 7, PvpDeaths: 2, Honor: 140},
 		now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +139,12 @@ func TestCharactersAndProgress(t *testing.T) {
 	}
 	if string(got.Life) != `{"prof": {"mining": {"lv": 3, "xp": 9}}}` {
 		t.Fatalf("life round trip: %s", got.Life)
+	}
+	if got.PvpKills != 7 || got.PvpDeaths != 2 || got.Honor != 140 {
+		t.Fatalf("pvp record round trip: %d kills, %d deaths, %d honour", got.PvpKills, got.PvpDeaths, got.Honor)
+	}
+	if c.PvpKills != 0 || c.PvpDeaths != 0 || c.Honor != 0 {
+		t.Fatal("a new character has no PvP record")
 	}
 	if string(got.Inventory) != `[{"qty": 3, "uid": "a", "base": "hp_potion"}]` || len(got.Equipment) < 10 {
 		t.Fatalf("bag round trip: %s / %s", got.Inventory, got.Equipment)

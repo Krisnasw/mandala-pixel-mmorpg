@@ -33,6 +33,8 @@ func (w *World) advanceCombo(p *Player, id string, tid int64, now int64) {
 	cx, cy := p.x, p.y
 	if m := z.monsters[tid]; m != nil && m.alive() {
 		cx, cy = m.x, m.y
+	} else if v := z.players[tid]; v != nil && v != p && v.alive() {
+		cx, cy = v.x, v.y
 	}
 	atk := p.stats.Atk
 	if x.Magic {
@@ -44,6 +46,12 @@ func (w *World) advanceCombo(p *Player, id string, tid int64, now int64) {
 			m.def.Def*m.fx.defMul(), w.deps.Rand)
 		z.damage(m.id, hit, p.char.ID)
 		z.hurtMonster(m, p, hit.Amount, now)
+	}
+	for _, v := range z.playersNear(p, cx, cy, x.R, 0, now) {
+		hit := combat.Roll(combat.Attack{Atk: atk * p.fx.atkMul() * v.fx.takeMul(""), Mul: x.Mul,
+			CritPct: p.stats.Crit + p.fx.sum("focus", 100), CritDmg: p.stats.CritDmg + p.fx.sum("ferocity", 1)},
+			v.stats.Def*v.fx.defMul(), w.deps.Rand)
+		w.hitPlayer(p, v, hit, now)
 	}
 	w.procs(p, "finisher", "", tid, now)
 }

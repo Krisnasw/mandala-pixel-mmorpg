@@ -134,3 +134,51 @@ func TestEverySpawnAreaReachesOutsideTown(t *testing.T) {
 		}
 	}
 }
+
+func TestDepthsZones(t *testing.T) {
+	d := load(t)
+	hosts := map[string]string{"x_frostveil": "frostveil", "x_emberwaste": "emberwaste", "x_hollowfen": "hollowfen",
+		"x_cinderdeep": "cinderdeep", "x_voidreach": "voidreach"}
+	for id, host := range hosts {
+		z := d.Zones[id]
+		if z == nil || z.Depth == nil || z.Depth.Host != host || z.Sanctuary == nil || !d.IsDepths(id) {
+			t.Fatalf("%s must be a Depths map of %s with a sanctuary: %+v", id, host, z)
+		}
+		if d.IsDepths(host) {
+			t.Fatalf("%s is not a Depths map", host)
+		}
+		// the sanctuary is centred on the spawn's neighbourhood, and its edge decides InSanctuary
+		s := z.Sanctuary
+		cx, cy := float64(s.TX)*gamedata.TileSize, float64(s.TY)*gamedata.TileSize
+		if !d.InSanctuary(id, cx, cy) || !d.InSanctuary(id, cx+s.R*gamedata.TileSize, cy) ||
+			d.InSanctuary(id, cx+(s.R+0.1)*gamedata.TileSize, cy) {
+			t.Fatalf("%s: InSanctuary must hold up to r tiles from the centre", id)
+		}
+		gate := d.Zones[host].Level[0]
+		if d.CanEnter(id, gate-1) == "" || d.CanEnter(id, gate) != "" {
+			t.Fatalf("%s opens at its host's minimum level %d", id, gate)
+		}
+	}
+	if d.InSanctuary("eldoria", 100, 100) || d.InSanctuary("nowhere", 0, 0) {
+		t.Fatal("zones without a sanctuary have none")
+	}
+}
+
+func TestDepthMonsterScaling(t *testing.T) {
+	d := load(t)
+	m := d.Monsters["snow_stalker"]
+	hp, atk, level, exp := m.HP, m.Atk, m.Level, m.Exp
+	s := m.InDepths()
+	if s.HP != int(float64(hp)*1.6+0.5) || s.Atk != atk*1.35 || s.Level != level+3 || s.Exp != int(float64(exp)*1.1+0.5) {
+		t.Fatalf("scaled %+v from hp %d atk %v level %d exp %d", s, hp, atk, level, exp)
+	}
+	if g, dr := s.Rates(); g != 1.1 || dr != 1.1 {
+		t.Fatalf("rates %v %v", g, dr)
+	}
+	if g, dr := m.Rates(); g != 1 || dr != 1 {
+		t.Fatal("a normal monster has rates of 1")
+	}
+	if m.HP != hp || m.Atk != atk || m.Level != level {
+		t.Fatal("scaling must not change the shared definition")
+	}
+}

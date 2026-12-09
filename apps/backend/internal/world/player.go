@@ -11,6 +11,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/progression"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/pvp"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
@@ -76,6 +77,14 @@ type Player struct {
 	disc        []string          // attuned waypoints
 	onPortal    bool              // standing on a portal tile (it fires once per step onto it)
 	autoCfg     json.RawMessage   // auto-hunt settings the client last sent; nil until then
+
+	pvp      pvpState         // kills, deaths and honour (saved); the rest of the PvP state lives in memory
+	pvpMode  pvp.Mode         // how this player meets others; the client resends it on every welcome
+	tagUntil int64            // PvP tag: hit or hit by a player until then (ms)
+	streak   int              // kills in a row since the last death
+	bounty   bool             // a bounty is on this player (streak reached pvp.BountyStreak)
+	lastKill map[int64]int64  // victim id -> when this player last killed it (ms)
+	depthTo  *gamedata.Portal // the Depths portal the player was asked about, until "depth enter"
 }
 
 func (p *Player) alive() bool { return p.deadUntil == 0 }
@@ -91,7 +100,8 @@ func (p *Player) progress() entities.CharacterProgress {
 	life, _ := json.Marshal(p.life)
 	return entities.CharacterProgress{Level: int32(p.char.Level), Exp: p.char.Exp, Gold: p.char.Gold,
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
-		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life}
+		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life,
+		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -166,7 +176,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	z, x, y := w.entryPoint(ch)
 	p := &Player{conn: c, char: ch, zone: z, x: x, y: y, seen: map[int64]bool{}, bag: loadBag(ch),
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
-		fx: effects{}}
+		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor}, lastKill: map[int64]int64{}}
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)
@@ -177,6 +187,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.players[ch.ID] = p
 	z.players[ch.ID] = p
 	w.send(c, w.welcome(p))
+	w.sendBountyTo(p)
 	w.refreshFriends(p.char.ID, true)
 	w.refreshMail(p.char.ID)
 	if g := w.guildOf(p); g != nil {
@@ -221,6 +232,9 @@ func (w *World) leaveLocked(p *Player) {
 	}
 	delete(p.zone.players, p.char.ID)
 	p.zone.forget(p.char.ID)
+	if p.bounty {
+		p.zone.sendBounty() // the bounty ends with the session
+	}
 	w.save(p.char.ID, p.progress())
 }
 
@@ -289,6 +303,10 @@ func (w *World) Handle(p *Player, in Input) {
 		w.lifeOp(p, in)
 	case "aura":
 		w.setAura(p, in.Key)
+	case "pvp":
+		w.pvpOp(p, in)
+	case "depth":
+		w.depthOp(p, in)
 	case "use":
 		w.useSkill(p, in)
 	case "rune":
