@@ -35,6 +35,8 @@ type socialStore interface {
 	ReadMail(ctx context.Context, to, id int64) error
 	DeleteMail(ctx context.Context, to, id int64) error
 	PvpRanks(ctx context.Context, by string, limit int) ([]entities.PvpRank, error)
+	Ranks(ctx context.Context, cat, f string, me int64, limit int) ([]entities.RankRow, error)
+	RankCard(ctx context.Context, id int64) (entities.RankCard, error)
 }
 
 // trader commits both sides of a finished trade in one transaction (the trade usecase).
@@ -138,6 +140,8 @@ type Input struct {
 	Base  string   `json:"base"`
 	Qty   int      `json:"qty"`
 	By    string   `json:"by"`
+	Cat   string   `json:"cat"` // "rank" board
+	F     string   `json:"f"`   // "rank" filter
 
 	NPC string `json:"npc"` // "quest" talk
 

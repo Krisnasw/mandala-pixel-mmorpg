@@ -163,6 +163,7 @@ func TestCharactersAndProgress(t *testing.T) {
 	if _, err := r.PvpRanks(ctx, "gold; DROP TABLE x", 5); err == nil {
 		t.Fatal("only known columns")
 	}
+	checkLeaderboards(t, r, c.ID)
 	if string(got.Inventory) != `[{"qty": 3, "uid": "a", "base": "hp_potion"}]` || len(got.Equipment) < 10 {
 		t.Fatalf("bag round trip: %s / %s", got.Inventory, got.Equipment)
 	}

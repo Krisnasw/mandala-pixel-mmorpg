@@ -315,6 +315,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.setAura(p, in.Key)
 	case "pvp":
 		w.pvpOp(p, in)
+	case "rank":
+		w.rankOp(p, in)
 	case "depth":
 		w.depthOp(p, in)
 	case "use":

@@ -83,6 +83,30 @@ type CharacterProgress struct {
 	DuelsWon, DuelsLost int64
 }
 
+// RankRow is one line of a leaderboard: its place, the character and the value shown (V, with V2 beside it).
+type RankRow struct {
+	Rank  int64  `db:"rk"`
+	Total int64  `db:"total"`
+	ID    int64  `db:"id"`
+	Name  string `db:"name"`
+	Job   string `db:"job"`
+	Stage int16  `db:"stage"`
+	V     int64  `db:"v"`
+	V2    int64  `db:"v2"`
+}
+
+// RankCard is the character card opened from a leaderboard.
+type RankCard struct {
+	Name  string    `db:"name"`
+	Job   string    `db:"job"`
+	Stage int16     `db:"stage"`
+	Level int32     `db:"level"`
+	UUID  uuid.UUID `db:"uuid"`
+	Path  string    `db:"path"`
+	Guild string    `db:"guild"`
+	Tag   string    `db:"tag"`
+}
+
 // PvpRank is one line of the PvP rankings.
 type PvpRank struct {
 	ID       int64  `db:"id"`
