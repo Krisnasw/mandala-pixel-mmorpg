@@ -129,13 +129,16 @@ func TestCharactersAndProgress(t *testing.T) {
 		PosX: 1152.5, PosY: 1208.25, Inventory: []byte(`[{"uid":"a","base":"hp_potion","qty":3}]`),
 		Equipment: []byte(`{"weapon":{"uid":"b","base":"longsword","qty":1}}`), Asc: []byte(`{"path":"warlord"}`),
 		Life: []byte(`{"prof":{"mining":{"lv":3,"xp":9}}}`), PvpKills: 7, PvpDeaths: 2, Honor: 140,
-		PvpRating: 1037, DuelsWon: 5, DuelsLost: 3, ArenaKills: 11, BgWon: 4, BgLost: 2},
+		PvpRating: 1037, DuelsWon: 5, DuelsLost: 3, ArenaKills: 11, BgWon: 4, BgLost: 2, Gear: []byte(`{"arm":{"weapon":6}}`)},
 		now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := r.Character(ctx, acc.ID, c.ID)
 	if err != nil || got.Level != 3 || got.Exp != 42 || got.Gold != 7 || got.PosX == nil || *got.PosX != 1152.5 {
 		t.Fatalf("progress round trip: %+v %v", got, err)
+	}
+	if string(got.Gear) != `{"arm": {"weapon": 6}}` {
+		t.Fatalf("gear round trip: %s", got.Gear)
 	}
 	if string(got.Asc) != `{"path": "warlord"}` {
 		t.Fatalf("ascension round trip: %s", got.Asc)

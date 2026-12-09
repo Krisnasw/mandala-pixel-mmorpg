@@ -5,6 +5,8 @@ package world
 // (a boss-level elite drop with its gold), up to the client's daily cap; they also get its "boss" quest credit.
 // shortcut: no boss pets in the reward, and no adds or enrage; add with those systems.
 
+import "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+
 const wbListMs = 5000 // how often the boss list ({t:"wbosses"}) is resent
 
 func day(now int64) int64 { return now / 86_400_000 } // the client's Np: days since the epoch, UTC
@@ -35,6 +37,7 @@ func (w *World) worldBossDown(z *zone, m *monster, share []*Player) {
 		p.life.RW.WB++
 		w.giveLoot(p, m.def.Level, true, drop, gold)
 		w.bossScrolls(p, "world", m.def.Level)
+		w.giveDrops(p, item.WorldBossArm(w.deps.Rand, m.def.Level)) // the client's B$
 		w.sendLife(p)
 	}
 	w.sendWorldBosses(nil)
