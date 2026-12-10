@@ -63,6 +63,7 @@ type World struct {
 	runOfParty  map[int64]int64       // party id -> its dungeon run
 	ready       map[int64]*readyCheck // by party id
 	wbSentAt    int64
+	omenDay     int64                // the UTC day the omen was last announced
 	duelInvites map[int64]duelInvite // by the challenged player
 
 	queue    map[int64]*qEntry   // match lines, by character id
@@ -133,6 +134,7 @@ func (w *World) tick(now int64) {
 	}
 	w.tickDungeons(now)
 	w.tickWorldBosses(now)
+	w.tickJournal(now)
 	w.tickDuels(now)
 	w.tickMatches(now)
 }

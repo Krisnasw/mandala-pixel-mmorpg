@@ -36,7 +36,6 @@ func (w *World) refreshGear(p *Player) {
 
 // upgrade tries to take a bag or worn item up one level (the client's Hz, bB): gold and stones are spent
 // either way, a failure leaves the item as it was.
-// shortcut: the world omen's chance bonus (YS) is not applied; add with omens.
 func (w *World) upgrade(p *Player, uid string) error {
 	r := w.deps.Data.Items
 	var it item.Item
@@ -71,7 +70,8 @@ func (w *World) upgrade(p *Player, uid string) error {
 	}
 	_ = p.bag.TakeBase(item.StoneItem, stones) // counted above; TakeBase may move indexes, so look again
 	p.char.Gold -= gold
-	ok := w.deps.Rand.Float64()*100 < item.UpgradeChance[it.Up]
+	ok := w.deps.Rand.Float64()*100 < w.upgradeChance(item.UpgradeChance[it.Up])
+	w.track(p, "upgrade", 1)
 	if ok {
 		it.Up++
 		if slot != "" {
@@ -219,6 +219,7 @@ func (w *World) dailyStone(p *Player) error {
 	p.life.RW.SD = d + 1
 	w.sys(p, "", fmt.Sprintf("Daily gift: %d Upgrade Stones.", item.DailyStones))
 	w.sendLife(p)
+	w.sendJournal(p) // journal.s.sd tells the client the stones are taken
 	w.save(p.char.ID, p.progress())
 	return nil
 }

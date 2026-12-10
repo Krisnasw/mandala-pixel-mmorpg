@@ -20,6 +20,7 @@ type Guild struct {
 	Level     int             `db:"level"`
 	Exp       int64           `db:"exp"`
 	Buildings json.RawMessage `db:"buildings"` // {"barracks": level, ...}
+	Goals     json.RawMessage `db:"goals"`     // {"week": n, "p": [..]}: this week's goal progress
 }
 
 // GuildMember is a member or an applicant, with the character's name and level.

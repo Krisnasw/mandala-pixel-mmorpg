@@ -68,11 +68,14 @@ type guildMember struct {
 
 type guild struct {
 	entities.Guild
-	members   []*guildMember // join order
-	apps      []*guildMember
-	buildings map[string]int // building -> level
-	log       []guildLogLine // newest first
-	unsaved   int64          // guild EXP gained since the last write
+	members    []*guildMember // join order
+	apps       []*guildMember
+	buildings  map[string]int // building -> level
+	log        []guildLogLine // newest first
+	unsaved    int64          // guild EXP gained since the last write
+	goals      goalState      // this week's weekly goals (journal.go)
+	goalsAt    int64          // when the goals were last written (ms)
+	goalsDirty bool
 }
 
 func (g *guild) member(id int64) *guildMember {
@@ -556,7 +559,7 @@ func (w *World) playerByName(name string) *Player {
 	return nil
 }
 
-// guildView is the client's hud.guild. Goals are empty until weekly goals exist.
+// guildView is the client's hud.guild.
 func (w *World) guildView(g *guild, rank int) map[string]any {
 	members := make([]map[string]any, 0, len(g.members))
 	for _, m := range g.members {
@@ -580,7 +583,7 @@ func (w *World) guildView(g *guild, rank int) map[string]any {
 	return map[string]any{"id": g.ID, "name": g.Name, "tag": g.Tag, "emblem": g.Emblem, "desc": g.Desc,
 		"recruit": g.Recruit, "minLevel": g.MinLevel, "motd": g.Motd, "members": members, "apps": apps,
 		"capacity": w.guildCap(g), "level": g.Level, "exp": g.Exp, "next": w.guildNext(g), "points": w.guildPoints(g),
-		"tier": g.Tier, "bank": g.Bank, "buildings": g.buildings, "goals": []any{}, "log": log}
+		"tier": g.Tier, "bank": g.Bank, "buildings": g.buildings, "goals": w.goalsView(g), "log": log}
 }
 
 // sendGuild sends the guild to its online members, each with their rank.

@@ -362,7 +362,7 @@ func TestGuildEconomyRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := r.SaveGuildEconomy(ctx, entities.Guild{ID: 3, Tier: 2, Level: 7, Exp: 99, Buildings: []byte(`{"barracks":4}`)}); err != nil {
+	if err := r.SaveGuildEconomy(ctx, entities.Guild{ID: 3, Tier: 2, Level: 7, Exp: 99, Buildings: []byte(`{"barracks":4}`), Goals: []byte(`{"week":7,"p":[1,0,2]}`)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.SaveGuild(ctx, entities.Guild{ID: 3, Name: "Night Owls", Tag: "NITE", Recruit: "auto", MinLevel: 2, CreatedAt: now}); err != nil {
@@ -375,7 +375,7 @@ func TestGuildEconomyRoundTrip(t *testing.T) {
 	}
 	gs, _, _, err := r.LoadGuilds(ctx)
 	if err != nil || len(gs) != 1 || gs[0].Bank != 650 || gs[0].Tier != 2 || gs[0].Level != 7 || gs[0].Exp != 99 ||
-		string(gs[0].Buildings) != `{"barracks": 4}` || gs[0].Recruit != "auto" {
+		string(gs[0].Buildings) != `{"barracks": 4}` || string(gs[0].Goals) != `{"p": [1, 0, 2], "week": 7}` || gs[0].Recruit != "auto" {
 		t.Fatalf("the economy survives a settings save: %+v %v", gs, err)
 	}
 	logs, err := r.GuildLogs(ctx, 10)

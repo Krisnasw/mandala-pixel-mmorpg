@@ -10,6 +10,7 @@ import (
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/journal"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
@@ -210,7 +211,8 @@ type Data struct {
 	Skills      *skill.Rules           `json:"skills"`
 	Abilities   *skill.AbilityRules    `json:"abilities"`
 	Souls       *item.SoulRules        `json:"souls"`
-	Life        *profession.Rules      `json:"life"` // professions, cooking, workshop, forge
+	Journal     *journal.Rules         `json:"journal"` // missions, achievements, codex, guild goals, omens
+	Life        *profession.Rules      `json:"life"`    // professions, cooking, workshop, forge
 	Quests      *quest.Rules           `json:"quests"`
 	Objects     map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
 	Dungeons    *Dungeons              `json:"dungeons"`

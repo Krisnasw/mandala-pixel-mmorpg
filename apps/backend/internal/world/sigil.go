@@ -174,6 +174,7 @@ func (w *World) sigilDrop(p *Player, bossLevel int) {
 	}
 	made := item.RollSigil(w.deps.Rand, w.deps.Data.Skills.SigilIDs(), tier, -1, -1)
 	added, lost := w.deps.Data.Items.Add(&p.bag, []item.Item{made}, newUID)
+	w.count(p, "sigil", 1)
 	if added == nil {
 		added = []item.Item{}
 	}

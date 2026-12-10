@@ -194,6 +194,11 @@ type Input struct {
 	Accept   bool            `json:"accept"`
 	Confirm  string          `json:"confirm"`
 
+	// "journal" claim and chest, "life" dgclaim
+	Kind string `json:"kind"` // daily, weekly or monthly
+	I    int    `json:"i"`    // claim: which mission of the period
+	On   bool   `json:"on"`   // dgclaim: spend dungeon entries
+
 	// "inv" tinker, "life" cook and forge
 	Make   string   `json:"make"`   // workshop recipe
 	N      int      `json:"n"`      // workshop pieces

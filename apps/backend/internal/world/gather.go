@@ -51,6 +51,7 @@ func (w *World) gather(p *Player, id string) error {
 		qty += profession.ExtraOre(lv)
 	}
 	qty *= profession.Haul(lv, w.deps.Rand.Float64())
+	qty = w.omenQty(qty, "fair_winds", "gather")
 	trial := p.bag.Clone()
 	if _, lost := d.Items.Add(&trial, []item.Item{{Base: o.Res, Ilvl: 1, Aff: []item.Affix{}, Qty: qty}}, newUID); lost > 0 {
 		return item.ErrBagFull
@@ -62,6 +63,8 @@ func (w *World) gather(p *Player, id string) error {
 	w.send(p.conn, map[string]any{"t": "nodes", "cd": [][]any{{id, d.Travel.NodeCdMs}}})
 	w.sendInv(p)
 	w.sendLife(p)
+	w.track(p, "gather", 1)
+	w.track(p, "energy", cost)
 	w.advance(p, func(ob *quest.Objective) int {
 		if ob.Kind == "collect" && ob.Item == o.Res {
 			return qty

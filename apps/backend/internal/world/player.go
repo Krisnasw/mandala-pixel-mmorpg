@@ -78,6 +78,8 @@ type Player struct {
 	rep           map[string]int // faction reputation
 	asc           ascState
 	life          lifeState
+	jrDirty       bool      // the journal changed and is due to be sent
+	jrAt          int64     // when it was last sent
 	gear          gearState // armaments (and later sigils, souls)
 	souls         soulState
 	buffs         []profession.Buff // stat effects of the dishes being eaten
@@ -151,6 +153,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 	p.applyGearSets(d)
 	p.applySigilSets()
 	p.applySouls(d)
+	p.applyJournal()
 	p.applyAsc(d)
 	p.applyFood() // after the path bonus: dishes add flat amounts on top
 	p.applyGuild(d)
@@ -204,6 +207,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)
+	w.loadJournal(p)
 	p.gear = loadGear(ch.Gear, w.deps.Data.Items)
 	w.loadSouls(p, ch.Souls)
 	p.onPortal = z.def.PortalAt(x, y) != nil
@@ -223,6 +227,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.sendQuests(p)
 	w.sendAsc(p)
 	w.sendLife(p)
+	w.sendJournalAll(p)
 	w.sendWorldBosses(p)
 	return p
 }
@@ -336,6 +341,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.ascOp(p, in)
 	case "life":
 		w.lifeOp(p, in)
+	case "journal":
+		w.journalOp(p, in)
 	case "aura":
 		w.setAura(p, in.Key)
 	case "pvp":
@@ -401,6 +408,7 @@ func (w *World) gainExp(p *Player, amount int64) {
 	if r.Leveled == 0 {
 		return
 	}
+	w.trackMax(p, "level", int64(r.Level))
 	p.recalcStats(w.deps.Data)
 	p.hp, p.res, p.hpDirty = p.stats.MaxHP, p.stats.MaxRes, true
 	w.sendStats(p)

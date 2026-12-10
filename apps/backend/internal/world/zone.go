@@ -197,12 +197,17 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	share := z.w.partyNear(by, m.x, m.y, partyShareRng)
 	for _, o := range share {
 		exp := partyExp(progression.KillExp(o.char.Level, m.def.Level, int64(m.def.Exp)), len(share))
-		z.w.gainExp(o, z.w.expBonus(o, exp))
+		if !z.w.rewardsOff(z, o) {
+			z.w.gainExp(o, z.w.expBonus(o, exp))
+		}
 		z.w.guildKill(o, m)
 		z.w.questKill(o, m.def.ID)
+		z.w.trackKill(o, m, share)
 	}
 	gold, drop := m.def.Rates()
-	z.w.giveLoot(z.w.looter(by, share), m.def.Level, m.def.Elite, drop, gold)
+	if looter := z.w.looter(by, share); !z.w.rewardsOff(z, looter) {
+		z.w.giveLoot(looter, m.def.Level, m.def.Elite, drop, gold)
+	}
 	z.w.gainUlt(by, ult.UltPerKill)
 	if z.run != nil {
 		z.w.dungeonKill(z.run)
