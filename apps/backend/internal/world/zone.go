@@ -24,9 +24,10 @@ type zone struct {
 	def      *gamedata.Zone
 	players  map[int64]*Player
 	monsters map[int64]*monster
-	nextID   int64   // last monster id handed out outside a dungeon run (boss adds)
-	dm       [][]any // this tick's damage: [target, amount, flags, source]
-	ev       [][]any // this tick's events
+	nextID   int64                 // last monster id handed out outside a dungeon run (boss adds)
+	dm       [][]any               // this tick's damage: [target, amount, flags, source]
+	ev       [][]any               // this tick's events
+	grid     map[gridKey][]gridEnt // snapshot interest grid, rebuilt each broadcast
 
 	bountyAt int64       // next time the bounty marks are resent (their positions move)
 	run      *dungeonRun // set on a dungeon run's private copy of its zone

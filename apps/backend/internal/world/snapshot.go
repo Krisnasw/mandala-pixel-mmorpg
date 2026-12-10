@@ -38,28 +38,54 @@ func (m *monster) remote() map[string]any {
 		"x": m.x, "y": m.y, "d": m.dir, "hp": m.hp, "mhp": m.def.HP, "st": m.fx.bits()}
 }
 
+// Interest management: a player is sent only what is within viewRange (the client draws at most about
+// 1470 px from the player at its widest zoom-out: 2560x1440 at 1 px per world px); an entity leaves only
+// past viewRange+viewMargin so ones at the edge do not flicker. The client drops an entity on rm and rebuilds
+// it from a later add, and keeps the selected target by id, so leaving the range is clean.
+var (
+	viewRange  = 1600.0
+	viewMargin = 300.0
+)
+
+const gridCell = 800 // viewRange/2: a query touches a handful of cells
+
+type gridEnt struct {
+	id   int64
+	x, y float64
+	p    *Player
+	m    *monster
+}
+
+type gridKey [2]int32
+
+func cellOf(v float64) int32 { return int32(math.Floor(v / gridCell)) }
+
+// buildGrid buckets the zone's players and visible monsters once per tick (O(n)), reusing the cell slices.
+func (z *zone) buildGrid() {
+	if z.grid == nil {
+		z.grid = map[gridKey][]gridEnt{}
+	}
+	for k := range z.grid {
+		z.grid[k] = z.grid[k][:0]
+	}
+	for id, p := range z.players {
+		k := gridKey{cellOf(p.x), cellOf(p.y)}
+		z.grid[k] = append(z.grid[k], gridEnt{id: id, x: p.x, y: p.y, p: p})
+	}
+	for id, m := range z.monsters {
+		if m.visible {
+			k := gridKey{cellOf(m.x), cellOf(m.y)}
+			z.grid[k] = append(z.grid[k], gridEnt{id: id, x: m.x, y: m.y, m: m})
+		}
+	}
+}
+
 // broadcast sends each player its snapshot: newly visible entities (add), gone ones (rm), movement (mv),
 // HP changes, this tick's events and damage, plus its own authoritative state (x, y, a, me).
 func (z *zone) broadcast(now int64) {
-	var mv, hp [][]any
+	z.buildGrid()
 	for _, p := range z.players {
-		if p.moved {
-			mv = append(mv, []any{p.char.ID, p.x, p.y, p.dir, 1})
-		}
-		if p.hpDirty {
-			hp = append(hp, []any{p.char.ID, math.Ceil(p.hp), p.stats.MaxHP, p.fx.bits()})
-		}
-	}
-	for _, m := range z.monsters {
-		if m.moved && m.visible {
-			mv = append(mv, []any{m.id, m.x, m.y, m.dir, b2i(m.moving)})
-		}
-		if m.hpDirty && m.visible {
-			hp = append(hp, []any{m.id, m.hp, m.def.HP, m.fx.bits()})
-		}
-	}
-	for _, p := range z.players {
-		z.w.send(p.conn, z.snapFor(p, now, mv, hp))
+		z.w.send(p.conn, z.snapFor(p, now))
 	}
 	for _, p := range z.players {
 		p.moved, p.hpDirty = false, false
@@ -70,32 +96,61 @@ func (z *zone) broadcast(now int64) {
 	z.ev, z.dm = nil, nil
 }
 
-func (z *zone) snapFor(p *Player, now int64, mv, hp [][]any) map[string]any {
+func (z *zone) snapFor(p *Player, now int64) map[string]any {
 	var add []any
 	var rm []int64
-	for id, o := range z.players {
-		if o != p && !p.seen[id] {
-			p.seen[id] = true
-			add = append(add, o.remote())
-		}
-	}
-	for id, m := range z.monsters {
-		if m.visible && !p.seen[id] {
-			p.seen[id] = true
-			add = append(add, m.remote())
-		}
-	}
+	var mv, hp [][]any
 	for id := range p.seen {
 		var gone bool
 		if id >= monsterIDBase {
 			m := z.monsters[id]
-			gone = m == nil || !m.visible
+			gone = m == nil || !m.visible || math.Hypot(m.x-p.x, m.y-p.y) > viewRange+viewMargin
 		} else {
-			gone = z.players[id] == nil
+			o := z.players[id]
+			gone = o == nil || math.Hypot(o.x-p.x, o.y-p.y) > viewRange+viewMargin
 		}
 		if gone {
 			delete(p.seen, id)
 			rm = append(rm, id)
+		}
+	}
+	reach := viewRange + viewMargin
+	x0, x1, y0, y1 := cellOf(p.x-reach), cellOf(p.x+reach), cellOf(p.y-reach), cellOf(p.y+reach)
+	for k, cell := range z.grid {
+		if k[0] < x0 || k[0] > x1 || k[1] < y0 || k[1] > y1 {
+			continue
+		}
+		for _, e := range cell {
+			if e.p == p {
+				continue
+			}
+			if !p.seen[e.id] {
+				if math.Hypot(e.x-p.x, e.y-p.y) > viewRange {
+					continue
+				}
+				p.seen[e.id] = true
+				if e.p != nil {
+					add = append(add, e.p.remote())
+				} else {
+					add = append(add, e.m.remote())
+				}
+				continue
+			}
+			if e.p != nil {
+				if e.p.moved {
+					mv = append(mv, []any{e.id, e.p.x, e.p.y, e.p.dir, 1})
+				}
+				if e.p.hpDirty {
+					hp = append(hp, []any{e.id, math.Ceil(e.p.hp), e.p.stats.MaxHP, e.p.fx.bits()})
+				}
+			} else {
+				if e.m.moved {
+					mv = append(mv, []any{e.id, e.m.x, e.m.y, e.m.dir, b2i(e.m.moving)})
+				}
+				if e.m.hpDirty {
+					hp = append(hp, []any{e.id, e.m.hp, e.m.def.HP, e.m.fx.bits()})
+				}
+			}
 		}
 	}
 	deadMs := int64(0)
@@ -110,21 +165,31 @@ func (z *zone) snapFor(p *Player, now int64, mv, hp [][]any) map[string]any {
 	snap := map[string]any{"t": "snap", "k": now / movement.TickMs, "a": p.ack, "x": p.x, "y": p.y, "me": me}
 	putIf(snap, "add", add)
 	putIf(snap, "rm", rm)
-	putIf(snap, "mv", withoutSelf(mv, p.char.ID))
+	putIf(snap, "mv", mv)
 	putIf(snap, "hp", hp)
-	putIf(snap, "ev", z.ev)
-	putIf(snap, "dm", z.dm)
+	putIf(snap, "ev", p.near(z.ev, 0, 0))
+	putIf(snap, "dm", p.near(z.dm, 0, 3))
 	return snap
 }
 
-func withoutSelf(mv [][]any, self int64) [][]any {
-	out := make([][]any, 0, len(mv))
-	for _, e := range mv {
-		if e[0].(int64) != self {
-			out = append(out, e)
+// near keeps the rows that concern p: it is one of the ids at cols a or b, or one of them is in p.seen
+// (an entity the player cannot see has nothing to draw).
+func (p *Player) near(rows [][]any, a, b int) [][]any {
+	if len(rows) == 0 {
+		return nil
+	}
+	var out [][]any
+	for _, r := range rows {
+		if p.knows(r[a]) || p.knows(r[b]) {
+			out = append(out, r)
 		}
 	}
 	return out
+}
+
+func (p *Player) knows(v any) bool {
+	id, ok := v.(int64)
+	return ok && (id == p.char.ID || p.seen[id])
 }
 
 func putIf[T any](m map[string]any, k string, v []T) {

@@ -289,7 +289,8 @@ func TestWardrobeAppearanceAndVisibility(t *testing.T) {
 	sees := func() bool {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		snap := p.zone.snapFor(other, w.nowMs(), nil, nil)
+		p.zone.buildGrid()
+		snap := p.zone.snapFor(other, w.nowMs())
 		for _, a := range snap["add"].([]any) {
 			if m, ok := a.(map[string]any); ok && m["id"] == p.char.ID {
 				var ap map[string]any

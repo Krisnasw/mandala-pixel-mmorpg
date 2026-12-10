@@ -75,7 +75,8 @@ func TestDyeUsesOneDyeAndEveryoneSeesIt(t *testing.T) {
 		t.Fatal("the same colour again must not waste a dye")
 	}
 	w.mu.Lock()
-	snap := p.zone.snapFor(other, w.nowMs(), nil, nil)
+	p.zone.buildGrid()
+	snap := p.zone.snapFor(other, w.nowMs())
 	w.mu.Unlock()
 	seen := false
 	for _, a := range snap["add"].([]any) {
