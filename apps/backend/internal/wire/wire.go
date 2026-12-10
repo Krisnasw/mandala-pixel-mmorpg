@@ -16,6 +16,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mentor"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/moderation"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
@@ -30,6 +31,28 @@ func Auth(db *sqldb.DB, bcryptCost int) (*auth.UseCase, error) {
 		return nil, err
 	}
 	return auth.New(p, h, time.Now), nil
+}
+
+// modRepos is the account and game repositories as one: restoring a character and logging it commit together.
+type modRepos struct {
+	*accountRepo
+	*gameRepo
+}
+
+type (
+	accountRepo = accountrepo.Repository
+	gameRepo    = gamerepo.Repository
+)
+
+// Moderation builds the moderation usecase (staff commands, audit log, ban state).
+func Moderation(db *sqldb.DB) (*moderation.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) moderation.Repos {
+		return modRepos{accountrepo.New(tx), gamerepo.New(tx)}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return moderation.New(p, time.Now), nil
 }
 
 // GameRepository is the game schema's repository on the pool (characters, progress).

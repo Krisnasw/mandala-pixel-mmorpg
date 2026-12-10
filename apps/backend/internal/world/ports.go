@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/staff"
 	guildbank "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/guildbank"
 	tradeuc "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
@@ -104,6 +105,9 @@ type Character struct {
 	BgWon, BgLost       int64
 	Sigils              []byte // JSON [6]*item.Item: worn sigils by shape
 	Companions          []byte // JSON companion.State: pets, mounts, expeditions
+	AccountID           int64
+	Role                staff.Role // from the account; the zero value is a player
+	Muted, Frozen       bool
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
@@ -244,4 +248,8 @@ type Input struct {
 	ChN   int    `json:"-"` // "ch" when it is a number
 	Locks []int  `json:"locks"`
 	OK    bool   `json:"ok"`
+
+	// "mod" arg (a name and a reason); "annpref" hide
+	Arg  string `json:"arg"`
+	Hide bool   `json:"hide"`
 }

@@ -48,10 +48,32 @@ func (r *Repository) CreateCharacter(ctx context.Context, c entities.Character) 
 	return out, err
 }
 
-// DeleteCharacter deletes only a character accountID owns; deleting someone else's is a no-op.
+// DeleteCharacter deletes only a character accountID owns; deleting someone else's is a no-op. The row is
+// archived in the same statement so staff can restore it.
 func (r *Repository) DeleteCharacter(ctx context.Context, accountID, id int64) error {
-	_, err := r.db.Exec(ctx, `DELETE FROM game.characters WHERE id = $1 AND account_id = $2`, id, accountID)
+	_, err := r.db.Exec(ctx, `WITH d AS (DELETE FROM game.characters WHERE id = $1 AND account_id = $2 RETURNING *)
+		INSERT INTO game.deleted_characters (account_id, name, snapshot) SELECT account_id, name, to_jsonb(d) FROM d`, id, accountID)
 	return err
+}
+
+// CharacterAccount is the account that owns the character with this name.
+func (r *Repository) CharacterAccount(ctx context.Context, name string) (int64, error) {
+	id, err := sqldb.Scalar[int64](ctx, r.db, `SELECT account_id FROM game.characters WHERE lower(name) = lower($1)`, name)
+	return id, notFound(err)
+}
+
+// RestoreCharacter puts the newest archived character of that name back as it was and returns its account.
+// "Name taken" if someone created that name since.
+func (r *Repository) RestoreCharacter(ctx context.Context, name string) (int64, error) {
+	id, err := sqldb.Scalar[int64](ctx, r.db,
+		`WITH a AS (DELETE FROM game.deleted_characters WHERE id = (SELECT id FROM game.deleted_characters
+		   WHERE lower(name) = lower($1) ORDER BY id DESC LIMIT 1) RETURNING snapshot)
+		 INSERT INTO game.characters OVERRIDING SYSTEM VALUE
+		 SELECT (jsonb_populate_record(NULL::game.characters, snapshot)).* FROM a RETURNING account_id`, name)
+	if sqldb.IsUniqueViolation(err, "characters_name_key") {
+		return 0, fault.Conflict("Name taken")
+	}
+	return id, notFound(err)
 }
 
 func (r *Repository) SaveProgress(ctx context.Context, id int64, p entities.CharacterProgress, at time.Time) error {

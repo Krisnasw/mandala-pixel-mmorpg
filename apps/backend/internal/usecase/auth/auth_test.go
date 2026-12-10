@@ -200,3 +200,21 @@ func TestSaveSettingsRejectsBadJSON(t *testing.T) {
 		t.Fatalf("want validation error, got %v", err)
 	}
 }
+
+func TestBannedAccountCannotLogIn(t *testing.T) {
+	uc, r, _ := newUC()
+	ctx := context.Background()
+	if _, err := uc.Register(ctx, RegisterInput{Username: "alice", Password: "secret1"}); err != nil {
+		t.Fatal(err)
+	}
+	a := r.accounts["alice"]
+	a.Banned = true
+	r.accounts["alice"] = a
+	var ve *fault.ValidationError
+	if _, err := uc.Login(ctx, LoginInput{Username: "alice", Password: "secret1"}); !errors.As(err, &ve) || !strings.Contains(ve.Msg, "banned") {
+		t.Fatalf("a banned account is told so: %v", err)
+	}
+	if _, err := uc.Login(ctx, LoginInput{Username: "alice", Password: "wrong"}); !errors.Is(err, fault.ErrUnauthorized) {
+		t.Fatalf("a wrong password still learns nothing: %v", err)
+	}
+}

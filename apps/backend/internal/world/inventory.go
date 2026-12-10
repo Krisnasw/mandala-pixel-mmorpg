@@ -81,6 +81,7 @@ func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 		added = []item.Item{}
 	}
 	w.send(p.conn, map[string]any{"t": "loot", "gold": drop.Gold, "items": added})
+	w.announceFinds(p, added)
 	if lost > 0 {
 		w.refuse(p, item.ErrBagFull)
 	}

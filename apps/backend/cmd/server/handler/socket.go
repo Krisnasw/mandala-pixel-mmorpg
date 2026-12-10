@@ -126,12 +126,23 @@ func (h *Handler) join(ctx context.Context, conn *wsConn, data []byte) *world.Pl
 		conn.Close("Session expired, please sign in again.")
 		return nil
 	}
+	st, err := h.mod.Standing(ctx, accountID)
+	if err != nil {
+		conn.Close("Session expired, please sign in again.")
+		return nil
+	}
+	if st.Banned { // a session older than the ban is already deleted; this covers a ban made after login
+		conn.Close("This account has been banned.")
+		return nil
+	}
 	v, err := h.chars.ForPlay(ctx, accountID, j.CharacterID)
 	if err != nil {
 		conn.Close("Character not found.")
 		return nil
 	}
-	return h.world.Join(conn, toWorldCharacter(v))
+	c := toWorldCharacter(v)
+	c.AccountID, c.Role, c.Muted, c.Frozen = accountID, st.Role, st.Muted, st.Frozen
+	return h.world.Join(conn, c)
 }
 
 func toWorldCharacter(v character.PlayView) world.Character {

@@ -50,6 +50,17 @@ func Run(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+	modUC, err := wire.Moderation(db)
+	if err != nil {
+		return err
+	}
+	if len(cfg.Admins) > 0 {
+		n, err := modUC.GrantAdmins(ctx, cfg.Admins)
+		if err != nil {
+			return err
+		}
+		logger.Printf("admins: %d of %d accounts granted", n, len(cfg.Admins))
+	}
 	gameRepo := wire.GameRepository(db)
 	charUC := character.New(gameRepo, gd, time.Now)
 	mailUC, err := wire.Mail(db)
@@ -77,7 +88,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Guilds: gameRepo, Mail: mailUC,
-		Trades: tradeUC, Market: marketUC, Bank: bankUC, GuildBank: guildBankUC, Mentor: mentorUC, Now: time.Now,
+		Trades: tradeUC, Market: marketUC, Bank: bankUC, GuildBank: guildBankUC, Mentor: mentorUC, Mod: modUC, Now: time.Now,
 		Rand: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), Log: logger})
 
 	if err := w.LoadGuilds(ctx); err != nil {
@@ -93,7 +104,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	sockets, closeSockets := context.WithCancel(context.Background())
 	defer closeSockets()
-	srv := &http.Server{Addr: cfg.Addr, Handler: handler.New(sockets, authUC, charUC, w, logger).Routes(),
+	srv := &http.Server{Addr: cfg.Addr, Handler: handler.New(sockets, authUC, charUC, modUC, w, logger).Routes(),
 		ReadHeaderTimeout: 10 * time.Second}
 	serveErr := make(chan error, 1)
 	go func() {
