@@ -6,12 +6,15 @@ package world
 // 10 minutes; progress is the number of event mobs killed, the event is won when all are down and lost at the
 // end of the clock (the rest vanish). Everyone who dealt damage to an event mob shares the prize by their
 // share of the damage, and a win counts for the journal's "event" mission.
-// shortcut: a running event is memory only (a restart drops it); mob strength and prizes are our own numbers
-// (the client gives none: monsters scale linearly with the zone's mid level); a fighter who logged off gets
-// the gold of their share by mail but not the EXP (add a pending-EXP column when players ask); the goblin just runs from the nearest player and can be cornered at a wall.
+// A running event and the schedule are saved (persist.go): after a restart the remaining mobs come back at fresh
+// tiles, or the event is lost when its clock ran out while down.
+// shortcut: mob strength and prizes are our own numbers (the client gives none: monsters scale linearly with the
+// zone's mid level); a fighter who logged off gets the gold of their share by mail but not the EXP (add a
+// pending-EXP column when players ask); the goblin just runs from the nearest player and can be cornered at a wall.
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"sort"
 
@@ -111,15 +114,34 @@ func (w *World) startWorldEvent(now int64) {
 	e := &worldEvent{id: now, kind: []string{"invasion", "meteor", "goblin"}[w.deps.Rand.Int64N(3)], zone: def.ID,
 		state: "active", end: now + wevLastMs, tx: centre.TX, ty: centre.TY, dmg: map[int64]int{}, sentAt: now,
 		level: (def.Level[0] + def.Level[1]) / 2}
-	f := min(6, max(0.2, float64(e.level)/30)) // star fragments and the goblin are level 30 in the data
-	var pool []*gamedata.Monster               // the zone's own plain monsters
+	types := w.eventTypes(e.kind, e.level, areas)
+	if len(types) == 0 {
+		w.wevAt = now + wevRetryMs
+		return
+	}
+	for _, md := range types {
+		e.mobs = append(e.mobs, w.spawnEventMob(z, md, centre))
+		e.exp += int64(md.Exp)
+	}
+	e.goal, e.exp = len(types), e.exp/int64(len(types))
+	w.wev, w.wevAt = e, now+wevEveryMs
+	w.annGuild(map[string]string{"invasion": "Invaders are marching on ", "meteor": "Star fragments are falling on ",
+		"goblin": "A treasure goblin was seen in "}[e.kind]+def.Name+"!", 0)
+	w.sendWorldEvent(nil)
+}
+
+// eventTypes are the definitions of an event's mobs: the zone's own monsters scaled up, the star fragments or
+// the goblin.
+func (w *World) eventTypes(kind string, level int, areas []gamedata.SpawnArea) []*gamedata.Monster {
+	f := min(6, max(0.2, float64(level)/30)) // star fragments and the goblin are level 30 in the data
+	var pool []*gamedata.Monster             // the zone's own plain monsters
 	for _, a := range areas {
 		if md := w.deps.Data.Monsters[a.Type]; md != nil && md.Boss == nil && !md.Elite {
 			pool = append(pool, md)
 		}
 	}
 	var types []*gamedata.Monster
-	switch e.kind {
+	switch kind {
 	case "invasion":
 		for range 8 {
 			if len(pool) > 0 {
@@ -129,31 +151,95 @@ func (w *World) startWorldEvent(now int64) {
 	case "meteor":
 		if md := w.deps.Data.Monsters["star_fragment"]; md != nil {
 			for range 6 {
-				types = append(types, md.Scaled(f, f, f, 1, e.level-md.Level))
+				types = append(types, md.Scaled(f, f, f, 1, level-md.Level))
 			}
 		}
 	default:
 		if md := w.deps.Data.Monsters["treasure_goblin"]; md != nil {
-			types = append(types, md.Scaled(f, f, f*3, 1, e.level-md.Level))
+			types = append(types, md.Scaled(f, f, f*3, 1, level-md.Level))
 		}
 	}
-	if len(types) == 0 {
-		w.wevAt = now + wevRetryMs
+	return types
+}
+
+func (w *World) spawnEventMob(z *zone, md *gamedata.Monster, area gamedata.SpawnArea) int64 {
+	z.nextID++
+	m := &monster{id: z.nextID, def: md, area: area, event: true}
+	z.spawn(m)
+	z.monsters[m.id] = m
+	return m.id
+}
+
+// ---- saved state ----
+
+// wevRec is the "wevent" row: the schedule (At) and the running event, when there is one.
+type wevRec struct {
+	At int64  `json:"at"`
+	Ev *evRec `json:"ev,omitempty"`
+}
+
+type evRec struct {
+	ID    int64         `json:"id"`
+	Kind  string        `json:"kind"`
+	Zone  string        `json:"zone"`
+	Goal  int           `json:"goal"`
+	Done  int           `json:"done"`
+	End   int64         `json:"end"`
+	TX    int           `json:"tx"`
+	TY    int           `json:"ty"`
+	Level int           `json:"level"`
+	Exp   int64         `json:"exp"`
+	Dmg   map[int64]int `json:"dmg"`
+}
+
+// wevRecOf is what syncState writes: nil while there is nothing to remember. A finished event is not kept.
+func (w *World) wevRecOf() *wevRec {
+	if w.wevAt == 0 {
+		return nil
+	}
+	rec := &wevRec{At: w.wevAt}
+	if e := w.wev; e != nil && e.state == "active" {
+		rec.Ev = &evRec{e.id, e.kind, e.zone, e.goal, e.done, e.end, e.tx, e.ty, e.level, e.exp, e.dmg}
+	}
+	return rec
+}
+
+// restoreWorldEvent puts the saved schedule back and, when its clock still runs, the event with its
+// remaining mobs (goal - done) at fresh tiles. An event whose end passed while down is lost: it just goes.
+func (w *World) restoreWorldEvent(data []byte, now int64) {
+	var rec wevRec
+	if json.Unmarshal(data, &rec) != nil {
 		return
 	}
-	for _, md := range types {
-		z.nextID++
-		m := &monster{id: z.nextID, def: md, area: centre, event: true}
-		z.spawn(m)
-		z.monsters[m.id] = m
-		e.mobs = append(e.mobs, m.id)
-		e.exp += int64(md.Exp)
+	w.wevAt = rec.At
+	ev := rec.Ev
+	if ev == nil || now >= ev.End || ev.Done >= ev.Goal {
+		return
 	}
-	e.goal, e.exp = len(types), e.exp/int64(len(types))
-	w.wev, w.wevAt = e, now+wevEveryMs
-	w.annGuild(map[string]string{"invasion": "Invaders are marching on ", "meteor": "Star fragments are falling on ",
-		"goblin": "A treasure goblin was seen in "}[e.kind]+def.Name+"!", 0)
-	w.sendWorldEvent(nil)
+	def, areas := w.deps.Data.Zones[ev.Zone], w.deps.Data.Spawns[ev.Zone]
+	if def == nil || len(areas) == 0 {
+		return
+	}
+	centre := areas[0]
+	for _, a := range areas {
+		if a.TX == ev.TX && a.TY == ev.TY {
+			centre = a
+		}
+	}
+	types := w.eventTypes(ev.Kind, ev.Level, areas)
+	if len(types) == 0 {
+		return
+	}
+	e := &worldEvent{id: ev.ID, kind: ev.Kind, zone: ev.Zone, state: "active", goal: ev.Goal, done: ev.Done, end: ev.End,
+		tx: ev.TX, ty: ev.TY, level: ev.Level, exp: ev.Exp, dmg: ev.Dmg, sentAt: now}
+	if e.dmg == nil {
+		e.dmg = map[int64]int{}
+	}
+	z := w.zone(ev.Zone)
+	for i := range ev.Goal - ev.Done {
+		e.mobs = append(e.mobs, w.spawnEventMob(z, types[i%len(types)], centre))
+	}
+	w.wev = e
 }
 
 // eventHit credits the damage an event mob takes to its dealer (the prize shares).

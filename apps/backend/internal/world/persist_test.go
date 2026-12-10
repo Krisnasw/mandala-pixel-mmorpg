@@ -285,13 +285,3 @@ func TestShutdownFlushesPartiesAndRuns(t *testing.T) {
 		t.Fatalf("the run is written on shutdown: %d", st.count("run"))
 	}
 }
-
-func TestSavedRunsSkipRaidsAndRifts(t *testing.T) {
-	r := &dungeonRun{raid: &raidState{}}
-	if r.persistable() {
-		t.Fatal("raids are not saved")
-	}
-	if !(&dungeonRun{}).persistable() {
-		t.Fatal("plain runs are")
-	}
-}

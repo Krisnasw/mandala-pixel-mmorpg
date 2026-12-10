@@ -12,7 +12,7 @@ import (
 // Raids ({t:"raid", op: list | open | join | leave | start}). At the Raid Herald a player opens a raid group
 // (or joins one, up to RAID_MAX) and its leader starts it: everyone goes into a private copy of the raid zone,
 // which is a dungeon run (dungeon.go) with two waves of guards and then the raid boss of the week. The group
-// lives in memory only. Each raider's first win of a UTC day pays (rw.rd, the client's q0); later wins give nothing.
+// lives in memory only (a started raid is saved: persist.go). Each raider's first win of a UTC day pays (rw.rd, the client's q0); later wins give nothing.
 // shortcut: the raid is not tied to the Herald's spot, wave guards are our pick (the client names none), a
 // boss without the 15 min enrage mechanic just ends the run when the time is up, flying mounts, Divine pets,
 // the raid ladder and the guild raid ladder (graid) are not given or counted; add with those systems.
@@ -226,22 +226,13 @@ func (w *World) raidStart(p *Player) error {
 		return errRaidBusy
 	}
 	boss := w.raidBossOfWeek(w.nowMs())
-	rd, bm := &w.deps.Data.Raid, w.deps.Data.Monsters[w.raidBossOfWeek(w.nowMs())]
-	guard, zdef := w.deps.Data.Monsters[raidGuards[boss]], w.deps.Data.Zones[rd.Zone]
-	if bm == nil || guard == nil || zdef == nil {
+	def, zdef := w.raidDef(boss, len(going))
+	if def == nil {
 		return errNotYet
 	}
 	delete(w.raids, l.id)
-	n := len(going)
-	lvl := max(bm.Level, zdef.Level[0])
-	stage := func(name string, room int, mob string, count int) gamedata.Stage {
-		return gamedata.Stage{Name: name, Room: room, Spawns: []gamedata.StageSpawn{{Type: mob, Count: count}}}
-	}
-	def := &gamedata.Dungeon{ID: "raid", Name: zdef.Name, Zone: rd.Zone, Level: lvl, MinLevel: rd.Level, Boss: boss,
-		Stages: []gamedata.Stage{stage("Wave 1", 0, guard.ID, raidWaveSize(1, n)), stage("Wave 2", 1, guard.ID, raidWaveSize(2, n)),
-			stage(bm.Name, 2, boss, 1)}}
-	r := w.newRun(def, &gamedata.DungeonMap{Rooms: raidRooms}, zdef, "normal", n, 0)
-	r.raid = &raidState{boss: boss, level: lvl}
+	r := w.newRun(def, &gamedata.DungeonMap{Rooms: raidRooms}, zdef, "normal", len(going), 0)
+	r.raid = &raidState{boss: boss, level: def.Level}
 	w.spawnStage(r, 0)
 	for _, o := range going {
 		w.enterRun(r, o)
@@ -252,6 +243,22 @@ func (w *World) raidStart(p *Player) error {
 		}
 	}
 	return nil
+}
+
+// raidDef is the run definition of a raid against boss for n raiders (also used to reopen a saved one); nil
+// when the data lacks the boss, its guards or the zone.
+func (w *World) raidDef(boss string, n int) (*gamedata.Dungeon, *gamedata.Zone) {
+	rd, bm := &w.deps.Data.Raid, w.deps.Data.Monsters[boss]
+	guard, zdef := w.deps.Data.Monsters[raidGuards[boss]], w.deps.Data.Zones[rd.Zone]
+	if bm == nil || guard == nil || zdef == nil {
+		return nil, nil
+	}
+	stage := func(name string, room int, mob string, count int) gamedata.Stage {
+		return gamedata.Stage{Name: name, Room: room, Spawns: []gamedata.StageSpawn{{Type: mob, Count: count}}}
+	}
+	return &gamedata.Dungeon{ID: "raid", Name: zdef.Name, Zone: rd.Zone, Level: max(bm.Level, zdef.Level[0]), MinLevel: rd.Level, Boss: boss,
+		Stages: []gamedata.Stage{stage("Wave 1", 0, guard.ID, raidWaveSize(1, n)), stage("Wave 2", 1, guard.ID, raidWaveSize(2, n)),
+			stage(bm.Name, 2, boss, 1)}}, zdef
 }
 
 // raidKill moves the raid on when a stage is clear: the second wave, then the boss at once, then the win.
