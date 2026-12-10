@@ -244,6 +244,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.applyLook(&w.deps.Data.Life.Cosmetics)
+	p.syncArmorLook(w.deps.Data.Items) // base look is bare; the equipped armour and helmet drive it
 	p.applyTmog(w.deps.Data.Items)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
 	p.recalcStats(w.deps.Data)

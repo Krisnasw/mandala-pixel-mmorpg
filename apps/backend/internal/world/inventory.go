@@ -160,6 +160,7 @@ func (w *World) inventoryOp(p *Player, in Input) {
 	}
 	if statsChanged {
 		p.syncWeaponLook(r)
+		p.syncArmorLook(r)
 		p.recalcStats(w.deps.Data)
 		p.hpDirty = true
 		w.sendStats(p)
@@ -175,6 +176,31 @@ func (p *Player) syncWeaponLook(r *item.Rules) {
 	if eq, ok := p.bag.Eq["weapon"]; ok {
 		if d := r.Def(eq.Base); d != nil && d.WSlot != nil {
 			p.ap["weapon"] = float64(*d.WSlot)
+		}
+	}
+	if b, err := json.Marshal(p.ap); err == nil {
+		p.char.Appearance = b
+	}
+}
+
+// syncArmorLook makes the armour and helmet appearance follow the equipped gear: the base look is bare
+// (just clothing), and you show the armour and helmet you wear. A transmog still wins the slot; there we
+// only refresh the look it restores to.
+func (p *Player) syncArmorLook(r *item.Rules) {
+	if p.ap == nil {
+		p.ap = map[string]any{}
+	}
+	for _, slot := range lookSlots {
+		armor, color := 0, 0 // bare: no piece worn (or a look-less one like the cloth robe) shows index 0
+		if eq, ok := p.bag.Eq[slot]; ok {
+			if d := r.Def(eq.Base); d != nil {
+				armor, color = d.Look[slot], d.Look["color"]
+			}
+		}
+		if p.life.Tmog[slot] != "" {
+			p.life.TmogOrig[slot] = [2]int{armor, color}
+		} else {
+			p.ap[slot], p.ap[slot+"Color"] = float64(armor), float64(color)
 		}
 	}
 	if b, err := json.Marshal(p.ap); err == nil {
