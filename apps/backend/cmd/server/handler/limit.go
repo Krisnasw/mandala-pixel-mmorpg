@@ -48,11 +48,8 @@ func limited(l *ratelimit.Limiter, next http.HandlerFunc) http.HandlerFunc {
 // shortcut: anyone who can reach the dev server directly may set cf-connecting-ip; only Cloudflare should reach
 // it in production, or the proxy should strip the header from other callers.
 func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if p := net.ParseIP(host); p == nil || !p.IsLoopback() {
+	host := peer(r)
+	if !peerIsLocal(r) {
 		return host
 	}
 	if v := strings.TrimSpace(r.Header.Get("cf-connecting-ip")); v != "" {
@@ -63,4 +60,19 @@ func clientIP(r *http.Request) string {
 		return strings.TrimSpace(hops[len(hops)-1])
 	}
 	return host
+}
+
+// peer is the address of whoever opened the connection.
+func peer(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// peerIsLocal: the connection comes from this machine, i.e. through a local proxy whose headers we trust.
+func peerIsLocal(r *http.Request) bool {
+	p := net.ParseIP(peer(r))
+	return p != nil && p.IsLoopback()
 }

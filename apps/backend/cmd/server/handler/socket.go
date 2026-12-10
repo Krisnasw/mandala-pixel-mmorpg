@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
@@ -71,9 +73,13 @@ func (c *wsConn) writer() {
 }
 
 func (h *Handler) socket(w http.ResponseWriter, r *http.Request) {
-	// Auth is the token inside the "join" message, never a cookie, so a cross-site page cannot ride a
-	// session; the origin check is therefore not what protects this socket.
-	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+	// Auth is the token inside the "join" message, never a cookie, so the origin check is defence in depth:
+	// another site's page cannot open a socket here, even with a token it got some other way.
+	if !originOK(r) {
+		http.Error(w, "origin not allowed", http.StatusForbidden)
+		return
+	}
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true}) // checked by originOK
 	if err != nil {
 		return
 	}
@@ -157,4 +163,16 @@ func toWorldCharacter(v character.PlayView) world.Character {
 		Inventory: v.Inventory, Equipment: v.Equipment, Discovered: v.Discovered, Build: v.Build, Quests: v.Quests, Rep: v.Rep, Asc: v.Asc, Life: v.Life, Gear: v.Gear, Souls: v.Souls, Shop: v.Shop,
 		PvpKills: v.PvpKills, PvpDeaths: v.PvpDeaths, Honor: v.Honor, HonorSpent: v.HonorSpent,
 		PvpRating: v.PvpRating, DuelsWon: v.DuelsWon, DuelsLost: v.DuelsLost, BankGold: v.BankGold, BankItems: v.BankItems, BankLog: v.BankLog, ArenaKills: v.ArenaKills, BgWon: v.BgWon, BgLost: v.BgLost, Sigils: v.Sigils, Companions: v.Companions}
+}
+
+// originOK accepts a browser socket only from the page's own host (Origin's host equals Host). The dev server
+// checks Origin itself and rewrites it, so it passes. No Origin is a non-browser client (bots, smoke tests),
+// which an origin check cannot stop anyway.
+func originOK(r *http.Request) bool {
+	o := r.Header.Get("origin")
+	if o == "" {
+		return true
+	}
+	u, err := url.Parse(o)
+	return err == nil && u.Host != "" && strings.EqualFold(u.Host, r.Host)
 }

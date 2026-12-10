@@ -85,6 +85,12 @@ const server = http.createServer(async (req, res) => {
 // live /ws unchanged, and the live frames come back unchanged.
 server.on("upgrade", (req, socket, head) => {
   if (new URL(req.url, "http://x").pathname !== "/ws") return socket.destroy();
+  // Origin is rewritten for the upstream below, so check it here: only pages served by this host may open the socket
+  const origin = req.headers.origin;
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) {
+    socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
+    return;
+  }
   const headers = { ...req.headers, host: up.host };
   headers.origin = up.origin; // upstream checks Origin; local clone pages are the same client
   delete headers["sec-websocket-extensions"]; // response extensions aren't relayed, so never negotiate any

@@ -60,3 +60,29 @@ func TestLimited(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginOK(t *testing.T) {
+	cases := []struct {
+		name, remote, host, origin, fwd string
+		want                            bool
+	}{
+		{"no origin (bot)", "203.0.113.5:1", "game.example", "", "", true},
+		{"same host", "203.0.113.5:1", "game.example", "https://game.example", "", true},
+		{"other site", "203.0.113.5:1", "game.example", "https://evil.example", "", false},
+		{"host header is the trust anchor, not x-forwarded-host", "127.0.0.1:1", "localhost:8081", "https://evil.example", "evil.example", false},
+		{"garbage origin", "203.0.113.5:1", "game.example", "null", "", false},
+	}
+	for _, c := range cases {
+		r := httptest.NewRequest(http.MethodGet, "/ws", nil)
+		r.RemoteAddr, r.Host = c.remote, c.host
+		if c.origin != "" {
+			r.Header.Set("origin", c.origin)
+		}
+		if c.fwd != "" {
+			r.Header.Set("x-forwarded-host", c.fwd)
+		}
+		if got := originOK(r); got != c.want {
+			t.Errorf("%s: originOK = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
