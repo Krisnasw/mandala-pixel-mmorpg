@@ -46252,7 +46252,7 @@ ${error.stack}`;
         }
         return t;
     }
-    var AU = "aetherion.fxSlow";
+    var AU = "mandala.fxSlow";
     function zT(e = typeof navigator === "undefined" ? undefined : navigator) {
         if (!e) {
             return false;
@@ -46371,7 +46371,7 @@ ${error.stack}`;
         }
         return t;
     }
-    var NU = "aetherion.game";
+    var NU = "mandala.game";
     var EU = class {
         s;
         token = "";
@@ -49158,7 +49158,7 @@ ${error.stack}`;
         "chars.delGo": "Delete the character",
         "create.title": "Create character",
         "create.name": "Name",
-        "create.enter": "Enter MYTH LORE",
+        "create.enter": "Enter Mandala - Realm of Conquest",
         "create.random": "Randomize",
         "create.randomSec": "Randomize {s}",
         "create.sec.body": "Build",
@@ -49279,7 +49279,7 @@ ${error.stack}`;
         "dead.respawn": "Revive",
         "dead.auto": "Revived automatically in {n}s",
         "dead.wait": "Revive will be ready in a moment. An ally's Resurrection can raise you here.",
-        "net.stale": "A new version of MYTH LORE is ready. Reloading…",
+        "net.stale": "A new version of Mandala - Realm of Conquest is ready. Reloading…",
         "net.reload": "Reload now",
         "net.kicked": "Disconnected: {why}",
         "net.back": "Back to characters",
@@ -51059,10 +51059,10 @@ ${error.stack}`;
         "fs.later": "Not now",
         "fs.ok": "Got it",
         "fs.titleApple": "Play without browser bars",
-        "fs.apple": "Safari cannot show web games in fullscreen. Tap Share, then Add to Home Screen: MYTH LORE opens from your home screen without bars.",
-        "fs.install": "This browser cannot go fullscreen. Use its menu to install MYTH LORE or add it to your home screen: it then opens without bars.",
+        "fs.apple": "Safari cannot show web games in fullscreen. Tap Share, then Add to Home Screen: Mandala - Realm of Conquest opens from your home screen without bars.",
+        "fs.install": "This browser cannot go fullscreen. Use its menu to install Mandala - Realm of Conquest or add it to your home screen: it then opens without bars.",
         "fs.rotate": "Turn your phone sideways",
-        "fs.rotateWhy": "MYTH LORE is played in landscape on phones: the world, your skills and the controls need the width.",
+        "fs.rotateWhy": "Mandala - Realm of Conquest is played in landscape on phones: the world, your skills and the controls need the width.",
         "fs.rotateBtn": "Fullscreen in landscape",
         "touch.page": "More skills (page {n} of {of})",
         "touch.potionMp": "Mana potion",
@@ -51077,11 +51077,11 @@ ${error.stack}`;
         "inst.share": "Share the game",
         "inst.shareBtn": "Share link",
         "inst.copied": "Link copied.",
-        "inst.shareText": "Come play MYTH LORE with me!",
-        "inst.appleTitle": "Add MYTH LORE to your Home Screen",
+        "inst.shareText": "Come play Mandala - Realm of Conquest with me!",
+        "inst.appleTitle": "Add Mandala - Realm of Conquest to your Home Screen",
         "inst.apple1": "Tap the Share button in Safari",
         "inst.apple2": 'Scroll down and tap "Add to Home Screen"',
-        "inst.apple3": 'Tap "Add": MYTH LORE opens from your Home Screen without browser bars.',
+        "inst.apple3": 'Tap "Add": Mandala - Realm of Conquest opens from your Home Screen without browser bars.',
         "inst.fsBest": "Best: install the app. It always opens fullscreen and sideways, with no tap needed.",
         "inst.fsInstall": "Install app",
         "top.tabs": "Events on now",
@@ -51261,8 +51261,8 @@ ${error.stack}`;
         "codex.sec.pets": "Pets",
         "codex.sec.mounts": "Mounts",
         "codex.clickHelp": "Select an entry to see its details.",
-        "codex.petsHelp": "Every pet in MYTH LORE. Select one to see its bonus at each tier, its skill and where to find it.",
-        "codex.mountsHelp": "Every mount in MYTH LORE. Select one to see its speed and where to find it.",
+        "codex.petsHelp": "Every pet in Mandala - Realm of Conquest. Select one to see its bonus at each tier, its skill and where to find it.",
+        "codex.mountsHelp": "Every mount in Mandala - Realm of Conquest. Select one to see its speed and where to find it.",
         "codex.owned": "Owned: {n}",
         "codex.ownedOne": "Owned",
         "codex.notOwned": "Not found yet",
@@ -52135,7 +52135,7 @@ ${error.stack}`;
         "settings.gUnlinked": "Tautan akun Google dilepas.",
         "create.title": "Buat karakter",
         "create.name": "Nama",
-        "create.enter": "Masuk ke MYTH LORE",
+        "create.enter": "Masuk ke Mandala - Realm of Conquest",
         "create.random": "Acak",
         "create.randomSec": "Acak {s}",
         "create.sec.body": "Postur",
@@ -52256,7 +52256,7 @@ ${error.stack}`;
         "dead.respawn": "Bangkit",
         "dead.auto": "Bangkit otomatis dalam {n} dtk",
         "dead.wait": "Tombol Bangkit segera siap. Kebangkitan dari sekutu bisa membangkitkanmu di sini.",
-        "net.stale": "Versi baru MYTH LORE sudah siap. Memuat ulang…",
+        "net.stale": "Versi baru Mandala - Realm of Conquest sudah siap. Memuat ulang…",
         "net.reload": "Muat ulang sekarang",
         "net.kicked": "Terputus: {why}",
         "net.back": "Kembali ke karakter",
@@ -54036,10 +54036,10 @@ ${error.stack}`;
         "fs.later": "Nanti saja",
         "fs.ok": "Mengerti",
         "fs.titleApple": "Main tanpa bilah peramban",
-        "fs.apple": "Safari tidak bisa menampilkan game web dalam layar penuh. Ketuk Bagikan, lalu Tambahkan ke Layar Utama: MYTH LORE terbuka dari layar utama tanpa bilah.",
-        "fs.install": "Peramban ini tidak bisa layar penuh. Pakai menunya untuk memasang MYTH LORE atau menambahkannya ke layar utama: lalu ia terbuka tanpa bilah.",
+        "fs.apple": "Safari tidak bisa menampilkan game web dalam layar penuh. Ketuk Bagikan, lalu Tambahkan ke Layar Utama: Mandala - Realm of Conquest terbuka dari layar utama tanpa bilah.",
+        "fs.install": "Peramban ini tidak bisa layar penuh. Pakai menunya untuk memasang Mandala - Realm of Conquest atau menambahkannya ke layar utama: lalu ia terbuka tanpa bilah.",
         "fs.rotate": "Miringkan ponselmu",
-        "fs.rotateWhy": "Di ponsel, MYTH LORE dimainkan dalam posisi miring: dunia, skill, dan kontrolmu butuh ruang lebar.",
+        "fs.rotateWhy": "Di ponsel, Mandala - Realm of Conquest dimainkan dalam posisi miring: dunia, skill, dan kontrolmu butuh ruang lebar.",
         "fs.rotateBtn": "Layar penuh posisi miring",
         "touch.page": "Skill lain (halaman {n} dari {of})",
         "touch.potionMp": "Ramuan mana",
@@ -54054,11 +54054,11 @@ ${error.stack}`;
         "inst.share": "Bagikan game",
         "inst.shareBtn": "Bagikan tautan",
         "inst.copied": "Tautan disalin.",
-        "inst.shareText": "Ayo main MYTH LORE bareng aku!",
-        "inst.appleTitle": "Tambahkan MYTH LORE ke Layar Utama",
+        "inst.shareText": "Ayo main Mandala - Realm of Conquest bareng aku!",
+        "inst.appleTitle": "Tambahkan Mandala - Realm of Conquest ke Layar Utama",
         "inst.apple1": "Ketuk tombol Bagikan di Safari",
         "inst.apple2": 'Gulir ke bawah dan ketuk "Tambahkan ke Layar Utama"',
-        "inst.apple3": 'Ketuk "Tambah": MYTH LORE terbuka dari Layar Utama tanpa bilah peramban.',
+        "inst.apple3": 'Ketuk "Tambah": Mandala - Realm of Conquest terbuka dari Layar Utama tanpa bilah peramban.',
         "inst.fsBest": "Terbaik: pasang aplikasinya. Selalu terbuka layar penuh dan miring, tanpa perlu ketukan.",
         "inst.fsInstall": "Pasang aplikasi",
         "top.tabs": "Acara berlangsung",
@@ -54238,8 +54238,8 @@ ${error.stack}`;
         "codex.sec.pets": "Peliharaan",
         "codex.sec.mounts": "Tunggangan",
         "codex.clickHelp": "Pilih satu untuk melihat detailnya.",
-        "codex.petsHelp": "Semua peliharaan di MYTH LORE. Pilih satu untuk melihat bonusnya di tiap tingkat, skill-nya, dan tempat menemukannya.",
-        "codex.mountsHelp": "Semua tunggangan di MYTH LORE. Pilih satu untuk melihat kecepatannya dan tempat menemukannya.",
+        "codex.petsHelp": "Semua peliharaan di Mandala - Realm of Conquest. Pilih satu untuk melihat bonusnya di tiap tingkat, skill-nya, dan tempat menemukannya.",
+        "codex.mountsHelp": "Semua tunggangan di Mandala - Realm of Conquest. Pilih satu untuk melihat kecepatannya dan tempat menemukannya.",
         "codex.owned": "Dimiliki: {n}",
         "codex.ownedOne": "Dimiliki",
         "codex.notOwned": "Belum ditemukan",
@@ -55076,7 +55076,7 @@ ${error.stack}`;
         notNearby: P("{a} is not nearby.", "{a} tidak ada di dekat sini."),
         entered: P("You have entered {a}.", "Kamu memasuki {a}."),
         anotherLogin: P("Logged in from another location.", "Masuk dari tempat lain."),
-        stale: P("A new version of MYTH LORE is ready. Please reload the page.", "Versi baru MYTH LORE sudah siap. Muat ulang halaman."),
+        stale: P("A new version of Mandala - Realm of Conquest is ready. Please reload the page.", "Versi baru Mandala - Realm of Conquest sudah siap. Muat ulang halaman."),
         badMsg: P("Bad message", "Pesan tidak sah"),
         badChar: P("Bad character", "Karakter tidak sah"),
         bodyLarge: P("Body too large", "Permintaan terlalu besar"),
@@ -92468,7 +92468,7 @@ ${error.stack}`;
     var LN = typeof window !== "undefined" ? window : {};
     var wke = false;
     try {
-        wke = typeof localStorage !== "undefined" && localStorage.getItem("aetherion.perf") === "1";
+        wke = typeof localStorage !== "undefined" && localStorage.getItem("mandala.perf") === "1";
     } catch  {}
     var map_13 = new Map;
     var IN = 0;
@@ -121822,7 +121822,7 @@ void main(){
         "skill.volley_release": 69,
         "skill.whirlwind_release": 71
     };
-    var nZ = "aetherion.audio";
+    var nZ = "mandala.audio";
     var uE = 0;
     var Xze = 1;
     var Jye = 2;
@@ -216561,7 +216561,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
     }
     function TSe(e) {
         let a = (t)=>String(t).padStart(2, "0");
-        return `mythlore-${e.getFullYear()}${a(e.getMonth() + 1)}${a(e.getDate())}-${a(e.getHours())}${a(e.getMinutes())}${a(e.getSeconds())}.png`;
+        return `mandala-${e.getFullYear()}${a(e.getMonth() + 1)}${a(e.getDate())}-${a(e.getHours())}${a(e.getMinutes())}${a(e.getSeconds())}.png`;
     }
     var NSe = (e)=>Hb[e]?.title?.name ?? "";
     var ESe = (e)=>{
@@ -232542,7 +232542,7 @@ ${y("gear.roll", {
         }, Lt(v.young))));
     }
     var gr = ka(Ta(), 1);
-    var Xne = "application/x-aetherion-quick";
+    var Xne = "application/x-mandala-quick";
     var $aa = 550;
     var E8e = [
         [
@@ -232948,7 +232948,7 @@ ${y("gear.roll", {
         }
         return "kind";
     };
-    var xP = "application/x-aetherion-item";
+    var xP = "application/x-mandala-item";
     var Jne = (e)=>{
         try {
             return JSON.parse(e.dataTransfer.getData(xP));
@@ -233934,7 +233934,7 @@ ${y("gear.roll", {
         let [W, setW] = Y.useState("");
         let [U, setU] = Y.useState(()=>{
             try {
-                let Se = localStorage.getItem("aetherion.bagSort");
+                let Se = localStorage.getItem("mandala.bagSort");
                 if (xR.includes(Se ?? "")) {
                     return Se;
                 }
@@ -233947,7 +233947,7 @@ ${y("gear.roll", {
         let q = (Se)=>{
             setU(Se);
             try {
-                localStorage.setItem("aetherion.bagSort", Se);
+                localStorage.setItem("mandala.bagSort", Se);
             } catch  {}
             game.invOp("sort", {
                 by: Se
@@ -235654,7 +235654,7 @@ ${y("gear.roll", {
     var mTe = ()=>[
             ...a8
         ].sort((e, a)=>e.z - a.z).map((e)=>e.id);
-    var ure = "aetherion.win.";
+    var ure = "mandala.win.";
     function Mta(e) {
         try {
             let a = JSON.parse(localStorage.getItem(ure + e) ?? "null");
@@ -236287,7 +236287,7 @@ ${y("gear.roll", {
             } catch  {}
         }
     };
-    var gTe = ()=>T4.get("aetherion.guides.off") === "1";
+    var gTe = ()=>T4.get("mandala.guides.off") === "1";
     var dre = [
         "pro.1",
         "pro.2",
@@ -236299,7 +236299,7 @@ ${y("gear.roll", {
     function bTe({ hud }) {
         useBe();
         let hud_self = hud.self;
-        let t = hud_self ? `aetherion.prologue.${hud_self.id}` : "";
+        let t = hud_self ? `mandala.prologue.${hud_self.id}` : "";
         let n = !!hud_self && hud_self.level === 1 && hud.exp === 0 && hud.status === "playing" && !!hud.life && !hud.life.pro && !hud.pro && T4.get(t) !== "1" && !gTe();
         let [r, setR] = mr.useState(false);
         let [o, setO] = mr.useState(0);
@@ -236372,7 +236372,7 @@ ${y("gear.roll", {
             onClick: c
         }, y("pro.skipAll")))));
     }
-    var n8 = "aetherion:open";
+    var n8 = "mandala:open";
     var Tta = [
         "ranking",
         "challenges",
@@ -236650,7 +236650,7 @@ ${y("gear.roll", {
         }
         return a;
     }
-    var cre = (e)=>`aetherion.guides.${e}`;
+    var cre = (e)=>`mandala.guides.${e}`;
     function Nta(e, a, hud) {
         let n = new Set(a);
         return kTe.filter((r)=>e >= r.level && !n.has(r.id) && (!r.when || !!hud && r.when(hud)));
@@ -236736,7 +236736,7 @@ ${y("gear.roll", {
         }
         let h = Nta(r, c, hud);
         let p = h[0];
-        if (!p || r === 1 && hud.exp === 0 && !hud.life?.pro && T4.get(`aetherion.prologue.${hud_self.id}`) !== "1") {
+        if (!p || r === 1 && hud.exp === 0 && !hud.life?.pro && T4.get(`mandala.prologue.${hud_self.id}`) !== "1") {
             return null;
         }
         let g = (w)=>{
@@ -238350,7 +238350,7 @@ ${y("gear.roll", {
                 bre.delete(e);
             };
         }, ()=>SF);
-    var BTe = "text/x-aetherion-skill";
+    var BTe = "text/x-mandala-skill";
     function s8(e, a = -1) {
         return {
             draggable: true,
@@ -239131,7 +239131,7 @@ ${y("gear.roll", {
         }
         return a;
     }
-    var LTe = "aetherion.railFold";
+    var LTe = "mandala.railFold";
     var Jta = ()=>{
         try {
             return localStorage.getItem(LTe) === "1";
@@ -249027,14 +249027,14 @@ ${y("gear.roll", {
     }
     function _ra(e) {
         try {
-            return new Set(JSON.parse(localStorage.getItem(`aetherion.menus.${e}`) ?? "[]"));
+            return new Set(JSON.parse(localStorage.getItem(`mandala.menus.${e}`) ?? "[]"));
         } catch  {
             return new Set;
         }
     }
     function xAe(e, a) {
         try {
-            localStorage.setItem(`aetherion.menus.${e}`, JSON.stringify([
+            localStorage.setItem(`mandala.menus.${e}`, JSON.stringify([
                 ...a
             ]));
         } catch  {}
@@ -249123,7 +249123,7 @@ ${y("gear.roll", {
         Zn.useSyncExternalStore(ke.subscribe, ke.get);
         let [n, setN] = Zn.useState(()=>{
             try {
-                let k = localStorage.getItem("aetherion.dock");
+                let k = localStorage.getItem("mandala.dock");
                 if (k && !deskHud()) {
                     return k === "mini";
                 }
@@ -249137,7 +249137,7 @@ ${y("gear.roll", {
         let o = ()=>{
             setN(!n);
             try {
-                localStorage.setItem("aetherion.dock", n ? "full" : "mini");
+                localStorage.setItem("mandala.dock", n ? "full" : "mini");
             } catch  {}
         };
         let l = [
@@ -253356,7 +253356,7 @@ ${y("gear.roll", {
             try {
                 if (navigator.share) {
                     await navigator.share({
-                        title: "MYTH LORE",
+                        title: "Mandala - Realm of Conquest",
                         text: y("inst.shareText"),
                         url
                     });
@@ -255282,7 +255282,7 @@ ${y("gear.roll", {
         ]));
     var Isa = BNe();
     var Fh = ONe(YP);
-    var RNe = "aetherion.worldmap.view";
+    var RNe = "mandala.worldmap.view";
     var ZF = {
         region: [
             13,
@@ -258085,7 +258085,7 @@ ${y("gear.roll", {
         steer: "gamepad",
         stop: "auto"
     };
-    var cEe = "aetherion.autoMin";
+    var cEe = "mandala.autoMin";
     var ioa = ()=>{
         try {
             let e = localStorage.getItem(cEe);
@@ -261313,7 +261313,7 @@ ${y("gear.roll", {
         }, L.default.createElement("form", {
             className: "panel auth",
             onSubmit: c
-        }, L.default.createElement("h1", null, "MYTH LORE"), L.default.createElement("p", {
+        }, L.default.createElement("h1", null, "Mandala - Realm of Conquest"), L.default.createElement("p", {
             className: "sub"
         }, a === "login" ? y("auth.loginSub") : y("auth.registerSub")), L.default.createElement("label", null, y("auth.username"), L.default.createElement("input", {
             name: "username",
@@ -263598,17 +263598,17 @@ ${y("gear.roll", {
         }, y("net.back"))) : L.default.createElement("p", null, f.status === "connecting" ? y("net.connecting") : y("net.reconnecting")))));
     }
     function hia() {
-        let [e, setE] = L.useState(localStorage.getItem("aetherion.token") ?? "");
+        let [e, setE] = L.useState(localStorage.getItem("mandala.token") ?? "");
         let [t, setT] = L.useState(null);
         let onAuth = (o)=>{
-            localStorage.setItem("aetherion.token", o);
+            localStorage.setItem("mandala.token", o);
             setE(o);
         };
         let onLogout = ()=>{
             if (e) {
                 B4("/api/logout", e, {}).catch(()=>{});
             }
-            localStorage.removeItem("aetherion.token");
+            localStorage.removeItem("mandala.token");
             setE("");
             setT(null);
         };

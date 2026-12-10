@@ -48,7 +48,7 @@ watch.onmessage = (m) => {
   for (const [id, x, y] of msg.mv ?? []) if (id === hero.id) seen.push([x, y]);
 };
 
-const profile = mkdtempSync(join(tmpdir(), "mythlore-smoke-"));
+const profile = mkdtempSync(join(tmpdir(), "mandala-smoke-"));
 const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
   "--no-first-run", "--window-size=1280,800", "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
@@ -85,7 +85,7 @@ try {
   await send("Page.enable");
   await send("Page.navigate", { url: BASE + "/" });
   await sleep(1500);
-  await evaluate(`localStorage.setItem("aetherion.token", ${JSON.stringify(token)}); location.reload(); 1`);
+  await evaluate(`localStorage.setItem("mandala.token", ${JSON.stringify(token)}); location.reload(); 1`);
   await sleep(3000);
   // the hero's own card: the account's first character is a throwaway that sits in the prologue
   const picked = await evaluate(`(() => { const cards = [...document.querySelectorAll(".charcard:not(.new)")];

@@ -124,7 +124,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		ReadHeaderTimeout: 10 * time.Second}
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Printf("mythlore backend on %s (%d zones, %d monsters)", cfg.Addr, len(gd.Zones), len(gd.Monsters))
+		logger.Printf("mandala backend on %s (%d zones, %d monsters)", cfg.Addr, len(gd.Zones), len(gd.Monsters))
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 		}

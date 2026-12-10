@@ -13,7 +13,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
 )
 
-const lockKey = 7_317_001 // arbitrary, fixed: identifies "mythlore migrations" in pg_advisory_lock
+const lockKey = 7_317_001 // arbitrary, fixed: identifies "mandala migrations" in pg_advisory_lock
 
 // Up applies pending migrations and returns the names it applied.
 func Up(ctx context.Context, db *sqldb.DB) ([]string, error) {

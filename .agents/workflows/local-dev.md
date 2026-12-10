@@ -1,7 +1,7 @@
 # Workflow: run and verify locally
 
 1. Static checks:
-   `go -C apps/backend vet ./... && TEST_DATABASE_URL=postgres://mythlore@127.0.0.1:5440/postgres?sslmode=disable go -C apps/backend test -race ./... && node --check apps/client/server.mjs && node apps/client/scripts/check-site.mjs`
+   `go -C apps/backend vet ./... && TEST_DATABASE_URL=postgres://mandala@127.0.0.1:5440/postgres?sslmode=disable go -C apps/backend test -race ./... && node --check apps/client/server.mjs && node apps/client/scripts/check-site.mjs`
 2. Start Postgres and the backend: `apps/backend/scripts/devdb.sh start`, then
    `go -C apps/backend run ./cmd/server` (`:8081`, migrates on start).
 3. Start the client: `node apps/client/server.mjs` (`:8080`, proxies to `UPSTREAM`, default `http://localhost:8081`).

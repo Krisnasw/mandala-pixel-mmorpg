@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const BASE = process.argv[2] || "http://127.0.0.1:8080";
-const DB = process.env.DATABASE_URL || "postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable";
+const DB = process.env.DATABASE_URL || "postgres://mandala@127.0.0.1:5440/mandala?sslmode=disable";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const game = JSON.parse(readFileSync(`${ROOT}apps/backend/data/game.json`, "utf8"));
 const blocking = new Set(game.blocking);

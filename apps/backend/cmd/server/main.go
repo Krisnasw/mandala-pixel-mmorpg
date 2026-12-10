@@ -1,4 +1,4 @@
-// Command server runs the MYTH LORE backend: HTTP API and realtime world on one port, data in Postgres.
+// Command server runs the Mandala - Realm of Conquest backend: HTTP API and realtime world on one port, data in Postgres.
 //
 //	scripts/devdb.sh start && go run ./cmd/server     # :8081 against the local cluster on :5440
 //	ADDR=:9100 DATABASE_URL=postgres://... go run ./cmd/server

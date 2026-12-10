@@ -1,6 +1,6 @@
-# MYTH LORE
+# Mandala - Realm of Conquest
 
-Browser client and Go backend for **MYTH LORE**, a fantasy MMORPG (seven class stages, runes, world bosses,
+Browser client and Go backend for **Mandala - Realm of Conquest**, a fantasy MMORPG (seven class stages, runes, world bosses,
 dungeons, guilds, pets).
 
 ## Quick start

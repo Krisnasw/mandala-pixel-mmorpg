@@ -1,4 +1,4 @@
-// Local MYTH LORE server: serves the cloned client from site/ and proxies every
+// Local Mandala - Realm of Conquest server: serves the cloned client from site/ and proxies every
 // /api/* request and the /ws websocket to UPSTREAM: a local backend by default, so
 // testing never touches real accounts unless UPSTREAM is set to production.
 import http from "node:http";
@@ -87,4 +87,4 @@ server.on("upgrade", (req, socket, head) => {
   ureq.end();
 });
 
-server.listen(PORT, () => console.log(`mythlore clone server on http://127.0.0.1:${PORT}/ (upstream ${UPSTREAM})`));
+server.listen(PORT, () => console.log(`mandala client server on http://127.0.0.1:${PORT}/ (upstream ${UPSTREAM})`));

@@ -4,7 +4,7 @@ Instructions for AI coding agents working in this repo. Tool-specific files (`CL
 
 ## Project
 
-MYTH LORE browser MMORPG. `apps/client/` is the client (served by `apps/client/server.mjs`, which proxies `/api/*`
+Mandala - Realm of Conquest browser MMORPG. `apps/client/` is the client (served by `apps/client/server.mjs`, which proxies `/api/*`
 and `/ws` to `UPSTREAM`); `apps/backend/` is the Go backend (HTTP API, realtime world, Postgres). Read before changing code:
 
 - [docs/architecture.md](docs/architecture.md)
@@ -18,7 +18,7 @@ and `/ws` to `UPSTREAM`); `apps/backend/` is the Go backend (HTTP API, realtime 
 ```sh
 apps/backend/scripts/devdb.sh start          # local Postgres on :5440 (no Docker; data in apps/backend/.pgdata)
 go -C apps/backend run ./cmd/server          # backend on :8081 (migrates DATABASE_URL on start)
-go -C apps/backend test ./...                # backend tests (add -race; TEST_DATABASE_URL=postgres://mythlore@127.0.0.1:5440/postgres?sslmode=disable for repository tests)
+go -C apps/backend test ./...                # backend tests (add -race; TEST_DATABASE_URL=postgres://mandala@127.0.0.1:5440/postgres?sslmode=disable for repository tests)
 go -C apps/backend vet ./...
 node apps/client/server.mjs                  # client on :8080 against UPSTREAM (default localhost:8081)
 node apps/client/scripts/check-site.mjs      # every file the client references exists in site/

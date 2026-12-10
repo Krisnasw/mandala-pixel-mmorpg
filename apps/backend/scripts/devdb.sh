@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Project-local PostgreSQL for development, no Docker: a private cluster in apps/backend/.pgdata on
-# 127.0.0.1:${PGPORT:-5440}, trust auth (localhost only, dev data only), database "mythlore".
+# 127.0.0.1:${PGPORT:-5440}, trust auth (localhost only, dev data only), database "mandala".
 # Usage: scripts/devdb.sh start|stop|status|reset|psql
 set -euo pipefail
 
@@ -8,11 +8,11 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="$DIR/.pgdata"
 PORT="${PGPORT:-5440}"
 LOG="$DATA/server.log"
-URL="postgres://mythlore@127.0.0.1:$PORT/mythlore?sslmode=disable"
+URL="postgres://mandala@127.0.0.1:$PORT/mandala?sslmode=disable"
 
 init() {
   [ -f "$DATA/PG_VERSION" ] && return
-  initdb -D "$DATA" -U mythlore --auth=trust --encoding=UTF8 --no-locale >/dev/null
+  initdb -D "$DATA" -U mandala --auth=trust --encoding=UTF8 --no-locale >/dev/null
   # Listen on loopback only and keep the socket inside the data dir (no /run/postgresql needed).
   cat >>"$DATA/postgresql.conf" <<EOF
 listen_addresses = '127.0.0.1'
@@ -28,8 +28,8 @@ start() {
     return
   fi
   pg_ctl -D "$DATA" -l "$LOG" -w start >/dev/null
-  psql -h 127.0.0.1 -p "$PORT" -U mythlore -d postgres -Atqc "SELECT 1 FROM pg_database WHERE datname = 'mythlore'" | grep -q 1 \
-    || createdb -h 127.0.0.1 -p "$PORT" -U mythlore mythlore
+  psql -h 127.0.0.1 -p "$PORT" -U mandala -d postgres -Atqc "SELECT 1 FROM pg_database WHERE datname = 'mandala'" | grep -q 1 \
+    || createdb -h 127.0.0.1 -p "$PORT" -U mandala mandala
   echo "running: $URL"
 }
 

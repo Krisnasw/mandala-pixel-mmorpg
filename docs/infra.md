@@ -12,13 +12,13 @@ Postgres on the machine.
 apps/backend/scripts/devdb.sh start        # once per boot; also: stop | status | reset | psql
 go -C apps/backend run ./cmd/server        # applies pending migrations, then serves :8081
 go -C apps/backend run ./cmd/migrate       # migrations only
-go -C apps/backend build -o mythlore-server ./cmd/server   # single static binary (pure-Go pgx, no cgo)
+go -C apps/backend build -o mandala-server ./cmd/server   # single static binary (pure-Go pgx, no cgo)
 ```
 
 | Env var | Default | Meaning |
 |---------|---------|---------|
 | `ADDR` | `:8081` | Listen address for the HTTP API and `/ws`. |
-| `DATABASE_URL` | `postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable` | Postgres connection URL (also read by `cmd/migrate`). |
+| `DATABASE_URL` | `postgres://mandala@127.0.0.1:5440/mandala?sslmode=disable` | Postgres connection URL (also read by `cmd/migrate`). |
 | `MIGRATE` | `1` | `0` skips applying migrations at start (run `cmd/migrate` from the deploy instead). |
 | `BCRYPT_COST` | `10` | bcrypt cost for new password hashes (4-14). |
 | `MYTHLORE_ADMINS` | unset | Comma-separated account names made admin each start (they can then use `/ban` and the rest in chat). Without it: `UPDATE account.accounts SET role = 'admin' WHERE lower(username) = 'name';` (roles: `player`, `mod`, `admin`; a moderator is `'mod'`). |

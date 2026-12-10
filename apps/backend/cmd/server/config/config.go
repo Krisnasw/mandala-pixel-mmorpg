@@ -10,7 +10,7 @@ import (
 )
 
 // DefaultDatabaseURL is the project-local cluster scripts/devdb.sh starts (trust auth, 127.0.0.1 only).
-const DefaultDatabaseURL = "postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable"
+const DefaultDatabaseURL = "postgres://mandala@127.0.0.1:5440/mandala?sslmode=disable"
 
 type Config struct {
 	Addr        string   // ADDR, default :8081

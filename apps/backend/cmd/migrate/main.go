@@ -14,7 +14,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/platform/sqldb"
 )
 
-const defaultURL = "postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable"
+const defaultURL = "postgres://mandala@127.0.0.1:5440/mandala?sslmode=disable"
 
 func main() {
 	url := os.Getenv("DATABASE_URL")

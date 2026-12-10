@@ -201,7 +201,7 @@ const COLLECT = `(() => {
   return { worldBosses: ml.worldBosses(), season: ml.season(), siege: ml.siege(), raid: ml.raid(), dungeons: ml.dungeons(), maxLevel, blocking, expNext, jobs, auto: ml.autoDefaults(), monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, mentor: ml.mentor(), fshop: ml.fshop(), skills, quests, abilities, life, guild: ml.guild(), souls: ml.souls(), pets: ml.pets(), comp: ml.comp(), journal: ml.journal(), rift: ml.rift(), vectors, failed };
 })()`;
 
-const profile = mkdtempSync(join(tmpdir(), "mythlore-data-"));
+const profile = mkdtempSync(join(tmpdir(), "mandala-data-"));
 const port = 9800 + Math.floor(Math.random() * 100);
 const chrome = spawn(process.env.CHROME || "chromium", ["--headless=new", `--remote-debugging-port=${port}`,
   `--user-data-dir=${profile}`, "--no-first-run", "about:blank"], { stdio: "ignore" });

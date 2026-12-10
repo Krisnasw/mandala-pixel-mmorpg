@@ -1,7 +1,7 @@
 // Integration tests of the postgres repositories, the migrations and persistence.Transact against a real
 // server. They need TEST_DATABASE_URL (a role allowed to CREATE DATABASE) and skip without it:
 //
-//	TEST_DATABASE_URL=postgres://mythlore@127.0.0.1:5440/postgres?sslmode=disable go test ./internal/repositories/...
+//	TEST_DATABASE_URL=postgres://mandala@127.0.0.1:5440/postgres?sslmode=disable go test ./internal/repositories/...
 package postgres_test
 
 import (
@@ -41,7 +41,7 @@ func freshDB(t *testing.T) *sqldb.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := fmt.Sprintf("mythlore_test_%d", rand.Uint32())
+	name := fmt.Sprintf("mandala_test_%d", rand.Uint32())
 	if _, err := root.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatal(err)
 	}
