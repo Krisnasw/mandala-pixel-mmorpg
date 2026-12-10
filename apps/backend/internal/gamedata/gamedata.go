@@ -215,6 +215,8 @@ type Data struct {
 	Objects     map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
 	Dungeons    *Dungeons              `json:"dungeons"`
 	WorldBosses WorldBosses            `json:"worldBosses"`
+	Mentor      Mentor                 `json:"mentor"`
+	FShop       FactionShops           `json:"fshop"`
 	Guild       Guild                  `json:"guild"`
 	Auto        json.RawMessage        `json:"auto"` // the client's default auto-hunt settings (cleanAutoConfig of {})
 	Travel      struct {

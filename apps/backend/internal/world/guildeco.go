@@ -366,6 +366,7 @@ func (w *World) guildMul(p *Player, building string) float64 {
 // expBonus applies the Barracks and a burning Guild Banner to a kill's EXP; they add to each other.
 func (w *World) expBonus(p *Player, exp int64) int64 {
 	mul := w.guildMul(p, "barracks")
+	mul += w.mentorBonus(p)
 	if p.life.GP.Ban > w.nowMs() {
 		mul += w.deps.Data.Guild.Banner.ExpPct
 	}

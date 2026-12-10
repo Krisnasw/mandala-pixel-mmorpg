@@ -15,6 +15,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/guildbank"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mentor"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
@@ -77,4 +78,13 @@ func GuildBank(db *sqldb.DB) (*guildbank.UseCase, error) {
 		return nil, err
 	}
 	return guildbank.New(p, time.Now), nil
+}
+
+// Mentor builds the mentor usecase (bonds, Mentor Points and the shop saved with the bag).
+func Mentor(db *sqldb.DB) (*mentor.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) mentor.Repos { return gamerepo.New(tx) })
+	if err != nil {
+		return nil, err
+	}
+	return mentor.New(p, time.Now), nil
 }

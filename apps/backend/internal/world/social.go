@@ -183,7 +183,7 @@ func (w *World) presence(p *Player, on bool) {
 	if on {
 		msg = map[string]any{"t": "presence", "on": ids, "off": []int64{}}
 	}
-	for _, f := range p.friends {
+	for _, f := range append(slices.Clone(p.friends), p.mentor.ids...) { // the mentor list shows presence too
 		if o := w.players[f]; o != nil {
 			w.send(o.conn, msg)
 		}

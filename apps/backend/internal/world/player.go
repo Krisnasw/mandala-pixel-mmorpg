@@ -85,6 +85,8 @@ type Player struct {
 	disc          []string          // attuned waypoints
 	onPortal      bool              // standing on a portal tile (it fires once per step onto it)
 	autoCfg       json.RawMessage   // auto-hunt settings the client last sent; nil until then
+	autoOn        bool              // the client is auto hunting (its "auto" message)
+	mentor        mentorState       // mentor bonds and points, from the last list
 
 	pvp      pvpState         // kills, deaths and honour (saved); the rest of the PvP state lives in memory
 	pvpMode  pvp.Mode         // how this player meets others; the client resends it on every welcome
@@ -223,6 +225,8 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.sendQuests(p)
 	w.sendAsc(p)
 	w.sendLife(p)
+	w.refreshMentor(p.char.ID)
+	w.afkSettle(p)
 	w.sendWorldBosses(p)
 	return p
 }
@@ -287,6 +291,7 @@ func (w *World) Handle(p *Player, in Input) {
 			p.zone.startAttack(p, w.nowMs())
 		}
 	case "auto":
+		p.autoOn = in.On
 		if autoCfgValid(in.Cfg) {
 			p.autoCfg = in.Cfg
 		}
@@ -308,6 +313,12 @@ func (w *World) Handle(p *Player, in Input) {
 		w.partyOp(p, in)
 	case "trade":
 		w.tradeOp(p, in)
+	case "mentor":
+		w.mentorOp(p, in)
+	case "pro":
+		w.proOp(p, in)
+	case "afk":
+		w.afkOp(p, in)
 	case "friends":
 		w.friendOp(p, in)
 	case "mail":
@@ -401,6 +412,7 @@ func (w *World) gainExp(p *Player, amount int64) {
 	if r.Leveled == 0 {
 		return
 	}
+	w.mentorLevelled(p, r.Level-r.Leveled, r.Level)
 	p.recalcStats(w.deps.Data)
 	p.hp, p.res, p.hpDirty = p.stats.MaxHP, p.stats.MaxRes, true
 	w.sendStats(p)

@@ -19,7 +19,6 @@ var (
 	errNotHere      = errors.New("Talk to the quest giver to do that")
 	errQuestNotDone = errors.New("The quest is not finished yet")
 	errNoQuest      = errors.New("You do not have this quest")
-	errNoShop       = errors.New("Faction shops are not open yet")
 )
 
 func (w *World) loadQuests(p *Player) {
@@ -60,7 +59,9 @@ func (w *World) questOp(p *Player, in Input) {
 		return
 	}
 	if in.Op == "shop" {
-		w.refuse(p, errNoShop)
+		if err := w.factionShop(p, in); err != nil {
+			w.refuse(p, err)
+		}
 		return
 	}
 	r := w.deps.Data.Quests
@@ -122,10 +123,17 @@ func (w *World) turnIn(p *Player, q *quest.Def, now int64) error {
 			return item.ErrBagFull
 		}
 	}
+	rises, err := w.repGifts(p, &trial, reward.Rep)
+	if err != nil {
+		return err
+	}
 	rw := r.TurnIn(&p.quests, q, now)
 	p.bag.Inv = trial.Inv
 	p.char.Gold += rw.Gold
 	r.AddRep(p.rep, rw.Rep)
+	for _, text := range rises {
+		w.sys(p, "", text)
+	}
 	if quest.IsTrial(q.ID) {
 		p.char.Stage = quest.Stage(p.char.Job, p.quests, len(w.deps.Data.Skills.Points))
 		w.sendBuild(p) // more skill points and tiers
