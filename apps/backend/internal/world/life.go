@@ -36,6 +36,7 @@ type lifeState struct {
 		SD  int64 `json:"sd"`  // day the daily upgrade stones were taken
 		// Daily dungeon instance entries (journal.go): used today, whether the player spends them, dungeons cleared once.
 		DG      int      `json:"dg"`
+		RD      int      `json:"rd"` // raid clears rewarded today (raid.go)
 		NoClaim bool     `json:"noclaim"`
 		First   []string `json:"first"`
 	} `json:"rw"`
@@ -148,6 +149,7 @@ func (w *World) sendLife(p *Player) {
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
+		rw["rd"] = p.life.RW.RD
 		w.rwFill(p, rw)
 	}
 	w.send(p.conn, map[string]any{"t": "life", "life": out})

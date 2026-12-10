@@ -55,6 +55,7 @@ type dungeonRun struct {
 	nextID     int64
 	returns    map[int64]returnPoint
 	dry        map[int64]bool // players whose run gives no EXP, gold or loot (no dungeon entry)
+	raid       *raidState     // set on a raid: a run of the raid zone with its own waves and rewards (raid.go)
 }
 
 type readyCheck struct {
@@ -69,7 +70,9 @@ type readyCheck struct {
 func (r *dungeonRun) last() int { return len(r.def.Stages) - 1 }
 
 // sealed: the boss room is closed while halls remain and again during the boss fight.
-func (r *dungeonRun) sealed() bool { return r.state == "active" && (r.stage < r.last() || r.final) }
+func (r *dungeonRun) sealed() bool {
+	return r.raid == nil && r.state == "active" && (r.stage < r.last() || r.final)
+}
 
 func (r *dungeonRun) locked() bool { return r.state == "active" && r.stage < r.last() }
 
@@ -234,8 +237,17 @@ func (w *World) startRun(dg *gamedata.Dungeon, diff string, players []*Player, p
 	if zdef == nil || m == nil {
 		return
 	}
+	r := w.newRun(dg, m, zdef, diff, len(players), party)
+	w.spawnStage(r, 0)
+	for _, p := range players {
+		w.enterRun(r, p)
+	}
+}
+
+// newRun opens the private copy of a zone for a run; the caller spawns the first stage and brings the players in.
+func (w *World) newRun(dg *gamedata.Dungeon, m *gamedata.DungeonMap, zdef *gamedata.Zone, diff string, size int, party int64) *dungeonRun {
 	w.runSeq++
-	r := &dungeonRun{id: w.runSeq, def: dg, m: m, diff: diff, party: party, size: len(players), state: "active",
+	r := &dungeonRun{id: w.runSeq, def: dg, m: m, diff: diff, party: party, size: size, state: "active",
 		startedAt: w.nowMs(), nextID: monsterIDBase, returns: map[int64]returnPoint{}, dry: map[int64]bool{}}
 	r.key = fmt.Sprintf("%s#%d", dg.Zone, r.id)
 	r.z = newZone(w, zdef)
@@ -244,17 +256,16 @@ func (w *World) startRun(dg *gamedata.Dungeon, diff string, players []*Player, p
 	if party != 0 {
 		w.runOfParty[party] = r.id
 	}
-	w.spawnStage(r, 0)
-	for _, p := range players {
-		w.enterRun(r, p)
-	}
+	return r
 }
 
 func (w *World) enterRun(r *dungeonRun, p *Player) {
 	r.returns[p.char.ID] = returnPoint{zone: p.zone.def.ID, x: p.x, y: p.y}
 	w.transferTo(p, r.z, gamedata.TileCenter(r.z.def.Spawn.TX), gamedata.TileCenter(r.z.def.Spawn.TY))
 	p.run = r
-	w.dungeonEntry(r, p)
+	if r.raid == nil {
+		w.dungeonEntry(r, p)
+	}
 	w.sendRun(r)
 }
 
@@ -283,6 +294,9 @@ func (w *World) spawnStage(r *dungeonRun, i int) {
 		hp := gamedata.PartyHPScale(r.size)
 		if s.Type == r.def.Boss {
 			hp = gamedata.BossPartyHPScale(r.size)
+			if r.raid != nil {
+				hp = raidHPScale(r.size)
+			}
 		}
 		scaled := md.Scaled(diff.HP*hp, diff.Atk, diff.Exp, diff.Gold, diff.Level)
 		for range s.Count {
@@ -296,6 +310,10 @@ func (w *World) spawnStage(r *dungeonRun, i int) {
 
 // dungeonKill moves the run on when the current stage has no monsters left.
 func (w *World) dungeonKill(r *dungeonRun) {
+	if r.raid != nil {
+		w.raidKill(r)
+		return
+	}
 	if r.state != "active" || r.left() > 0 {
 		return
 	}
@@ -352,6 +370,9 @@ func (w *World) tickDungeons(now int64) {
 			continue
 		}
 		r.emptySince = 0
+		if r.raid != nil {
+			w.raidTick(r, now)
+		}
 		if r.state == "active" && r.stage == r.last() && !r.final {
 			for _, p := range r.z.players {
 				if p.alive() && r.m.Rooms[min(ds.BossRoom, len(r.m.Rooms)-1)].Contains(p.x, p.y) {
@@ -400,6 +421,10 @@ func (w *World) runView(r *dungeonRun) map[string]any {
 
 func (w *World) sendRun(r *dungeonRun) {
 	r.sentAt = w.nowMs()
+	if r.raid != nil {
+		w.sendRaid(r)
+		return
+	}
 	msg := map[string]any{"t": "dng", "run": w.runView(r)}
 	for _, p := range r.z.players {
 		w.send(p.conn, msg)

@@ -61,7 +61,9 @@ type World struct {
 
 	runs        map[int64]*dungeonRun
 	runSeq      int64
-	runOfParty  map[int64]int64       // party id -> its dungeon run
+	runOfParty  map[int64]int64      // party id -> its dungeon run
+	raids       map[int64]*raidLobby // raid groups by id (raid.go)
+	raidSeq     int64
 	ready       map[int64]*readyCheck // by party id
 	wbSentAt    int64
 	omenDay     int64                // the UTC day the omen was last announced
@@ -82,7 +84,7 @@ func New(d Deps) *World {
 	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
 		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
-		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{},
+		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{}, raids: map[int64]*raidLobby{},
 		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{},
 		queue: map[int64]*qEntry{}, proposed: map[int64]*proposal{}, matches: map[int64]*match{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives

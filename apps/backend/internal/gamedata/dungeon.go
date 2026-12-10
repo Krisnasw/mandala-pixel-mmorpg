@@ -158,3 +158,15 @@ type WorldBosses struct {
 	HPMul         float64 `json:"hpMul"`
 	RewardsPerDay int     `json:"rewardsPerDay"`
 }
+
+// Raid is the client's RAIDS (the bosses in weekly order), RAID_LEVEL, RAID_MIN, RAID_MAX and RAID_ZONE.
+type Raid struct {
+	Bosses []struct {
+		Boss  string `json:"boss"`
+		Place string `json:"place"`
+	} `json:"bosses"`
+	Level int    `json:"level"`
+	Min   int    `json:"min"`
+	Max   int    `json:"max"`
+	Zone  string `json:"zone"`
+}

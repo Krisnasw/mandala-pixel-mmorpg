@@ -422,7 +422,7 @@ func (w *World) upgradeChance(base float64) float64 {
 // rwRoll starts the day's counters over (the client's Np).
 func (w *World) rwRoll(p *Player) {
 	if d := day(w.nowMs()); p.life.RW.Day != d {
-		p.life.RW.Day, p.life.RW.WB, p.life.RW.DG = d, 0, 0
+		p.life.RW.Day, p.life.RW.WB, p.life.RW.DG, p.life.RW.RD = d, 0, 0, 0
 	}
 }
 

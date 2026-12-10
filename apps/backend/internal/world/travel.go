@@ -48,7 +48,7 @@ func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
 			}
 		}
 	}
-	if ch.HasPos && ch.Zone != arenaZone && ch.Zone != homeMap && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
+	if ch.HasPos && ch.Zone != arenaZone && ch.Zone != homeMap && ch.Zone != w.deps.Data.Raid.Zone && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
 		if z := w.zone(ch.Zone); z != nil && !z.def.Blocked(ch.X, ch.Y) {
 			return z, ch.X, ch.Y
 		}
@@ -68,8 +68,12 @@ func (w *World) transfer(p *Player, zoneID string, x, y float64) {
 // transferTo moves a player into a zone instance (a field zone or a dungeon run's copy).
 func (w *World) transferTo(p *Player, z *zone, x, y float64) {
 	if p.run != nil && p.run.z != z { // any way out of a run ends the player's part in it
+		cue := "dng"
+		if p.run.raid != nil {
+			cue = "raid"
+		}
 		p.run = nil
-		w.send(p.conn, map[string]any{"t": "dng", "run": nil})
+		w.send(p.conn, map[string]any{"t": cue, "run": nil})
 	}
 	old := p.zone
 	delete(p.zone.players, p.char.ID)
