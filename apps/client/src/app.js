@@ -261560,11 +261560,37 @@ ${y("gear.roll", {
             }
         };
         return L.default.createElement("div", {
-            className: "screen"
-        }, L.default.createElement("form", {
+            className: "screen login"
+        }, L.default.createElement("div", {
+            className: "brand"
+        }, L.default.createElement("h1", null, L.default.createElement("img", {
+            src: "/ref/ui/login/logo.png",
+            alt: "Mandala - Realm of Conquest"
+        }))), L.default.createElement("form", {
             className: "panel auth",
             onSubmit: c
-        }, L.default.createElement("h1", null, "Mandala - Realm of Conquest"), L.default.createElement("p", {
+        }, L.default.createElement("div", {
+            className: "authtabs",
+            role: "tablist"
+        }, [
+            [
+                "login",
+                "auth.signIn"
+            ],
+            [
+                "register",
+                "auth.create"
+            ]
+        ].map(([m, k])=>L.default.createElement("button", {
+                type: "button",
+                key: m,
+                role: "tab",
+                "aria-selected": a === m,
+                onClick: ()=>{
+                    setA(m);
+                    setI("");
+                }
+            }, y(k)))), L.default.createElement("p", {
             className: "sub"
         }, a === "login" ? y("auth.loginSub") : y("auth.registerSub")), L.default.createElement("label", null, y("auth.username"), L.default.createElement("input", {
             name: "username",
@@ -261586,18 +261612,16 @@ ${y("gear.roll", {
         }, i), L.default.createElement("button", {
             className: "primary",
             disabled: u
-        }, a === "login" ? y("auth.signIn") : y("auth.create")), L.default.createElement(FPComponent, {
+        }, a === "login" ? y("auth.signIn") : y("auth.create")), L.default.createElement("div", {
+            className: "or",
+            "aria-hidden": "true"
+        }), L.default.createElement(FPComponent, {
             onCredential,
             text: a === "login" ? "signin_with" : "signup_with",
             disabled: u
-        }), L.default.createElement("button", {
-            type: "button",
-            className: "link",
-            onClick: ()=>{
-                setA(a === "login" ? "register" : "login");
-                setI("");
-            }
-        }, a === "login" ? y("auth.toRegister") : y("auth.toLogin"))));
+        })), L.default.createElement("footer", {
+            className: "loginfoot"
+        }, L.default.createElement("span", null, "\u2726 Mandala - Realm of Conquest"), L.default.createElement("span", null, "A fantasy MMORPG in your browser")));
     }
     function Qoa({ field, job, value, onChange }) {
         let r = Koa(field);

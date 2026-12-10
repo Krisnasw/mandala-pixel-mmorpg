@@ -26,6 +26,8 @@ renders, predicts its own movement, plays audio, and sends player input over the
 | `audio/{music,ambience,sfx}/…` | Ogg Vorbis assets, grouped by category then zone/entity. |
 | `assets/manifest.json` | Sprite-sheet index (currently empty: `sheets: [], assets: []`). |
 | `ref/{characters,world,fx2}/…` | Reference PNG art, preloaded per zone. |
+| `ref/ui/login/` | Sign-in art: static backdrop `bg.png`, `emblem.png` crest, full `logo.png` (crest + wordmark). |
+| `favicon.ico`, `og-image.png` | Tab icon (16/32/48) and 1200×630 social preview, built from the emblem and backdrop. |
 
 ## Backend (`apps/backend/`, Go)
 
@@ -96,5 +98,7 @@ data/game.json                   exported from the client bundle by tools/extrac
   The client's `register()` failure is caught, so `/sw.js` 404s harmlessly locally.
 - `heroworker.js` and `clock.js` are plain copies of `src/`. `apps/client/scripts/check-site.mjs` fails if a
   referenced file is missing or a worker drifts from `src/`.
-- `icon-512.png` and `icon-maskable.png` are generated from `icon-192.png` (not production art).
+- `bg.png` and `emblem.png` are AI-generated (Gemini 2.5 Flash Image); the wordmark is Noto Serif Display Black (OFL)
+  rendered with ImageMagick. `icon-*.png`, `favicon.ico` and `og-image.png` are derived from them.
+- `og:image` is a relative URL; some crawlers need an absolute one once the production domain is fixed.
 - The backend implements only part of the game; see [roadmap.md](roadmap.md).

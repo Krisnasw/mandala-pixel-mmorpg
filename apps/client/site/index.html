@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon-192.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <title>Mandala - Realm of Conquest</title>
 <meta name="application-name" content="Mandala - Realm of Conquest">
@@ -18,8 +19,12 @@
 <meta property="og:site_name" content="Mandala - Realm of Conquest">
 <meta property="og:title" content="Mandala - Realm of Conquest">
 <meta property="og:description" content="A fantasy MMORPG in your browser. Seven class stages, runes, world bosses, dungeons, guilds and pets.">
-<meta property="og:image" content="/icon-512.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mandala - Realm of Conquest: a golden lotus crest over a temple city">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="/og-image.png">
 <meta name="twitter:title" content="Mandala - Realm of Conquest">
 <style>
   /* type: monospace pixel-ish UI text and titles (the palette is in the skin block at the end) */
@@ -858,6 +863,46 @@
   .screen { position: relative; z-index: 1; }
   .screen > .panel { background: rgba(22,20,32,.9); box-shadow: 0 0 0 1px #0a0810, 0 12px 40px rgba(0,0,0,.6); }
   /* the loading card: a row of pixel blocks lighting in turn */
+  /* sign-in: a static painted backdrop (ref/ui/login/bg.png) over the animated title art; logo above the panel, footer strip below */
+  .screen.login { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 16px 0;
+    background: linear-gradient(rgba(10,8,16,.05) 55%, rgba(10,8,16,.55)), #0d1018 url(/ref/ui/login/bg.png) center / cover no-repeat; image-rendering: pixelated; }
+  .screen.login > .brand { margin-top: auto; text-align: center; }
+  .screen.login > .panel { margin: 0; }
+  .login .brand h1 { margin: 0; line-height: 0; }
+  .login .brand img { width: clamp(240px, 32vw, 440px); height: auto; filter: drop-shadow(0 8px 16px rgba(0,0,0,.55)); }
+  /* the sign-in card: double gold frame with corner studs, crimson tabs like the logo ribbon, gold bevel button */
+  .screen.login > .panel.auth { position: relative; width: min(380px, 100%); gap: 14px; padding: 20px 22px 22px; border: 2px solid #b8862c; border-radius: 4px;
+    background: linear-gradient(#1c2136, #11131e); box-shadow: 0 0 0 2px #2a1606, inset 0 0 0 3px #11131e, inset 0 0 0 4px rgba(224,176,80,.35), 0 16px 44px rgba(0,0,0,.65); }
+  .screen.login > .panel.auth::before, .screen.login > .panel.auth::after { content: ""; position: absolute; top: -7px; width: 10px; height: 10px; background: #f0c060;
+    border: 2px solid #2a1606; transform: rotate(45deg); }
+  .screen.login > .panel.auth::before { left: -7px; } .screen.login > .panel.auth::after { right: -7px; }
+  .login .authtabs { display: grid; grid-template-columns: 1fr 1fr; margin: -20px -22px 0; border-bottom: 2px solid #b8862c; }
+  .login .authtabs button { border: 0; border-radius: 0; padding: 12px 8px; background: #151a2c; color: #9a93ad; box-shadow: none;
+    font: 600 14px var(--font-title); letter-spacing: .1em; text-transform: uppercase; }
+  .login .authtabs button:first-child { border-top-left-radius: 2px; } .login .authtabs button:last-child { border-top-right-radius: 2px; }
+  .login .authtabs button:hover { background: #1e2540; color: #e8ddc0; }
+  .login .authtabs button[aria-selected="true"] { background: linear-gradient(#9a2a2a, #641616); color: #ffe9b0; box-shadow: inset 0 -3px 0 #e0b050; text-shadow: 0 1px 0 #2a0a0a; }
+  .login .auth label { color: #c9b48a; font-size: 11px; letter-spacing: .14em; gap: 6px; }
+  .login .auth input { padding: 11px 12px 11px 38px; font-size: 15px; border: 1px solid #3a3550; border-radius: 3px; background: #0b0d16 no-repeat 12px center / 16px;
+    box-shadow: inset 0 2px 0 rgba(0,0,0,.45); image-rendering: pixelated; }
+  .login .auth input[name="username"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23c9a560' d='M6 2h4v1h1v4h-1v1H6V7H5V3h1zM3 11h1v-1h8v1h1v3H3z'/%3E%3C/svg%3E"); }
+  .login .auth input[name="password"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23c9a560' d='M5 3h1V2h4v1h1v4h1v1h1v6H3V8h1V7h1zm2 0v4h2V3zm0 7v2h2v-2z'/%3E%3C/svg%3E"); }
+  .login .auth input:focus { border-color: #e0b050; box-shadow: inset 0 2px 0 rgba(0,0,0,.45), 0 0 0 3px rgba(224,176,80,.18); }
+  .login .auth :is(input, button):focus-visible { outline-color: #e0b050; }
+  .login .auth button.primary { margin-top: 4px; padding: 12px; border: 1px solid #6a3c0c; border-radius: 3px; color: #2a1606; text-shadow: 0 1px 0 rgba(255,240,200,.5);
+    font: 700 15px var(--font-title); letter-spacing: .14em; text-transform: uppercase;
+    background: linear-gradient(#ffe39a 0 2px, #f0c060 2px, #c8892a); box-shadow: inset 0 -3px 0 rgba(106,60,12,.45), 0 2px 0 #2a1606; }
+  .login .auth button.primary:hover:not(:disabled) { background: linear-gradient(#fff0c0 0 2px, #ffd27a 2px, #d89a36); }
+  .login .auth button.primary:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgba(106,60,12,.45), 0 1px 0 #2a1606; }
+  .login .auth .err { margin: 0; padding: 7px 10px; background: rgba(160,40,40,.18); border-left: 3px solid #d05050; border-radius: 2px; }
+  /* a gold rule with a stud between the password button and Google, only when the Google button is there */
+  .login .auth .or { display: none; height: 10px; background: linear-gradient(90deg, transparent, rgba(224,176,80,.55) 30% 45%, transparent 45% 55%, rgba(224,176,80,.55) 55% 70%, transparent) center / 100% 1px no-repeat; position: relative; }
+  .login .auth .or:has(+ .gsignin) { display: block; }
+  .login .auth .or::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; background: #e0b050; transform: translate(-50%, -50%) rotate(45deg); }
+  .loginfoot { margin-top: auto; align-self: stretch; margin-inline: -16px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px;
+    background: rgba(10,12,22,.88); border-top: 1px solid rgba(224,176,80,.35); color: var(--dim); font-size: 11px; letter-spacing: .06em; }
+  @media (max-height: 520px) { .login .brand img { width: 130px; } .screen.login { gap: 8px; padding-top: 8px; } .screen.login > .panel.auth { gap: 8px; padding-bottom: 14px; }
+    .login .authtabs button { padding: 8px; } .login .auth input { padding-block: 7px; } .login .auth button.primary { padding: 8px; margin-top: 0; } .loginfoot, .login .auth .sub { display: none; } .screen.login { padding-bottom: 16px; } .screen.login > .panel { margin-bottom: auto; } }
   .screen > .panel.loading { display: grid; justify-items: center; gap: 10px; padding: 18px 28px; letter-spacing: .12em; }
   .loadblocks { display: flex; gap: 4px; } .loadblocks i { width: 8px; height: 8px; background: #3a3852; box-shadow: 0 0 0 1px #0a0810; animation: loadblock 1.2s steps(1) infinite; }
   .loadblocks i:nth-child(2) { animation-delay: .15s; } .loadblocks i:nth-child(3) { animation-delay: .3s; } .loadblocks i:nth-child(4) { animation-delay: .45s; } .loadblocks i:nth-child(5) { animation-delay: .6s; }

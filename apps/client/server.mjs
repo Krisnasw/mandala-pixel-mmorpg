@@ -17,7 +17,7 @@ const transport = up.protocol === "https:" ? https : http;
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".json": "application/json", ".webmanifest": "application/manifest+json",
-  ".png": "image/png", ".ogg": "audio/ogg", ".wav": "audio/wav", ".css": "text/css",
+  ".png": "image/png", ".ico": "image/x-icon", ".ogg": "audio/ogg", ".wav": "audio/wav", ".css": "text/css",
 };
 
 function proxyApi(req, res) {
