@@ -39,8 +39,11 @@ type lifeState struct {
 	Home        homeState   `json:"home"`   // furniture, garden, rest (home.go)
 	Season      seasonState `json:"season"` // the season pass (season.go)
 	SeasonLogin int64       `json:"sld"`    // day of the last season login credit
-	Auras       []string    `json:"auras"`  // weapon glows owned; the season pass hands out some
+	Auras       []string    `json:"auras"`  // glows owned (bought, or from the season pass)
 	Titles      []string    `json:"titles"`
+	Act         actState    `json:"act"`  // activity points and the blessing (cosmetic.go)
+	Cos         cosState    `json:"cos"`  // dyes and boss outfit
+	Aura        string      `json:"aura"` // the glow worn
 }
 
 const (
@@ -105,6 +108,7 @@ func (w *World) loadLife(p *Player, raw []byte) {
 	}
 	p.life = l
 	w.seasonSync(p)
+	p.loadCosmetics(&rules.Cosmetics)
 	p.refreshFood(rules, now)
 }
 
@@ -133,6 +137,7 @@ func (w *World) sendLife(p *Player) {
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
+	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 	}
@@ -202,6 +207,8 @@ func (w *World) lifeOp(p *Player, in Input) {
 		err = w.homeBuy(p, in.Base)
 	case "claim":
 		err = w.seasonClaim(p, in.Level)
+	case "dye", "undye", "buydye", "wear", "aura", "buyaura", "bless", "reroll":
+		err = w.cosOp(p, in)
 	default:
 		err = errNotUsable
 	}

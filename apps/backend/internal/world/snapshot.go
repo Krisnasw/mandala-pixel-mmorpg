@@ -22,9 +22,13 @@ func (w *World) welcome(p *Player) map[string]any {
 }
 
 func (p *Player) remote() map[string]any {
-	return map[string]any{"id": p.char.ID, "name": p.char.Name, "job": p.char.Job, "level": p.char.Level,
+	m := map[string]any{"id": p.char.ID, "name": p.char.Name, "job": p.char.Job, "level": p.char.Level,
 		"stage": p.char.Stage, "ap": rawJSON(p.char.Appearance), "x": p.x, "y": p.y, "d": p.dir,
 		"hp": math.Ceil(p.hp), "mhp": p.stats.MaxHP, "st": p.fx.bits()}
+	if p.life.Aura != "" {
+		m["wk"] = p.life.Aura // the aura glow others see on the weapon
+	}
+	return m
 }
 
 func (m *monster) remote() map[string]any {

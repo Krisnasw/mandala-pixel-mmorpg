@@ -68,12 +68,13 @@ func (w *World) refuse(p *Player, err error) {
 func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 	r := w.deps.Data.Items
 	job := w.deps.Data.Jobs[p.char.Job]
+	rate *= 1 + w.blessBonus(p, "drop")
 	drop := r.Loot(w.deps.Rand, level, elite, p.char.Job, job != nil && job.Resource == "rage", rate, gold)
 	drop.Items = append(drop.Items, w.depthScroll(p, elite, rate)...)
 	if drop.Gold == 0 && len(drop.Items) == 0 {
 		return
 	}
-	drop.Gold = int64(float64(drop.Gold) * w.guildMul(p, "treasury"))
+	drop.Gold = int64(float64(drop.Gold) * (w.guildMul(p, "treasury") + w.blessBonus(p, "gold")))
 	p.char.Gold += drop.Gold
 	added, lost := r.Add(&p.bag, drop.Items, newUID)
 	if added == nil {
@@ -269,7 +270,7 @@ func (w *World) buy(p *Player, base string, qty int) error {
 	for _, b := range r.Potions {
 		sold = sold || b == base
 	}
-	if !sold {
+	if !sold && !w.goldDye(base) {
 		return errNotSold
 	}
 	if qty < 1 || qty > maxBuyQty {

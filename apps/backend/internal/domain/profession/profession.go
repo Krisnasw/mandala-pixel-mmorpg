@@ -91,6 +91,8 @@ type Rules struct {
 	Home    HomeRules           `json:"home"`
 	Season  SeasonRules         `json:"season"`
 
+	Cosmetics Cosmetics `json:"cosmetics"` // dyes, outfit pieces, aura glows, blessing (cosmetic.go)
+
 	profOf, tierOf map[string]string
 	tiers          map[string]int
 }
