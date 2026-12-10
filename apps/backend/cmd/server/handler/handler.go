@@ -46,6 +46,7 @@ type Moderation interface {
 type World interface {
 	Join(c world.Conn, ch world.Character) *world.Player
 	Leave(p *world.Player)
+	Release(ctx context.Context, id int64) bool // true: the stored row may have changed, read it again
 	Handle(p *world.Player, in world.Input)
 }
 

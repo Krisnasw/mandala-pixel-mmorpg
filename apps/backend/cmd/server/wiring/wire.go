@@ -101,6 +101,11 @@ func Run(ctx context.Context, cfg config.Config) error {
 	if err := w.LoadState(ctx); err != nil {
 		return err
 	}
+	on, err := modUC.WorldEventsOn(ctx)
+	if err != nil {
+		return err
+	}
+	w.SetWorldEvents(on)
 	if err := w.LoadMarket(ctx); err != nil {
 		return err
 	}

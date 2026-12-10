@@ -7,13 +7,15 @@ package world
 // end of the clock (the rest vanish). Everyone who dealt damage to an event mob shares the prize by their
 // share of the damage, and a win counts for the journal's "event" mission.
 // shortcut: a running event is memory only (a restart drops it); mob strength and prizes are our own numbers
-// (the client gives none: monsters scale linearly with the zone's mid level); only players still online when
-// it is won are paid; the goblin just runs from the nearest player and can be cornered at a wall.
+// (the client gives none: monsters scale linearly with the zone's mid level); a fighter who logged off gets
+// the gold of their share by mail but not the EXP (add a pending-EXP column when players ask); the goblin just runs from the nearest player and can be cornered at a wall.
 
 import (
+	"context"
 	"slices"
 	"sort"
 
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
 
@@ -199,11 +201,15 @@ func (w *World) payWorldEvent(e *worldEvent) {
 		total += d
 	}
 	for id, d := range e.dmg {
-		p := w.players[id]
-		if p == nil || d <= 0 {
+		if d <= 0 {
 			continue
 		}
 		share := float64(d) / float64(total)
+		p := w.players[id]
+		if p == nil {
+			w.mailEventGold(id, int64(share*float64(e.goal*wevGoldPer*e.level)))
+			continue
+		}
 		w.gainExp(p, int64(share*float64(e.exp)*float64(e.goal*wevExpPer)))
 		p.char.Gold += int64(share * float64(e.goal*wevGoldPer*e.level))
 		w.sendInv(p)
@@ -211,6 +217,23 @@ func (w *World) payWorldEvent(e *worldEvent) {
 		w.sys(p, "", "World event won: your share of the rewards is yours.")
 		w.save(p.char.ID, p.progress())
 	}
+}
+
+// mailEventGold sends a fighter who logged off the gold of their share; EXP cannot travel by letter.
+func (w *World) mailEventGold(id, gold int64) {
+	st := w.deps.Social
+	if st == nil || gold <= 0 {
+		return
+	}
+	m := entities.Mail{ToID: id, FromName: "World Event", Subject: "World event prize",
+		Body: "The event was won after you left. Your share of the gold is attached.", Gold: gold, Items: []byte("[]"), CreatedAt: w.deps.Now()}
+	w.persistChar(id, func(ctx context.Context) func() {
+		if err := st.SendMail(ctx, m); err != nil {
+			w.deps.Log.Printf("world: event mail to %d (%d gold): %v", id, gold, err)
+			return nil
+		}
+		return func() { w.refreshMail(id) }
+	})
 }
 
 // tickEventMob moves an event mob that the normal rules do not cover; true means it was handled.

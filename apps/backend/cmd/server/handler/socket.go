@@ -140,6 +140,12 @@ func (h *Handler) join(ctx context.Context, conn *wsConn, data []byte) *world.Pl
 		conn.Close("Character not found.")
 		return nil
 	}
+	if h.world.Release(ctx, v.ID) { // the previous session's save may have landed after the first read
+		if v, err = h.chars.ForPlay(ctx, accountID, j.CharacterID); err != nil {
+			conn.Close("Character not found.")
+			return nil
+		}
+	}
 	c := toWorldCharacter(v)
 	c.AccountID, c.Role, c.Muted, c.Frozen = accountID, st.Role, st.Muted, st.Frozen
 	return h.world.Join(conn, c)

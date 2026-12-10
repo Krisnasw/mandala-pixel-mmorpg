@@ -12,7 +12,7 @@ const (
 // needs is the lowest role for each command the client sends as {t:"mod", op}.
 var needs = map[string]Role{
 	"mute": Mod, "unmute": Mod, "kick": Mod, "audit": Mod,
-	"ban": Admin, "unban": Admin, "restore": Admin, "freeze": Admin, "unfreeze": Admin,
+	"ban": Admin, "unban": Admin, "restore": Admin, "freeze": Admin, "unfreeze": Admin, "events": Admin,
 }
 
 func (r Role) rank() int {

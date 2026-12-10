@@ -30,6 +30,17 @@ type Repos interface {
 	ModLog(ctx context.Context, limit int) ([]entities.ModLog, error)
 	CharacterAccount(ctx context.Context, name string) (int64, error)
 	RestoreCharacter(ctx context.Context, name string) (int64, error)
+	Setting(ctx context.Context, key string) (string, error) // "" when unset
+	SetSetting(ctx context.Context, key, value string) error
+}
+
+// eventsKey is the setting behind the "events" op: "off" stops new world events.
+const eventsKey = "world_events"
+
+// WorldEventsOn reads the persisted world-events switch (on unless an admin turned it off).
+func (uc *UseCase) WorldEventsOn(ctx context.Context) (bool, error) {
+	v, err := uc.store.Repositories().Setting(ctx, eventsKey)
+	return v != "off", err
 }
 
 type Store interface {
@@ -77,6 +88,7 @@ type Outcome struct {
 	Account       int64  // the account acted on; 0 for audit
 	Muted, Frozen *bool  // the new value, when the command changed it
 	Kick          string // when set, disconnect the account's characters with this reason
+	Events        *bool  // the new world-events switch, when the command set it
 }
 
 func flag(v bool) *bool { return &v }
@@ -106,6 +118,18 @@ func (uc *UseCase) Run(ctx context.Context, actorID int64, op, arg string) (Outc
 				out.Lines = append(out.Lines, "Nothing logged yet.")
 			}
 			return nil
+		}
+		if op == "events" {
+			on := strings.ToLower(strings.TrimSpace(arg))
+			if on != "on" && on != "off" {
+				return fault.Invalid("Usage: /events on|off")
+			}
+			if err := tx.SetSetting(ctx, eventsKey, on); err != nil {
+				return err
+			}
+			out.Events = flag(on == "on")
+			out.Lines = []string{"World events " + on + "."}
+			return tx.AddModLog(ctx, entities.ModLog{ActorID: actor.ID, Actor: actor.Username, Op: op, Target: "world", Detail: on, CreatedAt: uc.now()})
 		}
 		name, detail, _ := strings.Cut(strings.TrimSpace(arg), " ")
 		if name == "" {

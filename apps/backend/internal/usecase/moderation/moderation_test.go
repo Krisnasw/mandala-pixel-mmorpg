@@ -19,6 +19,16 @@ type mem struct {
 	deleted  map[string]int64
 	sessions map[int64]bool
 	log      []entities.ModLog
+	settings map[string]string
+}
+
+func (m *mem) Setting(_ context.Context, k string) (string, error) { return m.settings[k], nil }
+func (m *mem) SetSetting(_ context.Context, k, v string) error {
+	if m.settings == nil {
+		m.settings = map[string]string{}
+	}
+	m.settings[k] = v
+	return nil
 }
 
 func (m *mem) AccountByID(_ context.Context, id int64) (entities.Account, error) {

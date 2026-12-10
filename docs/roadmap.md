@@ -19,7 +19,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 
 ## Current limits
 
-- Blood Moon night camps are not spawned and the journal `gold` counter stays at 0: the client defines `NIGHT_CAMPS` but never spawns them, and nothing reads `gold`. World events and their rewards live in memory; a restart drops a running one.
+- Blood Moon night camps are not spawned and the journal `gold` counter stays at 0: the client defines `NIGHT_CAMPS` but never spawns them, and nothing reads `gold`. A running world event lives in memory (a restart drops it); a fighter who logged off before the win gets the gold of their share by mail but not the EXP. Admins stop and start new events with the `events` staff command, which survives a restart.
 
 - Season ladders and sieges: a ladder row has no ascension path; ties go to the lower character id; only the month just ended is paid (a longer outage skips older months); the `rift` and `raid` ladders wait for those features (`ladderScore`). A siege's running scores are in memory (a restart mid-siege drops them, the holder stays); the market tax treasury and prize for siege wins, the territory ranking board, faction holds and the siege mission counter are not built.
 - Damage formula is the backend's own (`atk × mul × ±10% × 100/(100+def)`, crits from `crit`/`critDmg`); the

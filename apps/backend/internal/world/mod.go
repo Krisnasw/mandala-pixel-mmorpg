@@ -84,6 +84,9 @@ func (w *World) modDone(actor int64, op string, out moderation.Outcome, err erro
 		}
 		return
 	}
+	if out.Events != nil {
+		w.wevOff = !*out.Events
+	}
 	for _, o := range w.players {
 		if out.Account == 0 || o.acct != out.Account {
 			continue
