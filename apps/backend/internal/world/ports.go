@@ -112,13 +112,17 @@ func (in *Input) UnmarshalJSON(b []byte) error {
 		*plain
 		ID   json.RawMessage `json:"id"`
 		Slot json.RawMessage `json:"slot"`
-		N    json.RawMessage `json:"n"` // a number, or "max" (soulup)
+		N    json.RawMessage `json:"n"`  // a number, or "max" (soulup)
+		Ch   json.RawMessage `json:"ch"` // a chat channel name, or a dye channel number
 	}{plain: (*plain)(in)}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
 	if json.Unmarshal(aux.N, &in.N) != nil && string(aux.N) == `"max"` {
 		in.N = nMax
+	}
+	if json.Unmarshal(aux.Ch, &in.Ch) != nil {
+		_ = json.Unmarshal(aux.Ch, &in.ChN)
 	}
 	if in.T == "eco" {
 		in.Raw = slices.Clone(b)
@@ -215,4 +219,10 @@ type Input struct {
 
 	// "obj" teleport target, "mail" recipient
 	To string `json:"to"`
+
+	// "life" looks: dye (dye id, ChN the channel 1 or 2), reroll (locks), bless (OK: accept losing the overflow)
+	Dye   string `json:"dye"`
+	ChN   int    `json:"-"` // "ch" when it is a number
+	Locks []int  `json:"locks"`
+	OK    bool   `json:"ok"`
 }

@@ -369,6 +369,7 @@ func (w *World) expBonus(p *Player, exp int64) int64 {
 	if p.life.GP.Ban > w.nowMs() {
 		mul += w.deps.Data.Guild.Banner.ExpPct
 	}
+	mul += w.blessBonus(p, "exp")
 	return int64(float64(exp) * mul)
 }
 

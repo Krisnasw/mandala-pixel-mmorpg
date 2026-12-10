@@ -34,6 +34,11 @@ type lifeState struct {
 		SD  int64 `json:"sd"`  // day the daily upgrade stones were taken
 	} `json:"rw"`
 	GP gpState `json:"gp"` // Guild Points (guildeco.go)
+
+	Act   actState `json:"act"`   // activity points and the blessing (cosmetic.go)
+	Cos   cosState `json:"cos"`   // dyes and boss outfit
+	Auras []string `json:"auras"` // aura glows owned
+	Aura  string   `json:"aura"`  // the glow worn
 }
 
 const (
@@ -89,6 +94,7 @@ func (w *World) loadLife(p *Player, raw []byte) {
 		l.GP.B = map[string]int{}
 	}
 	p.life = l
+	p.loadCosmetics(&rules.Cosmetics)
 	p.refreshFood(rules, now)
 }
 
@@ -116,6 +122,7 @@ func (w *World) sendLife(p *Player) {
 		return
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
+	out["act"], out["cos"], out["auras"], out["aura"] = p.life.Act, p.life.Cos, p.life.Auras, p.life.Aura
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 	}
@@ -167,6 +174,8 @@ func (w *World) lifeOp(p *Player, in Input) {
 		err = w.forge(p, in)
 	case "fish":
 		err = w.fish(p)
+	case "dye", "undye", "buydye", "wear", "aura", "buyaura", "bless", "reroll":
+		err = w.cosOp(p, in)
 	default:
 		err = errNotUsable
 	}

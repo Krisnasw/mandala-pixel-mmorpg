@@ -89,6 +89,8 @@ type Rules struct {
 	Foods   map[string]Food     `json:"foods"`   // Kh
 	Proof   string              `json:"proof"`   // Ap: the item offered to the forge
 
+	Cosmetics Cosmetics `json:"cosmetics"` // dyes, outfit pieces, aura glows, blessing (cosmetic.go)
+
 	profOf, tierOf map[string]string
 	tiers          map[string]int
 }

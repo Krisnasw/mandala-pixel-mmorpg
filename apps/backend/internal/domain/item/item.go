@@ -163,6 +163,7 @@ type Item struct {
 	Sks  []SigilSkill `json:"sks,omitempty"` // sigil: the skills it raises, as [id, n]
 	Ss   []Affix      `json:"ss,omitempty"`  // soul sub-stat rolls
 	Sl   int          `json:"sl,omitempty"`  // soul slot level, set only on a soul shown as worn
+	RR   int          `json:"rr,omitempty"`  // sub-stat rerolls done (max 5)
 }
 
 // plain is a non-equipment item (potion, stone, scroll...).
