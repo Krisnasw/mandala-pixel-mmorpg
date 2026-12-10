@@ -1,7 +1,6 @@
 package world
 
 import (
-	"errors"
 	"math"
 	"slices"
 
@@ -22,8 +21,6 @@ const (
 	afkLootMax  = 8        // notable drops listed in the summary (the client's aOe)
 	afkTagSecs  = 10       // wait after a player fight
 )
-
-var errProOut = errors.New("You are not in the prologue")
 
 // afkState is the client's life.afk (its Xme): the day's used seconds and, while away, where from.
 type afkState struct {
@@ -167,16 +164,4 @@ func (w *World) afkSettle(p *Player) {
 	w.send(p.conn, msg)
 	w.sendLife(p)
 	w.save(p.char.ID, p.progress())
-}
-
-// proOp handles {t:"pro", op}: the prologue is a private scripted zone that is not built yet, so nobody is
-// ever in it and its steps are refused as the client words it.
-// shortcut: no prologue, new characters start in Eldoria; build the Emberwatch instance to enable these.
-func (w *World) proOp(p *Player, in Input) {
-	switch in.Op {
-	case "seen", "take", "talk":
-		w.refuse(p, errProOut)
-	default: // replay
-		w.refuse(p, errNotYet)
-	}
 }

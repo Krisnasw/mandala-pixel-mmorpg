@@ -134,6 +134,7 @@ func (w *World) tick(now int64) {
 		z.broadcast(now)
 	}
 	w.tickDungeons(now)
+	w.tickPro(now)
 	w.tickWorldBosses(now)
 	w.tickJournal(now)
 	w.tickDuels(now)

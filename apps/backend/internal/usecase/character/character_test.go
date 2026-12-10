@@ -97,14 +97,18 @@ func TestCreateDefaultsAndLimit(t *testing.T) {
 	if v.Name != "Tess" || v.Level != 1 || v.Stage != 1 || string(v.Appearance) != "{}" || v.UUID == "" {
 		t.Fatalf("bad defaults: %+v", v)
 	}
-	if pv, _ := uc.ForPlay(ctx, 1, v.ID); string(pv.Equipment) != `{"weapon":{"base":"w0"}}` || len(pv.Inventory) == 0 {
-		t.Fatalf("new characters get their starter gear: %s %s", pv.Inventory, pv.Equipment)
+	if pv, _ := uc.ForPlay(ctx, 1, v.ID); string(pv.Equipment) != `{}` || string(pv.Inventory) != `[]` || string(pv.Life) != `{"pro":{"st":"play","cp":0,"rw":0}}` {
+		t.Fatalf("a new character starts the prologue with nothing: %s %s %s", pv.Inventory, pv.Equipment, pv.Life)
 	}
-	v2, _ := uc.Create(ctx, CreateInput{AccountID: 3, Name: "Axe", Job: "knight", Appearance: json.RawMessage(`{"weapon":1}`)})
-	if pv, _ := uc.ForPlay(ctx, 3, v2.ID); string(pv.Equipment) != `{"weapon":{"base":"w1"}}` {
-		t.Fatalf("the starter weapon follows the chosen weapon: %s", pv.Equipment)
+	if _, err := uc.Create(ctx, CreateInput{AccountID: 3, Name: "Axe", Job: "knight", Skip: true}); err == nil {
+		t.Fatal("the first character of an account cannot skip the prologue")
 	}
-	for i := 1; i < MaxPerAccount; i++ {
+	v2, _ := uc.Create(ctx, CreateInput{AccountID: 1, Name: "Axe", Job: "knight", Appearance: json.RawMessage(`{"weapon":1}`), Skip: true})
+	pv, _ := uc.ForPlay(ctx, 1, v2.ID)
+	if string(pv.Equipment) != `{"weapon":{"base":"w1"}}` || len(pv.Inventory) == 0 || string(pv.Life) != `{"pro":{"st":"skip","cp":0,"rw":0}}` {
+		t.Fatalf("a skip starts in Eldoria with the starter gear for the chosen weapon: %s %s", pv.Equipment, pv.Life)
+	}
+	for i := 2; i < MaxPerAccount; i++ {
 		if _, err := uc.Create(ctx, CreateInput{AccountID: 1, Name: "Alt" + string(rune('A'+i)), Job: "knight"}); err != nil {
 			t.Fatal(err)
 		}

@@ -5,7 +5,7 @@ package world
 // Rules and tables are the client's (game.json "journal", domain/journal); the client only reads the state,
 // so the counting hooks below are ours.
 // shortcut: only the mission kinds in `counted` are ever offered (pets, trials, runes, rifts, rerolls and
-// events are not built yet); gold, mentor and prologue counters stay at 0; add each with its feature.
+// events are not built yet); gold and mentor counters stay at 0; add each with its feature.
 // shortcut: of the omens only the ones with a server-side number are applied (gathering, fishing, selling,
 // upgrades, day gold); Blood Moon, Restless Dead, Ember Sky and Wanderer's Day wait for their systems.
 
@@ -470,4 +470,6 @@ func (w *World) dungeonCleared(r *dungeonRun, p *Player) {
 }
 
 // rewardsOff is whether p's current run gives nothing (no entry left or used).
-func (w *World) rewardsOff(z *zone, p *Player) bool { return z.run != nil && z.run.dry[p.char.ID] }
+func (w *World) rewardsOff(z *zone, p *Player) bool {
+	return z.pro != nil || z.run != nil && z.run.dry[p.char.ID]
+}

@@ -38,10 +38,10 @@ func (r *Repository) CountCharacters(ctx context.Context, accountID int64) (int,
 func (r *Repository) CreateCharacter(ctx context.Context, c entities.Character) (entities.Character, error) {
 	out, err := sqldb.One[entities.Character](ctx, r.db,
 		`INSERT INTO game.characters (account_id, uuid, name, job, stage, appearance, level, inventory, equipment,
-		 created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) RETURNING `+characterCols,
+		 life, created_at, updated_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $10, $10) RETURNING `+characterCols,
 		c.AccountID, c.UUID, c.Name, c.Job, c.Stage, c.Appearance, c.Level, jsonOr(c.Inventory, "[]"),
-		jsonOr(c.Equipment, "{}"), c.CreatedAt)
+		jsonOr(c.Equipment, "{}"), c.CreatedAt, jsonOr(c.Life, "{}"))
 	if sqldb.IsUniqueViolation(err, "characters_name_key") {
 		return out, fault.Conflict("Name taken")
 	}

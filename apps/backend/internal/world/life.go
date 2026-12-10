@@ -47,10 +47,11 @@ type lifeState struct {
 	SeasonLogin int64       `json:"sld"`    // day of the last season login credit
 	Auras       []string    `json:"auras"`  // glows owned (bought, or from the season pass)
 	Titles      []string    `json:"titles"`
-	Act         actState    `json:"act"`  // activity points and the blessing (cosmetic.go)
-	Cos         cosState    `json:"cos"`  // dyes and boss outfit
-	Aura        string      `json:"aura"` // the glow worn
-	AFK         afkState    `json:"afk"`  // Auto AFK (afk.go)
+	Act         actState    `json:"act"`           // activity points and the blessing (cosmetic.go)
+	Cos         cosState    `json:"cos"`           // dyes and boss outfit
+	Aura        string      `json:"aura"`          // the glow worn
+	AFK         afkState    `json:"afk"`           // Auto AFK (afk.go)
+	Pro         *proSave    `json:"pro,omitempty"` // the prologue (prologue.go); nil on a character that never had one
 }
 
 const (
@@ -144,6 +145,9 @@ func (w *World) sendLife(p *Player) {
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
 	out["afk"] = p.life.AFK
+	if p.life.Pro != nil {
+		out["pro"] = p.life.Pro
+	}
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet

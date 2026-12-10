@@ -68,6 +68,7 @@ type Player struct {
 	party         int64   // party id, 0 when solo
 	allyTarget    int64   // the party member an "ally" skill was aimed at
 	run           *dungeonRun
+	pr            *proRun      // the prologue being played, nil outside it
 	homeFrom      *returnPoint // where the trip into a home began
 	duel          *duelState
 	lastChallenge int64
@@ -165,6 +166,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 	p.applyAsc(d)
 	p.applyFood() // after the path bonus: dishes add flat amounts on top
 	p.applyGuild(d)
+	p.applyPro()
 	p.hp, p.res = math.Min(p.hp, p.stats.MaxHP), math.Min(p.res, p.stats.MaxRes)
 }
 
@@ -227,6 +229,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	p.recalcStats(w.deps.Data)
 	w.players[ch.ID] = p
 	z.players[ch.ID] = p
+	w.proAttach(p) // before the welcome: the client builds the prologue zone's people from it
 	w.send(c, w.welcome(p))
 	w.sendBountyTo(p)
 	w.refreshFriends(p.char.ID, true)
@@ -243,6 +246,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.refreshMentor(p.char.ID)
 	w.afkSettle(p)
 	w.sendWorldBosses(p)
+	w.proJoinReward(p)
 	return p
 }
 
@@ -285,6 +289,7 @@ func (w *World) leaveLocked(p *Player) {
 	if p.bounty {
 		p.zone.sendBounty() // the bounty ends with the session
 	}
+	w.proClose(p)
 	w.commitBank(p) // the logout save writes the bank too, so a failed bank move is not lost
 }
 
@@ -293,6 +298,9 @@ func (w *World) Handle(p *Player, in Input) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.players[p.char.ID] != p {
+		return
+	}
+	if p.pr != nil && w.proGuard(p, in) {
 		return
 	}
 	switch in.T {
