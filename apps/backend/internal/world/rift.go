@@ -20,8 +20,9 @@ import (
 // a "break", then a "fight" with a time limit, then the next one; "over" when time runs out (or, in the
 // Daily Rift, the player falls or the 15 waves are done). Monsters give no EXP, gold or drops (rewardsOff);
 // floors pay once a week through the paid mask kept in life.rw.rf, waves through life.cx.
-// shortcut: a party cannot join a climb already begun; a run lives in memory (a restart ends it, a Daily
-// Rift attempt is spent at entry); the Daily Rift's monsters are the nearest-level ones from the Endless
+// A run is saved at floor/wave level (persist.go): after a restart the first member to log in finds the
+// current floor fresh.
+// shortcut: a party cannot join a climb already begun; a Daily Rift attempt is spent at entry; the Daily Rift's monsters are the nearest-level ones from the Endless
 // Rift's lists, the same for everyone that day, and the two modifiers of a day come from rift.Mods.
 
 const (
@@ -167,6 +168,11 @@ func (w *World) riftFill(p *Player, out map[string]any) {
 
 // ---- instances ----
 
+// instDef is the placeholder dungeon a rift run holds.
+func instDef(kind string) *gamedata.Dungeon {
+	return &gamedata.Dungeon{ID: kind, Zone: riftZone, Stages: make([]gamedata.Stage, 1)}
+}
+
 // newInst opens a private copy of the tower map for a run.
 func (w *World) newInst(kind string, size int) *dungeonRun {
 	zdef := w.deps.Data.Zones[riftZone]
@@ -174,7 +180,7 @@ func (w *World) newInst(kind string, size int) *dungeonRun {
 		return nil
 	}
 	w.runSeq++
-	r := &dungeonRun{id: w.runSeq, def: &gamedata.Dungeon{ID: kind, Zone: riftZone, Stages: make([]gamedata.Stage, 1)},
+	r := &dungeonRun{id: w.runSeq, def: instDef(kind),
 		m: &gamedata.DungeonMap{}, diff: "normal", size: size, state: "active", startedAt: w.nowMs(),
 		nextID: monsterIDBase, returns: map[int64]returnPoint{}, dry: map[int64]bool{}, inst: &instance{kind: kind, state: "break"}}
 	r.key = fmt.Sprintf("%s#%d", riftZone, r.id)
