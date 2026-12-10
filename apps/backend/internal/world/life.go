@@ -21,7 +21,7 @@ type profLv struct {
 // lifeState is the part of the client's life object the server owns: profession levels, today's energy and
 // the dishes being eaten. The rest of the object (home, season, cosmetics...) is sent from the client's
 // defaults until its milestone exists.
-// shortcut: prof, energy, food, rw, gp, home and season are saved; the other life sub-objects are rebuilt empty on every join.
+// shortcut: prof, energy, food, rw, rift, drift, gp, home and season are saved; the other life sub-objects are rebuilt empty on every join.
 type lifeState struct {
 	Prof   map[string]profLv `json:"prof"`
 	Energy struct {
@@ -58,6 +58,8 @@ type lifeState struct {
 	TmogOrig    map[string][2]int `json:"tmogo"` // the creation look of a slot while a wardrobe look hides it
 	DM          dmState           `json:"dm"`    // Red Diamonds gathered today (crystal.go)
 	SK          int64             `json:"sk"`    // end of the last guild siege joined (life.ev.sk, siege.go)
+	Rift        riftSave          `json:"rift"`  // Endless Rift record and paid floors (rift.go)
+	Drift       driftSave         `json:"drift"` // Daily Rift attempt and milestones (rift.go)
 }
 
 const (
@@ -159,10 +161,11 @@ func (w *World) sendLife(p *Player) {
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
 	out["se"], out["looks"], out["tmog"] = p.life.SE, p.life.Looks, p.life.Tmog
-	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet
+	if rw, ok := out["rw"].(map[string]any); ok { // rw: day counters, dungeon entries and the rift record (rift.go)
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 		rw["rd"] = p.life.RW.RD
 		w.rwFill(p, rw)
+		w.riftFill(p, out)
 	}
 	w.send(p.conn, map[string]any{"t": "life", "life": out})
 }

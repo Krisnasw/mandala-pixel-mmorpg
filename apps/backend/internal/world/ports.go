@@ -198,6 +198,9 @@ type Input struct {
 	Diff string `json:"diff"`
 	Yes  bool   `json:"yes"`
 
+	// "rift" enter
+	From int `json:"from"` // the checkpoint floor to start the climb from (0: the bottom)
+
 	// "guild"
 	B        string          `json:"b"`    // build: the building
 	Line     string          `json:"line"` // gbuy: the shop line

@@ -35,6 +35,7 @@ type Deps struct {
 	GuildBank guildBanker
 	Season    seasonStore // ladder scores and territories; nil keeps them off
 	SeasonPay seasonPayer
+	Rift      riftStore // the Endless Rift ladder and Daily Rift board; nil leaves them empty
 	Now       func() time.Time
 	Rand      Rand
 	Log       Logger
@@ -73,6 +74,7 @@ type World struct {
 	ready       map[int64]*readyCheck // by party id
 	wbSentAt    int64
 	omenDay     int64                // the UTC day the omen was last announced
+	driftDay    int64                // the UTC day the Daily Rift top was last settled for (rift.go)
 	duelInvites map[int64]duelInvite // by the challenged player
 
 	queue    map[int64]*qEntry   // match lines, by character id
@@ -148,6 +150,7 @@ func (w *World) tick(now int64) {
 		z.broadcast(now)
 	}
 	w.tickDungeons(now)
+	w.tickDriftTop(now)
 	w.tickWorldBosses(now)
 	w.tickFinder(now)
 	w.tickJournal(now)

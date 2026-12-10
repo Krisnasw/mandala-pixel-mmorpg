@@ -23,6 +23,10 @@ const EXPOSE = "window.__ml={comp:()=>JSON.parse(JSON.stringify({pets:Object.fro
   "essences:{always:AT,banded:Lz.map((i)=>({id:i,band:on[i.slice(4)].band}))}}),vr:(z)=>vr(z),y3:(r,b,l,n)=>y3(r,b,l,n)," +
   "journal:()=>JSON.parse(JSON.stringify({kinds:jb.map(({name,...k})=>k),per:J5,gold:Nde,stones:Ede,exp:Mme,tiers:cb,login:V3,ach:Fb.map((a)=>({id:a.id,name:a.name,counter:a.counter,n:a.n,bonus:a.title?a.title.bonus:null})),counters:yde,maxCounters:fOe," +
   "goalPool:T0e,goalReward:jV,goalsPerWeek:yO,gmPool:Qz.map(({name,...k})=>k),gmPerDay:Pb,gmPoints:vo.mission,entries:Dm,codexSets:W2,codexBonus:o_,omens:sF.map((o)=>({id:o.id,when:o.when})),omenFx:e8e})), " +
+  "rift:()=>JSON.parse(JSON.stringify({minLevel:Jb,topFloor:so,floorMs:xV,breakMs:YIe,top:XIe,partyMax:J_,checkpoint:X_,bossEvery:cO,types:QIe,bosses:ZIe,floors:Array.from({length:so},(_,i)=>{const f=i+1;return {lv:Xb(f),g:Q_(f),ess:SV(f),mul:JIe(f),types:eLe(f)}}),gold:{lo:H5.normal.gold[0],hi:H5.normal.gold[1],mul:x3},drift:{minLevel:Sp,waves:xl,waveMs:dOe,swiftMs:hde,bossEvery:cOe,group:sp,mods:Object.keys(hOe),top:bde}})), " +
+  "riftVec:()=>{const out={rift:[],drift:[],pay:[]};for(const l of [1,20,45,60,100,150,200])for(const k of [1,2,8,20,40])out.rift.push({l,k,v:d_e(k,l)});" +
+  "for(const l of [1,15,45,60,100,150,200])for(const m of [[],['horde'],['hp','atk'],['swift','halfheal']])for(const k of [1,2,3])out.drift.push({l,k,m,v:c_e(k,l,m)});" +
+  "for(const l of [1,29,30,60,100,150])for(let w=0;w<=15;w++)out.pay.push({l,w,v:gde(w,l)});return out}, " +
   "journalVec:()=>{const out={missions:[],rewards:[],chests:[],goals:[],gm:[],omen:[]};const cx=(l)=>({level:l,rune:true,pet:true,trial:true});" +
   "for(const l of [1,10,25,30,60,100,150,200]){for(const p of Rb){for(let at=1;at<=36;at+=7){const b=p==='daily'?20000:p==='weekly'?2900:600;out.missions.push({p,at:b+at,l,ids:kOe[p](b+at,cx(l))})}out.chests.push({p,l,v:m_(p,l)});for(const k of jb)out.rewards.push({p,l,k:k.kind,v:u_(p,l,k.kind)})}}" +
   "for(let g=1;g<=30;g++){for(const w of [2900,2901,2902])out.goals.push({g,w,ids:yLe(g,w).map((x)=>x.id)});for(const d of [20000,20001])out.gm.push({g,d,ids:Zz(g,d).map((x)=>x.id)})}" +
@@ -189,12 +193,12 @@ const COLLECT = `(() => {
     return out;
   }
   const quests = { ...ml.questRules(), list: ml.quests() };
-  const vectors = { journal: ml.journalVec(), rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
+  const vectors = { journal: ml.journalVec(), rift: ml.riftVec(), rolls, loots, gear: { eq, stats: ml.Sle(eq) }, checks, setNames,
     learn: learnCases(), effective: effectiveCases(), awaken: awakenCases(), accept: acceptCases(), inTown, sell: ["hp_potion", "mana_potion", "upgrade_stone"].map((b) => ({ base: b, price: ml.wp({ base: b, qty: 1 }) })) };
 
   const life = ml.life();
   const abilities = { ...ml.abilityRules(), awakenKinds: ml.awakenKinds(), combos: ml.combos(), auras: ml.auras(), awakenCost: ml.awakenCost, list: ml.abilities(), statuses: ml.statuses() };
-  return { worldBosses: ml.worldBosses(), season: ml.season(), siege: ml.siege(), raid: ml.raid(), dungeons: ml.dungeons(), maxLevel, blocking, expNext, jobs, auto: ml.autoDefaults(), monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, mentor: ml.mentor(), fshop: ml.fshop(), skills, quests, abilities, life, guild: ml.guild(), souls: ml.souls(), pets: ml.pets(), comp: ml.comp(), journal: ml.journal(), vectors, failed };
+  return { worldBosses: ml.worldBosses(), season: ml.season(), siege: ml.siege(), raid: ml.raid(), dungeons: ml.dungeons(), maxLevel, blocking, expNext, jobs, auto: ml.autoDefaults(), monsters: ml.fe(), spawns: ml.qr(), zones, items, objects, travel, mentor: ml.mentor(), fshop: ml.fshop(), skills, quests, abilities, life, guild: ml.guild(), souls: ml.souls(), pets: ml.pets(), comp: ml.comp(), journal: ml.journal(), rift: ml.rift(), vectors, failed };
 })()`;
 
 const profile = mkdtempSync(join(tmpdir(), "mythlore-data-"));

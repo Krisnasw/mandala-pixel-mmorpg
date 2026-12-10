@@ -56,6 +56,7 @@ type dungeonRun struct {
 	returns    map[int64]returnPoint
 	dry        map[int64]bool // players whose run gives no EXP, gold or loot (no dungeon entry)
 	raid       *raidState     // set on a raid: a run of the raid zone with its own waves and rewards (raid.go)
+	inst       *instance      // set on an Endless Rift or Daily Rift run (rift.go); def and m are placeholders then
 }
 
 type readyCheck struct {
@@ -65,6 +66,7 @@ type readyCheck struct {
 	until   int64
 	ok      map[int64]bool
 	wait    []int64 // everyone asked, leader included
+	floor   int     // the Endless Rift: the floor the climb starts from (dungeon is riftReady)
 }
 
 func (r *dungeonRun) last() int { return len(r.def.Stages) - 1 }
@@ -222,7 +224,11 @@ func (w *World) dungeonReady(p *Player, yes bool) error {
 			going = append(going, o)
 		}
 	}
-	if len(going) > 0 {
+	switch {
+	case len(going) == 0:
+	case rc.dungeon == riftReady:
+		w.riftStart(going, rc.floor)
+	default:
 		w.startRun(rc.dungeon, rc.diff, going, party)
 	}
 	return nil
@@ -314,6 +320,10 @@ func (w *World) dungeonKill(r *dungeonRun) {
 		w.raidKill(r)
 		return
 	}
+	if r.inst != nil {
+		w.instKill(r)
+		return
+	}
 	if r.state != "active" || r.left() > 0 {
 		return
 	}
@@ -358,8 +368,11 @@ func (w *World) tickDungeons(now int64) {
 		}
 	}
 	ds := w.deps.Data.Dungeons
+	w.tickInsts(now)
 	for _, r := range w.runs {
 		switch {
+		case r.inst != nil: // rift.go runs its own
+			continue
 		case len(r.z.players) == 0:
 			if r.emptySince == 0 {
 				r.emptySince = now
@@ -422,6 +435,10 @@ func (w *World) runView(r *dungeonRun) map[string]any {
 }
 
 func (w *World) sendRun(r *dungeonRun) {
+	if r.inst != nil {
+		w.sendInst(r)
+		return
+	}
 	r.sentAt = w.nowMs()
 	if r.raid != nil {
 		w.sendRaid(r)

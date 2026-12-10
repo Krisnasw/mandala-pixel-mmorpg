@@ -280,6 +280,7 @@ func (w *World) leaveLocked(p *Player) {
 	w.leaveDuel(p)
 	w.leaveArena(p)
 	w.raidLeave(p)
+	w.instLeft(p)
 	w.presence(p, false)
 	w.guildPresence(p, false)
 	delete(w.guildInvites, p.char.ID)
@@ -388,6 +389,10 @@ func (w *World) Handle(p *Player, in Input) {
 		w.dungeonOp(p, in)
 	case "raid":
 		w.raidOp(p, in)
+	case "rift":
+		w.riftOp(p, in)
+	case "drift":
+		w.driftOp(p, in)
 	case "inv":
 		w.inventoryOp(p, in)
 	case "obj":

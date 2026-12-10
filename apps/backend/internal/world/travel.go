@@ -68,6 +68,7 @@ func (w *World) transfer(p *Player, zoneID string, x, y float64) {
 // transferTo moves a player into a zone instance (a field zone or a dungeon run's copy).
 func (w *World) transferTo(p *Player, z *zone, x, y float64) {
 	if p.run != nil && p.run.z != z { // any way out of a run ends the player's part in it
+		w.instLeft(p)
 		cue := "dng"
 		if p.run.raid != nil {
 			cue = "raid"
