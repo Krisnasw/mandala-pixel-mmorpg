@@ -151,6 +151,7 @@ func (w *World) tick(now int64) {
 	}
 	w.tickDungeons(now)
 	w.tickDriftTop(now)
+	w.tickPro(now)
 	w.tickWorldBosses(now)
 	w.tickFinder(now)
 	w.tickJournal(now)

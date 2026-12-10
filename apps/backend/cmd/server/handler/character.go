@@ -34,7 +34,7 @@ func (h *Handler) listCharacters(w http.ResponseWriter, r *http.Request, account
 	for i, v := range vs {
 		out[i] = toCharacterJSON(v)
 	}
-	reply(w, http.StatusOK, map[string]any{"characters": out, "max": character.MaxPerAccount, "prologue": false})
+	reply(w, http.StatusOK, map[string]any{"characters": out, "max": character.MaxPerAccount, "prologue": true})
 }
 
 func (h *Handler) createCharacter(w http.ResponseWriter, r *http.Request, accountID int64) {
@@ -42,12 +42,13 @@ func (h *Handler) createCharacter(w http.ResponseWriter, r *http.Request, accoun
 		Name       string          `json:"name"`
 		Job        string          `json:"job"`
 		Appearance json.RawMessage `json:"appearance"`
+		Skip       bool            `json:"skip"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
 	v, err := h.chars.Create(r.Context(), character.CreateInput{AccountID: accountID, Name: body.Name, Job: body.Job,
-		Appearance: body.Appearance})
+		Appearance: body.Appearance, Skip: body.Skip})
 	if err != nil {
 		h.writeError(w, err)
 		return

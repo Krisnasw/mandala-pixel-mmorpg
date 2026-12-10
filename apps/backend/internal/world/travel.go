@@ -41,6 +41,9 @@ func loadDiscovered(ch Character) []string {
 // entryPoint is where a character (re)enters: its saved place when that is a walkable spot of a field
 // zone, else the start zone's spawn.
 func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
+	if z, x, y, ok := w.proEntry(ch); ok { // a prologue under way resumes in its private zone
+		return z, x, y
+	}
 	if dg := w.deps.Data.DungeonByZone(ch.Zone); dg != nil { // runs end with the session: back at the gate
 		if host, g, ok := w.deps.Data.GateOf(dg.ID); ok {
 			if z := w.zone(host); z != nil {
@@ -48,7 +51,7 @@ func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
 			}
 		}
 	}
-	if ch.HasPos && ch.Zone != arenaZone && ch.Zone != homeMap && ch.Zone != w.deps.Data.Raid.Zone && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
+	if ch.HasPos && ch.Zone != arenaZone && ch.Zone != homeMap && ch.Zone != w.deps.Data.Raid.Zone && ch.Zone != proZoneID && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
 		if z := w.zone(ch.Zone); z != nil && !z.def.Blocked(ch.X, ch.Y) {
 			return z, ch.X, ch.Y
 		}

@@ -66,9 +66,15 @@ function connect(token, characterId) {
   return s;
 }
 
+// fieldChar makes a character that starts in Eldoria: only an account that already has one may skip the
+// prologue (the client's proSkip), so a throwaway first character comes first.
+const fieldChar = async (token, name, job) => {
+  await api("/api/characters", { name: `${name}P`, job, appearance: {} }, token);
+  return (await api("/api/characters", { name, job, appearance: {}, skip: true }, token)).character;
+};
 const user = `trv${Date.now() % 1e8}`;
 const { token } = await api("/api/register", { username: user, password: "smoke-pass-1" });
-const { character } = await api("/api/characters", { name: `Trv${Date.now() % 1e5}`, job: "ranger", appearance: {} }, token);
+const character = await fieldChar(token, `Trv${Date.now() % 1e5}`, "ranger");
 execFileSync("psql", [DB, "-qAtc", `UPDATE game.characters SET level = 10 WHERE id = ${Number(character.id)}`]);
 
 const s = connect(token, character.id);

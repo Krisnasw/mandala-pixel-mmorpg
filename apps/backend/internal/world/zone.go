@@ -31,6 +31,7 @@ type zone struct {
 	bountyAt int64       // next time the bounty marks are resent (their positions move)
 	run      *dungeonRun // set on a dungeon run's private copy of its zone
 	home     int64       // set on a home: its owner's character id (home.go)
+	pro      *proRun     // set on a player's private copy of the prologue zone (prologue.go)
 }
 
 func newZone(w *World, def *gamedata.Zone) *zone {
@@ -199,6 +200,10 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	}
 	by.attacking = false
 	z.dismissAdds(m, now)
+	if z.pro != nil { // the prologue pays in its own rewards
+		z.pro.kill(m)
+		return
+	}
 	share := z.w.partyNear(by, m.x, m.y, partyShareRng)
 	for _, o := range share {
 		exp := partyExp(progression.KillExp(o.char.Level, m.def.Level, int64(m.def.Exp)), len(share))
@@ -228,6 +233,9 @@ func (z *zone) hurtPlayer(p *Player, dmg int, now int64) { z.hurtPlayerBy(p, dmg
 // credited when this kills.
 func (z *zone) hurtPlayerBy(p *Player, dmg int, now int64, by *Player) {
 	p.hp -= float64(dmg)
+	if z.pro != nil { // nobody falls in the prologue before the scripted fall
+		p.hp = max(p.hp, 1)
+	}
 	z.w.gainRage(p, z.w.deps.Data.Abilities.RagePerHitTaken)
 	z.w.gainUlt(p, z.w.deps.Data.Abilities.Asc.UltPerHurt)
 	p.lastCombat, p.hpDirty = now, true

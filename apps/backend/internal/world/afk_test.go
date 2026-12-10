@@ -161,8 +161,4 @@ func TestProRefusals(t *testing.T) {
 			t.Fatalf("%s outside the prologue", op)
 		}
 	}
-	w.Handle(p, Input{T: "pro", Op: "replay"})
-	if conn.last("no")["why"] != errNotYet.Error() {
-		t.Fatal("replay is not available")
-	}
 }

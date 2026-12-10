@@ -496,7 +496,7 @@ func (w *World) riftCleared(r *dungeonRun, now int64) {
 		w.riftGive(p, give)
 		w.track(p, "rift", 1)
 		w.ladderScore(p.char.ID, "rift", int64(in.floor)) // max mode: the highest floor this season
-		w.seasonGain(p, "rift") // sends the life object and saves
+		w.seasonGain(p, "rift")                           // sends the life object and saves
 		id, floor, size := p.char.ID, in.floor, r.size
 		w.riftIO(func(ctx context.Context, st riftStore) func() {
 			if err := st.RiftRecord(ctx, week, id, floor, secs, size); err != nil {

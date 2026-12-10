@@ -24,15 +24,21 @@ async function api(path, body, token) {
   return j;
 }
 
+// fieldChar makes a character that starts in Eldoria: only an account that already has one may skip the
+// prologue (the client's proSkip), so a throwaway first character comes first.
+const fieldChar = async (token, name, job) => {
+  await api("/api/characters", { name: `${name}P`, job, appearance: {} }, token);
+  return (await api("/api/characters", { name, job, appearance: {}, skip: true }, token)).character;
+};
 const user = `smoke${Date.now() % 1e8}`;
 const ACCOUNT = process.env.SMOKE_ACCOUNT ? JSON.parse(readFileSync(process.env.SMOKE_ACCOUNT, "utf8")) : null;
 const { token } = ACCOUNT ?? await api("/api/register", { username: user, password: "smoke-pass-1" });
 const hero = ACCOUNT ? { id: ACCOUNT.characterId }
-  : (await api("/api/characters", { name: `Hero${Date.now() % 1e5}`, job: process.env.JOB || "knight", appearance: {} }, token)).character;
+  : await fieldChar(token, `Hero${Date.now() % 1e5}`, process.env.JOB || "knight");
 
 // A second player watches the hero through the game socket: proves server-side movement and remote visibility.
 const w = await api("/api/register", { username: `${user}w`, password: "smoke-pass-1" });
-const { character: watcher } = await api("/api/characters", { name: `Watch${Date.now() % 1e5}`, job: "mage", appearance: {} }, w.token);
+const watcher = await fieldChar(w.token, `Watch${Date.now() % 1e5}`, "mage");
 const seen = []; // hero positions as reported to the watcher
 const watch = new WebSocket(BASE.replace(/^http/, "ws") + "/ws");
 watch.onopen = () => watch.send(JSON.stringify({ t: "join", token: w.token, characterId: watcher.id, v: 2 }));

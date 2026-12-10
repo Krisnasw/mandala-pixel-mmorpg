@@ -48,18 +48,19 @@ type lifeState struct {
 	SeasonLogin int64             `json:"sld"`    // day of the last season login credit
 	Auras       []string          `json:"auras"`  // glows owned (bought, or from the season pass)
 	Titles      []string          `json:"titles"`
-	Act         actState          `json:"act"`   // activity points and the blessing (cosmetic.go)
-	Cos         cosState          `json:"cos"`   // dyes and boss outfit
-	Aura        string            `json:"aura"`  // the glow worn
-	AFK         afkState          `json:"afk"`   // Auto AFK (afk.go)
-	SE          seState           `json:"se"`    // Server Event tabs (serverevent.go)
-	Looks       []string          `json:"looks"` // armour and helmets worn once: the wardrobe (serverevent.go)
-	Tmog        map[string]string `json:"tmog"`  // look worn per slot over the real gear
-	TmogOrig    map[string][2]int `json:"tmogo"` // the creation look of a slot while a wardrobe look hides it
-	DM          dmState           `json:"dm"`    // Red Diamonds gathered today (crystal.go)
-	SK          int64             `json:"sk"`    // end of the last guild siege joined (life.ev.sk, siege.go)
-	Rift        riftSave          `json:"rift"`  // Endless Rift record and paid floors (rift.go)
-	Drift       driftSave         `json:"drift"` // Daily Rift attempt and milestones (rift.go)
+	Act         actState          `json:"act"`           // activity points and the blessing (cosmetic.go)
+	Cos         cosState          `json:"cos"`           // dyes and boss outfit
+	Aura        string            `json:"aura"`          // the glow worn
+	AFK         afkState          `json:"afk"`           // Auto AFK (afk.go)
+	SE          seState           `json:"se"`            // Server Event tabs (serverevent.go)
+	Looks       []string          `json:"looks"`         // armour and helmets worn once: the wardrobe (serverevent.go)
+	Tmog        map[string]string `json:"tmog"`          // look worn per slot over the real gear
+	TmogOrig    map[string][2]int `json:"tmogo"`         // the creation look of a slot while a wardrobe look hides it
+	DM          dmState           `json:"dm"`            // Red Diamonds gathered today (crystal.go)
+	SK          int64             `json:"sk"`            // end of the last guild siege joined (life.ev.sk, siege.go)
+	Rift        riftSave          `json:"rift"`          // Endless Rift record and paid floors (rift.go)
+	Drift       driftSave         `json:"drift"`         // Daily Rift attempt and milestones (rift.go)
+	Pro         *proSave          `json:"pro,omitempty"` // the prologue (prologue.go); nil on a character that never had one
 }
 
 const (
@@ -157,6 +158,9 @@ func (w *World) sendLife(p *Player) {
 	out["dm"] = map[string]any{"day": p.life.DM.Day, "g": p.life.DM.G, "fd": max(0, p.shop.FreeDay-1)}
 	if ev, ok := out["ev"].(map[string]any); ok {
 		ev["sk"] = p.life.SK
+	}
+	if p.life.Pro != nil {
+		out["pro"] = p.life.Pro
 	}
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura

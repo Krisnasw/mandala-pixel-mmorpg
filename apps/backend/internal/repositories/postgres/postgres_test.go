@@ -111,9 +111,12 @@ func TestCharactersAndProgress(t *testing.T) {
 	other, _ := account.New(db).CreateAccount(ctx, "eve", []byte("h"), now)
 	r := game.New(db)
 	c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: "Tess", Job: "knight",
-		Stage: 1, Appearance: []byte(`{"weapon":0}`), Level: 1, CreatedAt: now})
+		Stage: 1, Appearance: []byte(`{"weapon":0}`), Level: 1, Life: []byte(`{"pro":{"st":"play","cp":0,"rw":0}}`), CreatedAt: now})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if string(c.Life) != `{"pro": {"cp": 0, "rw": 0, "st": "play"}}` { // jsonb normalises spacing and key order
+		t.Fatalf("a new character's life is stored: %s", c.Life)
 	}
 	if _, err := r.CreateCharacter(ctx, entities.Character{AccountID: other.ID, UUID: uuid.New(), Name: "TESS", Job: "mage",
 		Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now}); !errors.Is(err, fault.ErrConflict) {

@@ -21,6 +21,7 @@ type CreateInput struct {
 	Name       string
 	Job        string
 	Appearance json.RawMessage
+	Skip       bool // skip the prologue (an account that already has a character)
 }
 
 func (in *CreateInput) validate(classes Classes) error {
@@ -53,13 +54,21 @@ func (uc *UseCase) Create(ctx context.Context, in CreateInput) (View, error) {
 	if n >= MaxPerAccount {
 		return View{}, fault.Invalid("Character limit reached")
 	}
+	if in.Skip && n == 0 {
+		return View{}, fault.Invalid("The prologue can be skipped only by an account that already has another character")
+	}
 	inv, eq, err := uc.classes.StarterGear(in.Job, weaponOf(in.Appearance))
 	if err != nil {
 		return View{}, err
 	}
+	// life.pro is the world's saved prologue state: the story gives the starter kit, a skip starts with it.
+	life := json.RawMessage(`{"pro":{"st":"skip","cp":0,"rw":0}}`)
+	if !in.Skip {
+		inv, eq, life = json.RawMessage(`[]`), json.RawMessage(`{}`), json.RawMessage(`{"pro":{"st":"play","cp":0,"rw":0}}`)
+	}
 	c, err := uc.repos.CreateCharacter(ctx, entities.Character{
 		AccountID: in.AccountID, UUID: uuid.New(), Name: in.Name, Job: in.Job, Stage: 1,
-		Appearance: in.Appearance, Level: 1, Inventory: inv, Equipment: eq, CreatedAt: uc.now(),
+		Appearance: in.Appearance, Level: 1, Inventory: inv, Equipment: eq, Life: life, CreatedAt: uc.now(),
 	})
 	if err != nil {
 		return View{}, err
