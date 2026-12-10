@@ -331,6 +331,7 @@ func (w *World) dungeonKill(r *dungeonRun) {
 			w.seasonGain(p, "dungeon")
 			w.seasonGain(p, "boss")
 			w.trackClear(p, r.diff)
+			w.ladderClear(p, r.diff)
 			w.dungeonCleared(r, p)
 			if boss != nil && !r.dry[p.char.ID] { // the boss drops one item for every player
 				gold, drop := boss.Rates()

@@ -87,7 +87,11 @@ func Run(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	w := world.New(world.Deps{Data: gd, Progress: gameRepo, Social: gameRepo, Guilds: gameRepo, Mail: mailUC,
+	seasonUC, err := wire.Season(db)
+	if err != nil {
+		return err
+	}
+	w := world.New(world.Deps{Season: gameRepo, SeasonPay: seasonUC, Data: gd, Progress: gameRepo, Social: gameRepo, Guilds: gameRepo, Mail: mailUC,
 		Trades: tradeUC, Market: marketUC, Bank: bankUC, GuildBank: guildBankUC, Mentor: mentorUC, Mod: modUC, Now: time.Now,
 		Rand: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())), Log: logger})
 
@@ -95,6 +99,10 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	if err := w.LoadMarket(ctx); err != nil {
+		return err
+	}
+
+	if err := w.LoadTerritories(ctx); err != nil {
 		return err
 	}
 

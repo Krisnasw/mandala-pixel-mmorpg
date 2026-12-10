@@ -205,7 +205,7 @@ func (w *World) pvpKill(killer, victim *Player, now int64) {
 	if ended {
 		honor += pvp.BountyHonor
 	}
-	killer.pvp.Honor += honor
+	w.addHonor(killer, honor)
 	var started bool
 	killer.streak, started = pvp.Streak(killer.streak)
 	if started {

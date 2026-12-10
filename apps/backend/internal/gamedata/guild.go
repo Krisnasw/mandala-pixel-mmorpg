@@ -49,9 +49,10 @@ type Guild struct {
 		Mission int `json:"mission"`
 		Event   int `json:"event"`
 	} `json:"gp"`
-	DonateGold int64           `json:"donateGold"` // D2
-	Shop       []GuildShopItem `json:"shop"`       // I2
-	Banner     struct {
+	DonateGold  int64           `json:"donateGold"`  // D2
+	EventPerDay int             `json:"eventPerDay"` // BT: event Guild Points a character may take a day
+	Shop        []GuildShopItem `json:"shop"`        // I2
+	Banner      struct {
 		Item   string  `json:"item"`   // W5
 		Ms     int64   `json:"ms"`     // eU
 		ExpPct float64 `json:"expPct"` // EB: added to the EXP multiplier

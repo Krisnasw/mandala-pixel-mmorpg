@@ -69,7 +69,7 @@ func (w *World) refuse(p *Player, err error) {
 func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 	r := w.deps.Data.Items
 	job := w.deps.Data.Jobs[p.char.Job]
-	rate *= 1 + w.blessBonus(p, "drop")
+	rate *= 1 + w.blessBonus(p, "drop") + w.terrBonus(p, true)
 	drop := r.Loot(w.deps.Rand, level, elite, p.char.Job, job != nil && job.Resource == "rage", rate, gold)
 	drop.Items = append(drop.Items, w.depthScroll(p, elite, rate)...)
 	if drop.Gold == 0 && len(drop.Items) == 0 {

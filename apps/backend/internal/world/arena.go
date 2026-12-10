@@ -186,7 +186,7 @@ func (w *World) arenaKill(killer, victim *Player, now int64) {
 		w.sys(killer, "", fmt.Sprintf("You defeated %s again. Repeated victories over the same player give no honour for ten minutes.", victim.char.Name))
 	} else {
 		d := pvp.RatingDelta(killer.pvp.Rating, victim.pvp.Rating)
-		killer.pvp.Honor += arenaHonor
+		w.addHonor(killer, arenaHonor)
 		killer.pvp.Rating += d
 		killer.char.Gold += arenaGold
 		w.sys(killer, "", fmt.Sprintf("You defeated %s: +%d honour, rating +%d, +%d gold.", victim.char.Name, arenaHonor, d, arenaGold))
@@ -725,7 +725,7 @@ func (w *World) matchReward(m *match, p *Player, s int) {
 			p.pvp.BgLost++
 			w.sys(p, "", fmt.Sprintf("Defeat in the Shrine Clash, %d to %d: +%d honour.", m.score[s], m.score[1-s], honor))
 		}
-		p.pvp.Honor += honor
+		w.addHonor(p, honor)
 		p.char.Gold += gold
 		if gold > 0 {
 			w.sendInv(p)
@@ -738,7 +738,8 @@ func (w *World) matchReward(m *match, p *Player, s int) {
 		duel := m.mode == pvp.Ranked
 		if won {
 			p.pvp.Rating += d
-			p.pvp.Honor += pvp.RankedWinHonor
+			w.addHonor(p, pvp.RankedWinHonor)
+			w.ladderScore(p.char.ID, "rated", 1)
 			if duel {
 				p.pvp.DuelsWon++
 				w.count(p, "duel", 1)
@@ -752,7 +753,7 @@ func (w *World) matchReward(m *match, p *Player, s int) {
 			}
 		} else {
 			p.pvp.Rating = max(0, p.pvp.Rating-d)
-			p.pvp.Honor += pvp.RankedLoseHonor
+			w.addHonor(p, pvp.RankedLoseHonor)
 			if duel {
 				p.pvp.DuelsLost++
 				w.sys(p, "", fmt.Sprintf("You lost the rated duel against %s: rating -%d, +%d honour.", m.names[1-s][0], d, pvp.RankedLoseHonor))

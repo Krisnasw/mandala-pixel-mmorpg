@@ -232,6 +232,8 @@ type Data struct {
 	Dungeons    *Dungeons           `json:"dungeons"`
 	WorldBosses WorldBosses         `json:"worldBosses"`
 	Raid        Raid                `json:"raid"`
+	Season      Season              `json:"season"`
+	Siege       Siege               `json:"siege"`
 	Guild       Guild               `json:"guild"`
 	Auto        json.RawMessage     `json:"auto"` // the client's default auto-hunt settings (cleanAutoConfig of {})
 	Mentor      Mentor              `json:"mentor"`

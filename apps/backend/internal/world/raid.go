@@ -312,6 +312,7 @@ func (w *World) raidReward(r *dungeonRun, p *Player) {
 			w.sys(p, "", "A Divine piece dropped from the raid")
 		}
 	}
+	w.ladderScore(p.char.ID, "raid", 1)
 	w.seasonGain(p, "raid") // saves the progress and resends the life object with the new rd
 }
 

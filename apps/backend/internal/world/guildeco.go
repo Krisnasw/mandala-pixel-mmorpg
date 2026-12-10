@@ -19,8 +19,8 @@ import (
 // Points (check-in, donation, the weekly shop). Rules and tables are the client's (game.json "guild").
 // Gold that leaves a character for the guild is saved with the bank in one transaction (guildbank).
 // Weekly goals and daily missions are in journal_guild.go.
-// shortcut: no sieges or territory income, so Guild Points only come from check-ins, donations and missions
-// and guild EXP from kills (flat per kind) and goals; add them with those features.
+// shortcut: no territory income (siege.go gives sieges, but not the market tax share), so Guild Points come from
+// check-ins, donations, missions and sieges and guild EXP from kills (flat per kind) and goals.
 
 const (
 	guildLogMax  = guildbank.LogKeep
@@ -374,6 +374,7 @@ func (w *World) expBonus(p *Player, exp int64) int64 {
 		mul += w.deps.Data.Guild.Banner.ExpPct
 	}
 	mul += w.blessBonus(p, "exp")
+	mul += w.terrBonus(p, false)
 	return int64(float64(exp) * mul)
 }
 
