@@ -338,6 +338,7 @@ func (w *World) dungeonKill(r *dungeonRun) {
 				w.giveLoot(p, lv, true, drop, gold)
 				w.bossScrolls(p, r.diff, lv)
 				w.cosDrop(p, r.def.Boss)
+				w.giveDrops(p, w.reins(w.deps.Data.Comp.GroundMount(w.deps.Rand)))
 				w.giveDrops(p, item.ArmDrops(w.deps.Rand, r.diff, r.def.Level)) // the client's C$
 				if r.diff == "armageddon" {
 					w.sigilDrop(p, boss.Level)

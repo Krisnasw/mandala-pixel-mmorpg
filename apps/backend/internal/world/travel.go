@@ -93,6 +93,7 @@ func (w *World) transferTo(p *Player, z *zone, x, y float64) {
 	w.compEnters(p, z)
 	w.send(p.conn, w.welcome(p))
 	w.sendBountyTo(p)
+	w.sendCrystals(p)
 	w.save(p.char.ID, p.progress())
 }
 

@@ -48,7 +48,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   spawn table with the normal EXP and drops, up to 4 h per UTC day (both the backend's own), ended early by a full bag.
   No `Stop` from the character screen (it is always `afk: null`), no "another character is away" or "too many away" refusals.
 - Prologue: the Emberwatch scripted zone is not built; new characters start in Eldoria and `pro` ops are refused.
-- Game shop and Pet Gacha: draws, the free daily draw, odds (the backend's own except Divine 0.05%) and history are saved (column `shop`); drawn pets join the companion list. Red Diamonds have no source yet (Depths crystals are not implemented). No real-money purchase exists.
+- Game shop and Pet Gacha: draws, the free daily draw, odds (the backend's own except Divine 0.05%) and history are saved (column `shop`); drawn pets join the companion list. Red Diamonds come from gathering the red crystals of the Depths (5 each, 50 a day, a crystal regrows per player after 3 minutes); no guild holds a Depths yet, so the holder bonuses never apply. No real-money purchase exists.
 - Souls: worn souls and slot levels are saved (column `souls`); main stats and Cooldown Reduction apply, the other sub-stats (pen, effHit, tenacity, bossDmg, block, healRecv, area, acc, critRes) and the class set effects do not yet. No source drops souls yet: they come from Endless Rift floors and dismantling, which are not implemented.
 - Life (professions, cooking, workshop, forge): `prof`, `energy`, `food` and the parts below are stored (column `life`); the rest of the
   client's life object is sent as defaults and not implemented. Done in M8: dyes, boss outfit, aura glows, the Blessing of Eldoria and sub-stat reroll (`life` ops `dye`, `undye`, `buydye`, `wear`, `aura`, `buyaura`, `bless`, `reroll`); activity points (`life.act.n`) are earned from daily quests, boss and dungeon rewards, login, gathering and crafts. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order
@@ -63,8 +63,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 - Companions: pet and mount stats, grades, tiers, feeding and the world boss pet table are the client's (`game.json` `comp`). The
   client shows expedition slots, lengths and quality but no amounts: the finds (about 1.5 materials an hour times the pet's quality,
   6% of that for a rare find, 10 pet EXP an hour) are the backend's own. A summoned pet gets 15% of its owner's kill EXP
-  (`PET_EXP_SHARE`); its EXP bar only refreshes on a level-up or the next op. Pet skills (`PET_SKILLS`) are not cast, and
-  `act.n` (activity points, which a grade reroll costs) is earned as described under M8.
+  (`PET_EXP_SHARE`); its EXP bar only refreshes on a level-up or the next op. Pet skills (`PET_SKILLS`) are cast on the tick (`petskill.go`; their strength is the backend's own, the client gives none). Elite whistles, Eldoria's quartermaster (first pet and mount, once), ground reins from dungeon bosses and fliers' reins from world bosses are given; no faction shelf sells pets or reins; Divine pets come from the Pet Gacha. `act.n` (activity points, which a grade reroll costs) is earned as described under M8.
 - Party EXP split (`+10%` per extra member, split evenly) is the backend's own; `contribution` loot goes to the killer.
 - Recall's 3 s cast is timed by the client only.
 - Mail is atomic per letter, but a claim whose transaction fails after the recipient logged off is only

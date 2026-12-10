@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -281,6 +282,16 @@ func (w *World) buy(p *Player, base string, qty int) error {
 	for _, b := range r.Potions {
 		sold = sold || b == base
 	}
+	once := shopCompanions[base]
+	if once != "" { // the first pet and mount: Eldoria's quartermaster, once each
+		if p.zone.def.ID != "eldoria" {
+			return errNotSold
+		}
+		if slices.Contains(p.life.J.S.B, once) {
+			return errBoughtOnce
+		}
+		sold = true
+	}
 	if !sold && !w.goldDye(base) {
 		return errNotSold
 	}
@@ -296,5 +307,8 @@ func (w *World) buy(p *Player, base string, qty int) error {
 		return item.ErrBagFull
 	}
 	p.bag.Inv, p.char.Gold = trial.Inv, p.char.Gold-cost
+	if once != "" {
+		p.life.J.S.B, p.jrDirty = append(p.life.J.S.B, once), true
+	}
 	return nil
 }

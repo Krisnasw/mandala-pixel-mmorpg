@@ -11,8 +11,7 @@ import (
 // The Game Shop and its Pet Gacha ({t:"shop", op: info|history|draw, n}). The shop sells for Red Diamonds
 // only (the client's "rd"); the client has no real-money flow (its second tab is "Coming soon") and none is
 // implemented here: never add one. The server owns the odds, prices and history (the client displays them).
-// shortcut: Red Diamonds have no source yet: the Depths crystals (the client's "crystals" gathering) are not
-// implemented, so the balance stays 0 until they credit shopState.RD; upgrade with the Depths crystals.
+// Red Diamonds come from the Depths crystals (crystal.go).
 
 const (
 	gachaOne    = 1

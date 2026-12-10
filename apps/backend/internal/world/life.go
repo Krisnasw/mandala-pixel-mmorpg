@@ -56,6 +56,7 @@ type lifeState struct {
 	Looks       []string          `json:"looks"` // armour and helmets worn once: the wardrobe (serverevent.go)
 	Tmog        map[string]string `json:"tmog"`  // look worn per slot over the real gear
 	TmogOrig    map[string][2]int `json:"tmogo"` // the creation look of a slot while a wardrobe look hides it
+	DM          dmState           `json:"dm"`    // Red Diamonds gathered today (crystal.go)
 }
 
 const (
@@ -150,6 +151,7 @@ func (w *World) sendLife(p *Player) {
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
 	out["afk"] = p.life.AFK
+	out["dm"] = map[string]any{"day": p.life.DM.Day, "g": p.life.DM.G, "fd": max(0, p.shop.FreeDay-1)}
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
 	out["se"], out["looks"], out["tmog"] = p.life.SE, p.life.Looks, p.life.Tmog
