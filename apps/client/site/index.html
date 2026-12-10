@@ -2975,7 +2975,6 @@
   /* painted feature icons: drawn at full colour; a locked or disabled control greys its icon out */
   /* never larger than the box it sits in; 1px inset keeps painted edges off the box's border */
   img.ico-art { box-sizing: border-box; max-width: 100%; max-height: 100%; padding: 1px; object-fit: contain; image-rendering: auto; pointer-events: none; user-select: none; }
-  .dockbtn img.ico-art { width: 26px; height: 26px; }
   :is(:disabled, .locked, [aria-disabled="true"]) > img.ico-art, :is(:disabled, .locked) img.ico-art { filter: grayscale(1) brightness(.75); opacity: .7; }
 </style>
 </head>
