@@ -13,9 +13,7 @@ func day(now int64) int64 { return now / 86_400_000 } // the client's Np: days s
 
 // wbLeft is how many world boss rewards the player may still take today.
 func (w *World) wbLeft(p *Player) int {
-	if p.life.RW.Day != day(w.nowMs()) {
-		p.life.RW.Day, p.life.RW.WB = day(w.nowMs()), 0
-	}
+	w.rwRoll(p)
 	return max(0, w.deps.Data.WorldBosses.RewardsPerDay-p.life.RW.WB)
 }
 
@@ -36,6 +34,7 @@ func (w *World) worldBossDown(z *zone, m *monster, share []*Player) {
 		}
 		p.life.RW.WB++
 		w.seasonGain(p, "wboss")
+		w.track(p, "wboss", 1)
 		w.giveLoot(p, m.def.Level, true, drop, gold)
 		w.bossScrolls(p, "world", m.def.Level)
 		w.cosDrop(p, m.def.ID)

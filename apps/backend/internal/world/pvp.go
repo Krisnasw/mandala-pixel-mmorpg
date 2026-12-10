@@ -199,6 +199,7 @@ func (w *World) pvpKill(killer, victim *Player, now int64) {
 	victim.bounty = false
 
 	killer.pvp.Kills++
+	w.count(killer, "pvp", 1)
 	honor := int64(pvp.KillHonor(killer.char.Level, victim.char.Level, killer.lastKill[victim.char.ID], now))
 	killer.lastKill[victim.char.ID] = now
 	if ended {

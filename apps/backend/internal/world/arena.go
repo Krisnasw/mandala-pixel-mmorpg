@@ -717,6 +717,7 @@ func (w *World) matchReward(m *match, p *Player, s int) {
 		case won:
 			honor, gold = pvp.BGWinHonor, pvp.BGWinGold
 			p.pvp.BgWon++
+			w.track(p, "pvpwin", 1)
 			w.sys(p, "", fmt.Sprintf("Victory in the Shrine Clash, %d to %d: +%d honour, +%d gold.", m.score[s], m.score[1-s], honor, gold))
 		case m.winner < 0:
 			w.sys(p, "", fmt.Sprintf("The Shrine Clash ended in a draw, %d to %d: +%d honour.", m.score[s], m.score[1-s], honor))
@@ -740,6 +741,7 @@ func (w *World) matchReward(m *match, p *Player, s int) {
 			p.pvp.Honor += pvp.RankedWinHonor
 			if duel {
 				p.pvp.DuelsWon++
+				w.count(p, "duel", 1)
 				left := ""
 				if m.theyLeft {
 					left = " (they left)"

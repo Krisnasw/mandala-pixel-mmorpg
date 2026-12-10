@@ -54,6 +54,7 @@ type dungeonRun struct {
 	sentAt     int64
 	nextID     int64
 	returns    map[int64]returnPoint
+	dry        map[int64]bool // players whose run gives no EXP, gold or loot (no dungeon entry)
 }
 
 type readyCheck struct {
@@ -235,7 +236,7 @@ func (w *World) startRun(dg *gamedata.Dungeon, diff string, players []*Player, p
 	}
 	w.runSeq++
 	r := &dungeonRun{id: w.runSeq, def: dg, m: m, diff: diff, party: party, size: len(players), state: "active",
-		startedAt: w.nowMs(), nextID: monsterIDBase, returns: map[int64]returnPoint{}}
+		startedAt: w.nowMs(), nextID: monsterIDBase, returns: map[int64]returnPoint{}, dry: map[int64]bool{}}
 	r.key = fmt.Sprintf("%s#%d", dg.Zone, r.id)
 	r.z = newZone(w, zdef)
 	r.z.run = r
@@ -253,6 +254,7 @@ func (w *World) enterRun(r *dungeonRun, p *Player) {
 	r.returns[p.char.ID] = returnPoint{zone: p.zone.def.ID, x: p.x, y: p.y}
 	w.transferTo(p, r.z, gamedata.TileCenter(r.z.def.Spawn.TX), gamedata.TileCenter(r.z.def.Spawn.TY))
 	p.run = r
+	w.dungeonEntry(r, p)
 	w.sendRun(r)
 }
 
@@ -310,7 +312,9 @@ func (w *World) dungeonKill(r *dungeonRun) {
 			w.questClear(p, r.def.ID)
 			w.seasonGain(p, "dungeon")
 			w.seasonGain(p, "boss")
-			if boss != nil { // the boss drops one item for every player
+			w.trackClear(p, r.diff)
+			w.dungeonCleared(r, p)
+			if boss != nil && !r.dry[p.char.ID] { // the boss drops one item for every player
 				gold, drop := boss.Rates()
 				lv := boss.Level + w.deps.Data.Dungeons.Difficulty[r.diff].Level
 				w.giveLoot(p, lv, true, drop, gold)

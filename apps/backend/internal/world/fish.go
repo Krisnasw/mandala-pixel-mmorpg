@@ -70,7 +70,7 @@ func (w *World) fish(p *Player) error {
 	if left < cost {
 		return fmt.Errorf("Not enough energy: this takes %d, you have %d (it fills again tomorrow)", cost, left)
 	}
-	qty := profession.Haul(lv, w.deps.Rand.Float64())
+	qty := w.omenQty(profession.Haul(lv, w.deps.Rand.Float64()), "quiet_tide", "fish")
 	trial := p.bag.Clone()
 	added, lost := d.Items.Add(&trial, []item.Item{{Base: mat, Ilvl: 1, Aff: []item.Affix{}, Qty: qty}}, newUID)
 	if lost > 0 {
@@ -83,6 +83,8 @@ func (w *World) fish(p *Player) error {
 	w.send(p.conn, map[string]any{"t": "loot", "gold": 0, "items": added})
 	w.sendInv(p)
 	w.sendLife(p)
+	w.track(p, "gather", 1)
+	w.track(p, "energy", cost)
 	w.advance(p, func(ob *quest.Objective) int {
 		if ob.Kind == "collect" && ob.Item == mat {
 			return qty

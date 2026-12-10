@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/journal"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
 )
 
@@ -33,8 +34,13 @@ type lifeState struct {
 		WB  int   `json:"wb"`  // world boss rewards taken that day
 		Pot int   `json:"pot"` // potion upgrade level
 		SD  int64 `json:"sd"`  // day the daily upgrade stones were taken
+		// Daily dungeon instance entries (journal.go): used today, whether the player spends them, dungeons cleared once.
+		DG      int      `json:"dg"`
+		NoClaim bool     `json:"noclaim"`
+		First   []string `json:"first"`
 	} `json:"rw"`
-	GP gpState `json:"gp"` // Guild Points (guildeco.go)
+	J  journal.State `json:"journal"` // missions, counters, achievements, login streak, codex (journal.go)
+	GP gpState       `json:"gp"`      // Guild Points (guildeco.go)
 
 	Home        homeState   `json:"home"`   // furniture, garden, rest (home.go)
 	Season      seasonState `json:"season"` // the season pass (season.go)
@@ -138,8 +144,9 @@ func (w *World) sendLife(p *Player) {
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
-	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
+	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
+		w.rwFill(p, rw)
 	}
 	w.send(p.conn, map[string]any{"t": "life", "life": out})
 }
@@ -209,6 +216,8 @@ func (w *World) lifeOp(p *Player, in Input) {
 		err = w.seasonClaim(p, in.Level)
 	case "dye", "undye", "buydye", "wear", "aura", "buyaura", "bless", "reroll":
 		err = w.cosOp(p, in)
+	case "dgclaim":
+		w.dgClaim(p, in.On)
 	default:
 		err = errNotUsable
 	}
@@ -238,6 +247,7 @@ func (w *World) tinker(p *Player, recipe string, n int) error {
 		return item.ErrBagFull
 	}
 	p.bag = trial
+	w.track(p, "craft", 1)
 	w.save(p.char.ID, p.progress())
 	return nil
 }
@@ -263,6 +273,7 @@ func (w *World) cook(p *Player, food string, tier int) error {
 	p.bag = trial
 	w.send(p.conn, map[string]any{"t": "loot", "gold": 0, "items": added})
 	w.sendInv(p)
+	w.track(p, "cook", 1)
 	w.save(p.char.ID, p.progress())
 	return nil
 }
@@ -345,6 +356,7 @@ func (w *World) forge(p *Player, in Input) error {
 	text += fmt.Sprintf(" Sub-stats: %d of your %d picks held; the other slots rolled at random.", held, len(in.Stats))
 	w.send(p.conn, map[string]any{"t": "loot", "gold": 0, "items": added})
 	w.sys(p, "upgrade_ok", text)
+	w.track(p, "forge", 1)
 	w.sendInv(p)
 	w.sendLife(p)
 	w.save(p.char.ID, p.progress())

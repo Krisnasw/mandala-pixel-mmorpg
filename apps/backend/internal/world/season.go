@@ -16,7 +16,6 @@ import (
 var (
 	errSeasonLevel = errors.New("Unknown season level")
 	errSeasonNot   = errors.New("You have not reached that season level")
-	errClaimed     = errors.New("Already claimed")
 )
 
 // seasonState is the client's life.season.

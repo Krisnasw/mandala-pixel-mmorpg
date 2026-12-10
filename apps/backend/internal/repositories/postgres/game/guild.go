@@ -10,7 +10,7 @@ import (
 // LoadGuilds returns every guild, its members and its applicants (the world holds them all).
 func (r *Repository) LoadGuilds(ctx context.Context) ([]entities.Guild, []entities.GuildMember, []entities.GuildMember, error) {
 	gs, err := sqldb.All[entities.Guild](ctx, r.db,
-		`SELECT id, name, tag, emblem, descr, recruit, min_level, motd, created_at, bank, tier, level, exp, buildings FROM game.guilds ORDER BY id`)
+		`SELECT id, name, tag, emblem, descr, recruit, min_level, motd, created_at, bank, tier, level, exp, buildings, goals FROM game.guilds ORDER BY id`)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -51,10 +51,10 @@ func (r *Repository) AddGuildBank(ctx context.Context, id, delta int64) error {
 	return err
 }
 
-// SaveGuildEconomy writes the guild's tier, level, experience and buildings (never the bank).
+// SaveGuildEconomy writes the guild's tier, level, experience, buildings and goal progress (never the bank).
 func (r *Repository) SaveGuildEconomy(ctx context.Context, g entities.Guild) error {
-	_, err := r.db.Exec(ctx, `UPDATE game.guilds SET tier = $2, level = $3, exp = $4, buildings = $5 WHERE id = $1`,
-		g.ID, g.Tier, g.Level, g.Exp, jsonOr(g.Buildings, "{}"))
+	_, err := r.db.Exec(ctx, `UPDATE game.guilds SET tier = $2, level = $3, exp = $4, buildings = $5, goals = $6 WHERE id = $1`,
+		g.ID, g.Tier, g.Level, g.Exp, jsonOr(g.Buildings, "{}"), jsonOr(g.Goals, "{}"))
 	return err
 }
 

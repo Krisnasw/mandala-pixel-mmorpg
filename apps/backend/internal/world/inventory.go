@@ -74,7 +74,7 @@ func (w *World) giveLoot(p *Player, level int, elite bool, rate, gold float64) {
 	if drop.Gold == 0 && len(drop.Items) == 0 {
 		return
 	}
-	drop.Gold = int64(float64(drop.Gold) * (w.guildMul(p, "treasury") + w.blessBonus(p, "gold")))
+	drop.Gold = int64(float64(drop.Gold) * (w.guildMul(p, "treasury") + w.blessBonus(p, "gold")) * w.omenMul("golden_dawn", "dayGold"))
 	p.char.Gold += drop.Gold
 	added, lost := r.Add(&p.bag, drop.Items, newUID)
 	if added == nil {
@@ -259,6 +259,7 @@ func (w *World) sell(p *Player, uids []string, qty int) error {
 		}
 		gold += r.SellPrice(sold) * int64(sold.Qty)
 	}
+	gold = int64(float64(gold) * w.omenMul("merchants_star", "sell")) // the client's iF
 	p.bag.Inv, p.char.Gold = next.Inv, p.char.Gold+gold
 	return nil
 }

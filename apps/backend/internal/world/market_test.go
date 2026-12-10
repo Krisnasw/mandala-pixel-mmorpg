@@ -81,6 +81,13 @@ func (c *testClock) Add(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
+// Set moves the clock under its lock: the world's tickers read it from their own goroutine.
+func (c *testClock) Set(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = t
+}
+
 func marketOfTwo(t *testing.T) (*World, *fakeMarket, *Player, *Player, *fakeConn, *fakeConn, *testClock) {
 	t.Helper()
 	w, _, c := setup(t)

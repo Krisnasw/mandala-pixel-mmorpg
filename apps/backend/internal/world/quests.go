@@ -134,6 +134,7 @@ func (w *World) turnIn(p *Player, q *quest.Def, now int64) error {
 	if q.Repeat == "once" {
 		w.seasonGain(p, "quest")
 	}
+	w.trackQuest(p, q)
 	if len(rw.Items) > 0 || rw.Gold > 0 {
 		w.sendInv(p)
 	}

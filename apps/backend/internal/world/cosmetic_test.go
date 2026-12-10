@@ -228,7 +228,7 @@ func TestBlessingCostsPointsStacksCapsAndExpires(t *testing.T) {
 	if why(conn) != errBlessFull.Error() || p.life.Act.N != 2000 {
 		t.Fatal("a full blessing is refused")
 	}
-	clock.now = clock.now.Add(25 * 3600_000 * 1e6)
+	clock.Add(25 * 3600_000 * 1e6)
 	if w.blessed(p) || w.expBonus(p, 100) != 100 {
 		t.Fatal("the blessing runs out")
 	}

@@ -123,8 +123,10 @@ func (w *World) arm(p *Player, slot string) (bool, error) {
 		return false, errNoArmMat
 	}
 	p.bag, p.char.Gold = trial, p.char.Gold-cost.Gold
+	w.track(p, "arm", 1)
 	if w.deps.Rand.Float64()*100 < item.ArmChance(lv) {
 		p.gear.arm[slot] = lv + 1
+		w.trackMax(p, "arm", int64(lv+1))
 		w.sys(p, "upgrade_ok", fmt.Sprintf("Armament enhanced to +%d", lv+1))
 	} else {
 		if to := item.ArmFallback(lv); to > 0 {

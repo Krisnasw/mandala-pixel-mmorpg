@@ -18,8 +18,9 @@ import (
 // The guild economy: the bank (deposit only), five buildings, tiers and levels, and each member's Guild
 // Points (check-in, donation, the weekly shop). Rules and tables are the client's (game.json "guild").
 // Gold that leaves a character for the guild is saved with the bank in one transaction (guildbank).
-// shortcut: no weekly goals, daily missions, sieges or territory income, so Guild Points only come from
-// check-ins and donations and guild EXP only from kills (flat per kind); add them with those features.
+// Weekly goals and daily missions are in journal_guild.go.
+// shortcut: no sieges or territory income, so Guild Points only come from check-ins, donations and missions
+// and guild EXP from kills (flat per kind) and goals; add them with those features.
 
 const (
 	guildLogMax  = guildbank.LogKeep
@@ -96,6 +97,7 @@ func (s *gpState) roll(nowMs, guildID int64) {
 // fitGuild clamps a loaded or new guild to its tier (the client's fitGuildTier and cleanBuildings).
 func (w *World) fitGuild(g *guild) {
 	r := &w.deps.Data.Guild
+	g.loadGoals()
 	g.Tier = r.ClampTier(g.Tier)
 	g.Level = min(max(g.Level, 1), r.LevelCap(g.Tier), r.MaxLevel)
 	raw := map[string]int{}
@@ -129,7 +131,8 @@ func (w *World) guildPoints(g *guild) int {
 // econ is the guild's economy columns, as stored.
 func (g *guild) econ() *entities.Guild {
 	raw, _ := json.Marshal(g.buildings)
-	return &entities.Guild{ID: g.ID, Tier: g.Tier, Level: g.Level, Exp: g.Exp, Buildings: raw}
+	goals, _ := json.Marshal(g.goals)
+	return &entities.Guild{ID: g.ID, Tier: g.Tier, Level: g.Level, Exp: g.Exp, Buildings: raw, Goals: goals}
 }
 
 // addLog puts a line first in the guild's log and returns it for storing.
@@ -395,7 +398,6 @@ func (w *World) guildKill(p *Player, m *monster) {
 	if g == nil {
 		return
 	}
-	r := &w.deps.Data.Guild
 	kind := "normal"
 	switch {
 	case m.world:
@@ -405,10 +407,15 @@ func (w *World) guildKill(p *Player, m *monster) {
 	case m.def.Elite:
 		kind = "elite"
 	}
+	w.guildGain(g, w.deps.Data.Guild.KillPoints[kind])
+}
+
+// guildGain adds guild EXP and levels the guild up.
+func (w *World) guildGain(g *guild, gain int64) {
+	r := &w.deps.Data.Guild
 	if g.Level >= r.LevelCap(g.Tier) {
 		return
 	}
-	gain := r.KillPoints[kind]
 	g.Exp += gain
 	g.unsaved += gain
 	leveled := false
