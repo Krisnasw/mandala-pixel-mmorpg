@@ -96,7 +96,7 @@ func TestLeavingTheGameKeepsThePartyForOthers(t *testing.T) {
 		t.Fatal("shown as offline")
 	}
 	w.Leave(b)
-	if len(w.parties) != 0 {
-		t.Fatal("the party ends when nobody is online")
+	if len(w.parties) != 1 || w.parties[b.party] == nil || w.parties[b.party].emptyAt == 0 {
+		t.Fatal("the party waits for its members, until the grace runs out")
 	}
 }

@@ -224,6 +224,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 			ArenaKills: ch.ArenaKills, BgWon: ch.BgWon, BgLost: ch.BgLost}, lastKill: map[int64]int64{},
 		acct: ch.AccountID, role: ch.Role, muted: ch.Muted, frozen: ch.Frozen}
 	p.sig = loadSigils(ch)
+	p.run = z.run // set when the character comes back into a dungeon run (runEntry)
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)
@@ -242,6 +243,9 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	z.players[ch.ID] = p
 	w.proAttach(p) // before the welcome: the client builds the prologue zone's people from it
 	w.send(c, w.welcome(p))
+	if p.run != nil {
+		w.sendRun(p.run)
+	}
 	w.sendBountyTo(p)
 	w.refreshFriends(p.char.ID, true)
 	w.refreshMail(p.char.ID)
@@ -249,6 +253,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		w.sendGuild(g)
 		w.guildPresence(p, true)
 	}
+	w.partyLogin(p)
 	w.sendQuests(p)
 	w.sendAsc(p)
 	w.sendLife(p)
@@ -295,7 +300,7 @@ func (w *World) leaveLocked(p *Player) {
 	if pt := w.partyOf(p); pt != nil { // stays listed as offline; the party ends when nobody is online
 		online := slices.DeleteFunc(slices.Clone(pt.members), func(id int64) bool { return w.players[id] == nil })
 		if len(online) == 0 {
-			delete(w.parties, pt.id)
+			pt.emptyAt = w.nowMs() // kept for the members' return, until the grace runs out
 		} else {
 			if pt.leader == p.char.ID {
 				pt.leader = online[0]
