@@ -76813,7 +76813,20 @@ ${error.stack}`;
             d: e
         });
     }
+    // painted feature icons (site/ref/ui/icons); arrows, close, check and other controls stay one-colour glyphs
+    var artIcons = new Set("arrow ascension auto bag bell bolt bow box burst camera castle chat clock coin crown diamond drop exit finder flag flame fork friends gamepad gate gem gift guild heal help hero hourglass house journal life lock mail map moon pets pick pot quests settings shield shop skills skull spark sprout star steps sun sword swords target tree waystone wing".split(" "));
     function Q({ name, size = 20, label, className }) {
+        if (artIcons.has(name)) {
+            return Lw.default.createElement("img", {
+                className: `ico ico-art${className ? ` ${className}` : ""}`,
+                src: `/ref/ui/icons/${name}.png`,
+                width: size,
+                height: size,
+                alt: label ?? "",
+                draggable: false,
+                decoding: "async"
+            });
+        }
         let r = {
             "aria-hidden": label ? undefined : true,
             role: label ? "img" : undefined,
