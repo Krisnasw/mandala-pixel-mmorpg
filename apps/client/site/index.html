@@ -129,9 +129,6 @@
   .swatches { display: flex; gap: 6px; flex-wrap: wrap; } .swatch { width: 24px; height: 24px; padding: 0; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
   .select { width: min(640px, 100%); display: grid; gap: 14px; }
-  .charlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-  .charcard { display: grid; justify-items: center; gap: 4px; padding: 14px 8px; } .charcard span { color: var(--dim); font-size: 13px; }
-  .charslot { display: grid; gap: 2px; min-width: 0; } .charslot .charcard { width: 100%; } .chardel { justify-self: center; font-size: 12px; color: var(--dim); } .chardel:hover { color: #ff7a7a; }
   .chardelete { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid #8a3a3a; border-radius: 3px; background: rgba(40,12,16,.6); text-align: left; }
   /* Auto AFK (afkUi.tsx): the line under a character card, the confirmation inside the auto hunting panel, the summary after login */
   .afkline { display: grid; gap: 3px; justify-items: center; text-align: center; font-size: 12px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 3px; background: rgba(20,18,30,.6); min-width: 0; overflow-wrap: anywhere; }
@@ -141,7 +138,7 @@
   .afkconfirm p { margin: 0; } .afkconfirm .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .afksum { z-index: 6; left: 50%; top: 90px; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; } .afksum p { margin: 0; }
   .chardelete label { display: grid; gap: 4px; font-size: 13px; } .chardelete input { min-width: 0; } .chardelete .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  .charcard.new { border-style: dashed; align-content: center; } .plus { font-size: 30px; color: var(--gold) !important; line-height: 1; }
+  .plus { font-size: 30px; color: var(--gold) !important; line-height: 1; }
   .play { position: relative; height: 100%; }
   .world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } html.lowres canvas.world { image-rendering: pixelated; }
   .hud { position: absolute; } .hud.panel { padding: 8px 10px; }
@@ -791,7 +788,6 @@
   .topstack .target { width: min(300px, 100%) !important; } .topstack .target.slim { padding: 4px 8px !important; } .topstack .target.slim .chips { justify-content: center; }
   /* portraits: the face crop fills the round frame; character cards scale the figure to their width, centred */
   .tl .portrait canvas { width: 100%; height: 100%; display: block; }
-  .charcard canvas.sprite { width: min(100%, 104px); height: auto; aspect-ratio: 1; display: block; margin: 0 auto; }
   .cell .bd { position: absolute; left: 2px; bottom: 1px; font-size: max(var(--fsmin, 0px), 10px); color: #ffcf8a; text-shadow: 0 0 2px #000, 0 1px 1px #000; pointer-events: none; }
   .boundline { font-size: 12px; color: #8fe08a; } .boundline.on { color: #ffcf8a; }
   /* the bag: capacity, filters, search and sorting above a scrolling grid */
@@ -1471,7 +1467,6 @@
   .sub { color: var(--dim); }
   h1, h2, h3, .jobname, .wintitle, .storyhead b, .featurecard .fchead b { font-family: var(--font-title); }
   h1 { font-size: 24px; color: var(--gold); letter-spacing: .14em; font-weight: 700; text-shadow: 0 2px 0 var(--dark); }
-  .charcard .plus { font-size: 30px; }
   h2 { color: var(--gold); letter-spacing: .08em; font-weight: 700; }
   h3 { color: var(--teal-hi); letter-spacing: .12em; font-size: 12px; }
 
@@ -1568,8 +1563,7 @@
   kbd { font: 700 max(var(--fsmin, 0px), 11px) var(--font-ui); color: var(--ink); background: var(--plate-hi); border: 1px solid var(--line-hi); border-bottom-width: 2px; border-radius: 2px; }
   .tag { color: #08120f; background: var(--teal-hi); border-radius: 2px; }
   /* the pre-game screens and inner cards share the skin */
-  .preview, .jobcard, .itemcard, .charcard { background: rgba(15,13,23,.9); border: 1px solid var(--line); border-radius: 3px; box-shadow: none; }
-  .charcard:hover { border-color: var(--teal); }
+  .preview, .jobcard, .itemcard { background: rgba(15,13,23,.9); border: 1px solid var(--line); border-radius: 3px; box-shadow: none; }
   .screen input, .play input:not([type=range]):not([type=checkbox]) { background: var(--well); }
   .cell { background: var(--well); border: 1px solid var(--line); border-radius: 0; box-shadow: inset 0 0 0 1px var(--dark); } .cell.empty { background: rgba(15,13,23,.75); border-color: #2a2840; }
   .cell:hover { border-color: var(--teal); }
@@ -2833,6 +2827,7 @@
   .cs-row.on { border-color: var(--gold); background: linear-gradient(90deg, rgba(224,176,80,.18), rgba(15,13,23,.9) 80%); box-shadow: inset 3px 0 0 var(--gold), 0 0 14px rgba(224,176,80,.18); }
   .cs-who { display: grid; gap: 2px; min-width: 0; } .cs-who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cs-who span { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; overflow: hidden; white-space: nowrap; }
+  .cs-who .cs-last { display: block; font-size: 11px; opacity: .6; text-overflow: ellipsis; }
   .cs-lv { color: var(--gold); font-weight: 700; font-size: 13px; }
   .cs-afk { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; background: var(--teal-hi); box-shadow: 0 0 6px var(--teal-hi); }
   .cs-row.empty { grid-template-columns: 56px 1fr; border-style: dashed; background: rgba(15,13,23,.5); opacity: .8; } .cs-row.empty .plus { display: grid; place-items: center; font-size: 30px; } .cs-row.empty:hover { opacity: 1; }

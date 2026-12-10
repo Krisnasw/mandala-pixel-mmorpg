@@ -46079,6 +46079,7 @@ ${error.stack}`;
             quick: {},
             touch: "auto",
             hud: "modern",
+            netStats: true,
             touchUi: P3(),
             pvpMode: "prepared",
             ann: mz(),
@@ -46197,6 +46198,7 @@ ${error.stack}`;
         };
         t.touch = SU.includes(a.touch) ? a.touch : "auto";
         t.hud = a.hud === "classic" ? "classic" : "modern";
+        t.netStats = H0(a.netStats, true);
         t.touchUi = rue(a.touchUi);
         t.fullscreen = TU.includes(a.fullscreen) ? a.fullscreen : "ask";
         t.pvpMode = iz(a.pvpMode);
@@ -48505,6 +48507,9 @@ ${error.stack}`;
         "touchui.menu": "Menu",
         "touchui.more": "More",
         "ui.hud": "Screen layout",
+        "ui.netStats": "Show network stats",
+        "chars.zone": "Zone",
+        "chars.last": "Last played",
         "ui.hud.modern": "Joystick and skill buttons",
         "ui.hud.classic": "Classic HUD (menu dock and hotbar)",
         "touchui.title": "Touch controls",
@@ -48548,6 +48553,9 @@ ${error.stack}`;
         "touchui.menu": "Menu",
         "touchui.more": "Lainnya",
         "ui.hud": "Tata letak layar",
+        "ui.netStats": "Tampilkan statistik jaringan",
+        "chars.zone": "Zona",
+        "chars.last": "Terakhir main",
         "ui.hud.modern": "Joystick dan tombol skill",
         "ui.hud.classic": "HUD klasik (dok menu dan bilah pintas)",
         "touchui.title": "Kontrol sentuh",
@@ -254292,7 +254300,15 @@ ${y("gear.roll", {
         ].map((n)=>oe.default.createElement("option", {
                 key: n,
                 value: n
-            }, y(`ui.hud.${n}`))))), oe.default.createElement("div", {
+            }, y(`ui.hud.${n}`))))), oe.default.createElement("label", {
+            className: "switch"
+        }, oe.default.createElement("input", {
+            type: "checkbox",
+            checked: e.netStats,
+            onChange: (n)=>ke.set({
+                    netStats: n.target.checked
+                })
+        }), y("ui.netStats")), oe.default.createElement("div", {
             className: "srow"
         }, oe.default.createElement("span", null, y("ui.display")), oe.default.createElement("button", {
             onClick: Nue,
@@ -262086,6 +262102,8 @@ ${y("gear.roll", {
             let hs = window.innerHeight < 520 ? 2 : window.innerHeight < 800 ? 3 : 4;
             let def = cur && Ve[cur.job];
             let empty = Math.max(0, s - n.length);
+            let csZone = (c)=>te[c.zone] ? ot(te[c.zone].name) : c.zone || "";
+            let csWhere = (c)=>[csZone(c), c.lastPlayed > 0 && Moa(Math.max(0, Date.now() - c.lastPlayed))].filter(Boolean).join(" · ");
             return L.default.createElement("div", {
                 className: "charsel"
             }, L.default.createElement("header", {
@@ -262121,7 +262139,9 @@ ${y("gear.roll", {
                     size: 14
                 }), " ", L.default.createElement(Mo, {
                     who: g
-                }))), L.default.createElement("span", {
+                })), L.default.createElement("span", {
+                    className: "cs-last"
+                }, csWhere(g))), L.default.createElement("span", {
                     className: "cs-lv"
                 }, y("common.lv", {
                     n: g.level
@@ -262168,7 +262188,7 @@ ${y("gear.roll", {
                 className: "cs-card panel"
             }, L.default.createElement("dl", null, L.default.createElement("dt", null, y("chars.class")), L.default.createElement("dd", null, def ? def.name : cur.job), L.default.createElement("dt", null, y("chars.path")), L.default.createElement("dd", null, L.default.createElement(Mo, {
                 who: cur
-            })), L.default.createElement("dt", null, y("chars.stage")), L.default.createElement("dd", null, Math.max(1, cur.stage ?? 1)), L.default.createElement("dt", null, y("chars.level")), L.default.createElement("dd", null, cur.level)), L.default.createElement(mEe, {
+            })), L.default.createElement("dt", null, y("chars.stage")), L.default.createElement("dd", null, Math.max(1, cur.stage ?? 1)), L.default.createElement("dt", null, y("chars.level")), L.default.createElement("dd", null, cur.level), csZone(cur) && L.default.createElement(L.default.Fragment, null, L.default.createElement("dt", null, y("chars.zone")), L.default.createElement("dd", null, csZone(cur))), cur.lastPlayed > 0 && L.default.createElement(L.default.Fragment, null, L.default.createElement("dt", null, y("chars.last")), L.default.createElement("dd", null, Moa(Math.max(0, Date.now() - cur.lastPlayed))))), L.default.createElement(mEe, {
                 name: cur.name,
                 afk: cur.afk,
                 onStop: async ()=>{
@@ -263956,11 +263976,11 @@ ${y("gear.roll", {
             })))), gc("stats", ()=>L.default.createElement(L.default.Fragment, null, k0("chips", L.default.createElement("div", {
                 className: "hud stats",
                 ...ce(y("rail.statsTip"), false)
-            }, y("hud.nearby", {
+            }, ke.get().netStats !== false && L.default.createElement(L.default.Fragment, null, y("hud.nearby", {
                 n: f.nearby
             }), " · ", L.default.createElement("span", {
                 className: `pg ${f.ping < 80 ? "ok" : f.ping < 160 ? "mid" : "bad"}`
-            }, f.ping, " ms"), " · ", f.fps, " fps")), k0("acts", L.default.createElement("button", {
+            }, f.ping, " ms"), " · ", f.fps, " fps"))), k0("acts", L.default.createElement("button", {
                 className: "small chipbtn ctlbtn",
                 onClick: ()=>setG(!g),
                 "aria-expanded": g

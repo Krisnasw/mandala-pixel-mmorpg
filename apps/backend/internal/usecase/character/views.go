@@ -15,6 +15,8 @@ type View struct {
 	Stage      int
 	Level      int
 	Appearance json.RawMessage
+	Zone       string
+	LastPlayed int64 // epoch ms of the last save (updated_at)
 }
 
 // PlayView is everything the world needs to put a character in the game.
@@ -22,7 +24,6 @@ type PlayView struct {
 	View
 	Exp                 int64
 	Gold                int64
-	Zone                string
 	X, Y                float64
 	HasPos              bool // false until the character has been saved inside the world once
 	Inventory           json.RawMessage
@@ -52,11 +53,12 @@ type PlayView struct {
 
 func toView(c entities.Character) View {
 	return View{ID: c.ID, UUID: c.UUID.String(), Name: c.Name, Job: c.Job, Stage: int(c.Stage),
-		Level: int(c.Level), Appearance: c.Appearance}
+		Level: int(c.Level), Appearance: c.Appearance,
+		Zone: c.Zone, LastPlayed: c.UpdatedAt.UnixMilli()}
 }
 
 func toPlayView(c entities.Character) PlayView {
-	v := PlayView{View: toView(c), Exp: c.Exp, Gold: c.Gold, Zone: c.Zone, Inventory: c.Inventory, Equipment: c.Equipment,
+	v := PlayView{View: toView(c), Exp: c.Exp, Gold: c.Gold, Inventory: c.Inventory, Equipment: c.Equipment,
 		Discovered: c.Discovered, Build: c.Build, Quests: c.Quests, Rep: c.Rep, Asc: c.Asc, Life: c.Life, Gear: c.Gear, Souls: c.Souls, Shop: c.Shop,
 		PvpKills: c.PvpKills, PvpDeaths: c.PvpDeaths, Honor: c.Honor, HonorSpent: c.HonorSpent,
 		PvpRating: int(c.PvpRating), DuelsWon: c.DuelsWon, DuelsLost: c.DuelsLost, BankGold: c.BankGold, BankItems: c.BankItems, BankLog: c.BankLog,

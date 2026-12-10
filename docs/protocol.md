@@ -15,7 +15,7 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 | `POST /api/logout` | | `{}`; the token stops working |
 | `GET /api/account` | | `{hasPassword, google, googleEnabled}` |
 | `GET /api/settings` / `PUT /api/settings` | `{game}` | `{gameSaved, game}` / `{}` |
-| `GET /api/characters` | | `{characters: [Character], max, prologue}` |
+| `GET /api/characters` | | `{characters: [Character], max, prologue}`; a Character is `{id, uuid, name, job, stage, level, appearance, afk, zone, lastPlayed}`, `lastPlayed` the epoch ms of the last save; no `power` (the client defines no Combat Power formula) |
 | `POST /api/characters` | `{name, job, appearance, skip?}` | `{character}`; `skip` (checkbox shown when `prologue` is true and the account has a character) skips the prologue, refused for the first character; `job` must be a client class id |
 | `POST /api/characters/delete` | `{id}` | `{}` |
 | `POST /api/characters/afk/stop` | `{id}` | `{afk: null}` |

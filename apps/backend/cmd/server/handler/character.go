@@ -16,12 +16,14 @@ type characterJSON struct {
 	Stage      int             `json:"stage"`
 	Level      int             `json:"level"`
 	Appearance json.RawMessage `json:"appearance"`
+	Zone       string          `json:"zone"`
+	LastPlayed int64           `json:"lastPlayed"`
 	AFK        any             `json:"afk"`
 }
 
 func toCharacterJSON(v character.View) characterJSON {
 	return characterJSON{ID: v.ID, UUID: v.UUID, Name: v.Name, Job: v.Job, Stage: v.Stage, Level: v.Level,
-		Appearance: v.Appearance}
+		Appearance: v.Appearance, Zone: v.Zone, LastPlayed: v.LastPlayed}
 }
 
 func (h *Handler) listCharacters(w http.ResponseWriter, r *http.Request, accountID int64) {

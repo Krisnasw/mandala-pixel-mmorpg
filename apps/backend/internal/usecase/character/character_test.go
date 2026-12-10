@@ -121,6 +121,15 @@ func TestCreateDefaultsAndLimit(t *testing.T) {
 	}
 }
 
+func TestListShowsZoneAndLastPlayed(t *testing.T) {
+	uc, r := newUC()
+	r.rows = append(r.rows, entities.Character{ID: 1, AccountID: 1, Name: "Zed", Zone: "starfields", UpdatedAt: time.UnixMilli(1_700_000_123_456)})
+	vs, err := uc.List(context.Background(), 1)
+	if err != nil || len(vs) != 1 || vs[0].Zone != "starfields" || vs[0].LastPlayed != 1_700_000_123_456 {
+		t.Fatalf("list view = %+v, %v", vs, err)
+	}
+}
+
 func TestForPlayChecksOwnerAndPosition(t *testing.T) {
 	ctx := context.Background()
 	uc, r := newUC()
