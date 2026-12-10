@@ -2752,12 +2752,37 @@
   html.dhud .play .dock:not(.mini) { grid-template-columns: repeat(5, 78px); max-height: calc((100vh - 16px) / var(--uiw, 1)); }
   /* the minimap and the quest tracker stay open under the menu row, as on the classic desktop */
   html.dhud.touch:not(.portrait):not(.tsheet-map):not(.tsheet-quests) .play .rail { top: calc(100px / var(--ui, 1)); right: calc(10px / var(--ui, 1)); left: auto; align-items: flex-end; }
-  html.dhud:not(.portrait) .play .rail .qtracker { max-height: max(90px, calc((100vh - 500px - 240px * var(--dk, 1)) / var(--ui, 1))); overflow-y: auto; } /* clear of the skill buttons */
+  html.dhud:not(.portrait) .play .rail .qtracker { max-height: max(60px, calc((100vh - 490px - 290px * var(--dk, 1)) / var(--ui, 1))); overflow-y: auto; } /* clear of the skill buttons */
   html.dhud:not(.portrait) .topstack { right: calc(var(--uiw, 1) * 400px); }
-  /* chat: its button above the joystick, opened a box in the bottom left corner */
-  html.dhud .play .chatfab { top: auto; right: auto; left: calc(14px / var(--ui, 1)); bottom: calc((40px + 124px * var(--dk, 1)) / var(--ui, 1)); }
-  html.dhud .play .chat.touchchat { top: auto; left: calc(10px / var(--uiw, 1)); right: auto; bottom: calc((40px + 124px * var(--dk, 1)) / var(--uiw, 1)); width: calc(440px / var(--uiw, 1)) !important; }
-  html.dhud:not(.portrait) .play .chat.touchchat .chatlog { height: 180px; }
+  /* chat: a drawer from the left edge, closed until its tab (or Enter) opens it; the tab carries the unread count */
+  html.dhud .play .chat.chatdrawer { position: fixed; top: calc(8px / var(--uiw, 1)); bottom: calc(8px / var(--uiw, 1)); left: 0; right: auto; z-index: 35; display: flex; flex-direction: column; overflow: visible;
+    width: min(calc(340px * var(--dk, 1) / var(--uiw, 1)), calc(34vw / var(--uiw, 1))) !important; max-width: none; border-radius: 0 4px 4px 0; transform: translateX(-100%); transition: transform .2s ease; }
+  html.dhud .play .chat.chatdrawer.open { transform: none; box-shadow: 6px 0 24px rgba(0,0,0,.5); }
+  html.rm.dhud .play .chat.chatdrawer { transition: none; }
+  html.dhud .play .chat.chatdrawer .chatlog { flex: 1 1 auto; height: auto !important; min-height: 0; overflow-y: auto; }
+  html.dhud .play .chat.chatdrawer .chatedge { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: 34px; height: 76px; min-height: 0; padding: 0; border: 1px solid var(--line); border-left: 0;
+    border-radius: 0 8px 8px 0; background: var(--panel); display: grid; place-items: center; pointer-events: auto; }
+  html.dhud .chatedge b { position: absolute; top: -6px; right: -10px; min-width: 20px; padding: 0 5px; border-radius: 3px; background: #c0392b; color: #fff; font-size: 12px; }
+  /* portrait: health, mana and experience stacked, each the full width beside the avatar */
+  html.dhud .play .hud.tl .portrait { width: 54px; height: 54px; }
+  html.dhud .play .hud.tl .vitals { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  html.dhud .play .hud.tl .vbar.exp { grid-column: auto; height: max(16px, calc(15px / var(--ui, 1))); }
+  html.dhud .play .hud.tl .vbar.exp span { display: block; font-size: max(11px, calc(11px / var(--ui, 1))); line-height: max(16px, calc(15px / var(--ui, 1))); }
+  /* the target: one compact line (name, level, health) the width of the portrait */
+  html.dhud.touch:not(.portrait) .topstack .target { align-self: flex-start; width: calc((140px + 100px * var(--dk, 1)) / var(--ui, 1)) !important; display: flex; align-items: center; gap: 8px; padding: 3px 8px !important; text-align: left; }
+  html.dhud.touch:not(.portrait) .topstack .target > div:first-child { flex: none; max-width: 58%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  html.dhud.touch:not(.portrait) .topstack .target .vbar { flex: 1 1 auto; min-width: 0; margin: 0; height: 14px; }
+  html.dhud.touch:not(.portrait) .topstack .target :is(.chips, .sticons) { display: none; }
+  /* the action cluster (DeskCluster in app.js): attack bottom right, utilities above it, the hotbar row to its left */
+  html.dhud .touchpad .dkc { position: absolute; right: calc(18px * var(--dk, 1)); bottom: calc(18px * var(--dk, 1)); display: flex; align-items: flex-end; gap: calc(14px * var(--dk, 1)); pointer-events: none; }
+  html.dhud .dkc :is(.dkleft, .dkright, .dkrow, .dkslot) { display: flex; pointer-events: none; }
+  html.dhud .dkc .dkleft { flex-direction: column; align-items: flex-end; gap: calc(8px * var(--dk, 1)); }
+  html.dhud .dkc .dkrow { align-items: flex-end; gap: calc(6px * var(--dk, 1)); }
+  html.dhud .dkc .dkright { flex-direction: column; align-items: center; gap: calc(8px * var(--dk, 1)); }
+  html.dhud .dkc :is(.tslot, .tbtn) { position: relative !important; left: auto !important; top: auto !important; flex: none; }
+  html.dhud .dkc .tbtn.tauto { border-radius: 50%; }
+  html.dhud .dkc .tkey { font-size: calc(8px + 3px * var(--dk, 1)); }
+  @media (max-height: 800px) { html.dhud:not(.portrait) .play .rail .qtracker { display: none; } } /* no room beside the action column; Quests in the menu row opens it */
   html.dhud .play .hud.lootfeed { top: calc(84px / var(--ui, 1)); }
 </style>
 </head>
