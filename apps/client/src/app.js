@@ -45199,7 +45199,7 @@ ${error.stack}`;
     function HT(e, a, t, n = Infinity) {
         let { w: w_1, h: h_1, inset } = e;
         let i = h_1 > w_1;
-        let l = r9e[a.size] ?? 1;
+        let l = (r9e[a.size] ?? 1) * (e.k ?? 1);
         let u = (N)=>(a.left ? s9e(a.layout[N]) : a.layout[N]) ?? U5();
         let m = [];
         let c = Math.min(l * u("wheel").s, n);
@@ -46078,6 +46078,7 @@ ${error.stack}`;
             reminders: {},
             quick: {},
             touch: "auto",
+            hud: "modern",
             touchUi: P3(),
             pvpMode: "prepared",
             ann: mz(),
@@ -46195,6 +46196,7 @@ ${error.stack}`;
             boss: boss === "centered" || boss === "off" ? boss : "cinematic"
         };
         t.touch = SU.includes(a.touch) ? a.touch : "auto";
+        t.hud = a.hud === "classic" ? "classic" : "modern";
         t.touchUi = rue(a.touchUi);
         t.fullscreen = TU.includes(a.fullscreen) ? a.fullscreen : "ask";
         t.pvpMode = iz(a.pvpMode);
@@ -46477,6 +46479,7 @@ ${error.stack}`;
                 return;
             }
             let a = Rl(this.s);
+            let dh = a && !realTouch(this.s);
             let window_innerWidth = window.innerWidth;
             let window_innerHeight = window.innerHeight;
             let r = window_innerHeight > window_innerWidth;
@@ -46484,9 +46487,11 @@ ${error.stack}`;
             let o = r ? Math.min(window_innerWidth / 720, window_innerHeight / 1100) : Math.min(window_innerWidth / 1280, window_innerHeight / 720);
             let i = o >= 1 ? Math.min(1.4, s(1 + (o - 1) / 2)) : Math.max(0.62, s(o));
             let l = Math.min(window_innerWidth, window_innerHeight);
-            let u = p9e(a, window_innerWidth, window_innerHeight);
+            let u = p9e(a && !dh, window_innerWidth, window_innerHeight);
             let m = u ? Math.max(1, Math.min(1.25, this.s.uiScale)) / this.s.uiScale : Math.max(i, l < 420 || !r && window_innerHeight < 480 ? 0.85 : l < 700 ? 0.9 : 1);
             document.documentElement.classList.toggle("touch", a);
+            document.documentElement.classList.toggle("dhud", dh);
+            document.documentElement.style.setProperty("--dk", String(deskScale(window_innerWidth, window_innerHeight, dh)));
             document.documentElement.classList.toggle("mobile", u);
             document.documentElement.classList.toggle("portrait", r);
             document.documentElement.style.setProperty("--ui", String(Math.round(this.s.uiScale * i * 100) / 100));
@@ -46640,7 +46645,7 @@ ${error.stack}`;
     function p9e(e, window_innerWidth, window_innerHeight) {
         return e && Math.min(window_innerWidth, window_innerHeight) <= 1024 || window_innerWidth < 760 || window_innerHeight < 520 || window_innerHeight > window_innerWidth && window_innerWidth < 1024;
     }
-    function Rl(e) {
+    function realTouch(e) {
         if (e.touch !== "auto") {
             return e.touch === "on";
         }
@@ -46649,6 +46654,20 @@ ${error.stack}`;
         } catch  {
             return false;
         }
+    }
+    function Rl(e) {
+        // the touch HUD (joystick, skill buttons, menu row); on a mouse-and-keyboard screen it is the default layout, "Classic HUD" or touch "off" bring the dock back
+        return realTouch(e) || e.touch === "auto" && e.hud !== "classic";
+    }
+    function deskHud(e = ke.get()) {
+        return Rl(e) && !realTouch(e);
+    }
+    function deskScale(w, h, on = deskHud()) {
+        // desktop HUD scale: the touch layout is drawn for phones, so it grows with the window (1 on a phone, 2 at most)
+        if (!on) {
+            return 1;
+        }
+        return Math.max(1, Math.min(2, Math.round(Math.min(w / 1100, h / 700) * 10) / 10));
     }
     var RB;
     function D3() {
@@ -48484,6 +48503,10 @@ ${error.stack}`;
         "touchui.minimap": "Minimap",
         "touchui.quests": "Quest tracker",
         "touchui.menu": "Menu",
+        "touchui.more": "More",
+        "ui.hud": "Screen layout",
+        "ui.hud.modern": "Joystick and skill buttons",
+        "ui.hud.classic": "Classic HUD (menu dock and hotbar)",
         "touchui.title": "Touch controls",
         "touchui.left": "Left-handed: skills on the left, joystick on the right",
         "touchui.size": "Button size",
@@ -48523,6 +48546,10 @@ ${error.stack}`;
         "touchui.minimap": "Peta mini",
         "touchui.quests": "Pelacak misi",
         "touchui.menu": "Menu",
+        "touchui.more": "Lainnya",
+        "ui.hud": "Tata letak layar",
+        "ui.hud.modern": "Joystick dan tombol skill",
+        "ui.hud.classic": "HUD klasik (dok menu dan bilah pintas)",
         "touchui.title": "Kontrol sentuh",
         "touchui.left": "Kidal: skill di kiri, joystick di kanan",
         "touchui.size": "Ukuran tombol",
@@ -217625,7 +217652,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
             };
         }
         aimPoint() {
-            if (Rl(ke.get())) {
+            if (realTouch(ke.get())) {
                 if (this.touchAim) {
                     return {
                         x: this.cur.x + this.touchAim.dx,
@@ -236725,7 +236752,7 @@ ${y("gear.roll", {
         let b = ()=>g([
                 p.id
             ]);
-        let f = Rl(t);
+        let f = realTouch(t);
         let k = h.length - 1;
         return mr.default.createElement("div", {
             className: "hud featurecard panel",
@@ -236802,7 +236829,8 @@ ${y("gear.roll", {
         let e = ()=>({
                 w: window.innerWidth,
                 h: window.innerHeight,
-                inset: Bta()
+                inset: Bta(),
+                k: deskScale(window.innerWidth, window.innerHeight)
             });
         let [a, setA] = xe.useState(e);
         xe.useEffect(()=>{
@@ -236920,6 +236948,14 @@ ${y("gear.roll", {
             }
         }));
     }
+    function keyChip(action) {
+        // the keyboard key printed on a desktop HUD button
+        let k = deskHud() ? Ara(action) : "";
+        return k ? xe.default.createElement("kbd", {
+            className: "tkey",
+            "aria-hidden": "true"
+        }, k) : null;
+    }
     function r8({ ctl, action, icon, label, big = false, off = false, badge, onPress, cls = "" }) {
         return xe.default.createElement("button", {
             className: `tbtn${big ? " big" : ""}${cls}`,
@@ -236939,7 +236975,7 @@ ${y("gear.roll", {
         }, xe.default.createElement(Q, {
             name: icon,
             size: Math.round(ctl.d * (big ? 0.42 : 0.5))
-        }), badge);
+        }), keyChip(action), badge);
     }
     var SP = (e)=>{
         uu("keydown", e);
@@ -236983,7 +237019,7 @@ ${y("gear.roll", {
         }, xe.default.createElement(Q, {
             name: "auto",
             size: 20
-        }), xe.default.createElement("small", null, y("touch.auto")));
+        }), xe.default.createElement("small", null, y("touch.auto")), keyChip("auto.toggle"));
     }
     function Lta(e) {
         let aRef = xe.useRef({
@@ -237180,7 +237216,7 @@ ${y("gear.roll", {
             src: skillIcon(u.id),
             alt: "",
             draggable: false
-        })), E && xe.default.createElement("i", {
+        })), keyChip(m), E && xe.default.createElement("i", {
             className: "tring",
             "aria-hidden": "true"
         }), E && !D && xe.default.createElement("b", {
@@ -249088,7 +249124,7 @@ ${y("gear.roll", {
         let [n, setN] = Zn.useState(()=>{
             try {
                 let k = localStorage.getItem("aetherion.dock");
-                if (k) {
+                if (k && !deskHud()) {
                     return k === "mini";
                 }
                 return Rl(ke.get());
@@ -249097,6 +249133,7 @@ ${y("gear.roll", {
             }
         });
         let s = Rl(ke.get());
+        let dh = deskHud();
         let o = ()=>{
             setN(!n);
             try {
@@ -249281,6 +249318,15 @@ ${y("gear.roll", {
                 ]
             ]
         ].flatMap(([, k])=>k);
+        if (dh) {
+            // the Game Shop button of the touch HUD, so the desktop menu row can show it too
+            l.push({
+                id: "shop",
+                icon: "shop",
+                label: "gshop.short",
+                aria: "touchui.shop"
+            });
+        }
         let u = (k)=>l.find((w)=>w.id === k);
         let m = [
             ...MAe.map(u),
@@ -249318,7 +249364,13 @@ ${y("gear.roll", {
                 xAe(d, w);
                 setH(w);
             }
-            act[k.id]();
+            if (k.id === "shop") {
+                window.dispatchEvent(new CustomEvent(n8, {
+                    detail: "shop"
+                }));
+            } else {
+                act[k.id]();
+            }
             if (s && !n) {
                 o();
             }
@@ -249343,6 +249395,7 @@ ${y("gear.roll", {
                 if (M) {
                     return Zn.default.createElement("button", {
                         key: x.id,
+                        "data-id": x.id,
                         className: "dockbtn locked",
                         disabled: true,
                         "aria-disabled": "true",
@@ -249371,6 +249424,7 @@ ${y("gear.roll", {
                 let S = !g && !h.has(x.id);
                 return Zn.default.createElement("button", {
                     key: x.id,
+                    "data-id": x.id,
                     className: `dockbtn${open[x.id] || x.on ? " on" : ""}${S ? " new" : ""}`,
                     onClick: ()=>f(x),
                     "aria-label": y(x.aria ?? x.label),
@@ -249416,7 +249470,7 @@ ${y("gear.roll", {
         }, Zn.default.createElement(Q, {
             name: n ? "grip" : "close",
             size: 18
-        }), Zn.default.createElement("small", null, y("touchui.menu")), n && l.some((k)=>k.id !== "guild" && !N4(k.id, hud) && (k.badge || k.dot)) && Zn.default.createElement("i", {
+        }), Zn.default.createElement("small", null, y(dh ? "touchui.more" : "touchui.menu")), n && l.some((k)=>k.id !== "guild" && !N4(k.id, hud) && (k.badge || k.dot)) && Zn.default.createElement("i", {
             className: "dockbadge dot",
             "aria-hidden": "true"
         })) : Zn.default.createElement("button", {
@@ -249583,7 +249637,7 @@ ${y("gear.roll", {
     };
     function EAe({ hud, game, input }) {
         let n = useTP();
-        let [r, setR] = Jn.useState(true);
+        let [r, setR] = Jn.useState(()=>!deskHud());
         let [o, setO] = Jn.useState("");
         let [l, setL] = Jn.useState("zone");
         let [m, setM] = Jn.useState("all");
@@ -253993,6 +254047,22 @@ ${y("gear.roll", {
                 value: n
             }, y(`ui.touch.${n}`))))), oe.default.createElement("div", {
             className: "srow"
+        }, oe.default.createElement("span", {
+            id: "hudmode"
+        }, y("ui.hud")), oe.default.createElement("select", {
+            "aria-labelledby": "hudmode",
+            value: e.hud,
+            onChange: (n)=>ke.set({
+                    hud: n.target.value
+                })
+        }, [
+            "modern",
+            "classic"
+        ].map((n)=>oe.default.createElement("option", {
+                key: n,
+                value: n
+            }, y(`ui.hud.${n}`))))), oe.default.createElement("div", {
+            className: "srow"
         }, oe.default.createElement("span", null, y("ui.display")), oe.default.createElement("button", {
             onClick: Nue,
             "aria-pressed": a
@@ -256871,7 +256941,7 @@ ${y("gear.roll", {
     }
     var kse = (e)=>y(`tut.${e}.title`);
     var ZNe = (e)=>{
-        if (e === "move" && Rl(ke.get())) {
+        if (e === "move" && realTouch(ke.get())) {
             return y("tut.move.touch");
         }
         return y(`tut.${e}.text`, QNe());
@@ -260323,7 +260393,7 @@ ${y("gear.roll", {
         PEe = true;
         let e = ()=>{
             let a = ke.get();
-            if (a.fullscreen === "on" && Rl(a) && Mse() && !CEe() && !Sse()) {
+            if (a.fullscreen === "on" && realTouch(a) && Mse() && !CEe() && !Sse()) {
                 Tse();
             }
         };
@@ -260335,7 +260405,7 @@ ${y("gear.roll", {
         let a = Lo.useSyncExternalStore(ke.subscribe, ke.get);
         let [t, setT] = Lo.useState(false);
         Lo.useEffect(()=>Aoa(), []);
-        if (hud.status !== "playing" || t || a.fullscreen !== "ask" || !Rl(a) || Sse()) {
+        if (hud.status !== "playing" || t || a.fullscreen !== "ask" || !realTouch(a) || Sse()) {
             return null;
         }
         let r = !Mse();
@@ -260630,7 +260700,7 @@ ${y("gear.roll", {
         let a = Ot.useSyncExternalStore(game.subscribe, game.getHud);
         let t = Ot.useSyncExternalStore(ke.subscribe, ke.get);
         let a_pro = a.pro;
-        let r = Rl(t);
+        let r = realTouch(t);
         let s = game.pos();
         let o = (m, c)=>{
             let d = O_(m);

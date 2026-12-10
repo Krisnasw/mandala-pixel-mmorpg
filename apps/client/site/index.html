@@ -959,10 +959,10 @@
   html.touch.portrait .coach { top: auto; bottom: calc(340px / var(--ui, 1)); }
   /* ==== Responsive: any screen from a small phone to a large monitor ==== */
   /* the touch controls step aside while a window is open */
-  html.touch body:has(.win) .touchpad { display: none; }
+  html.touch:not(.dhud) body:has(.win) .touchpad { display: none; }
   /* q-mobfix 2026-12-03: so do the menu button and the chat button, which sit above the window layer in touch mode and
      covered a full-screen window's title bar next to its close button (one screen, one job) */
-  html.touch body:has(.win) .play :is(.dock, .chatfab, .chat.touchchat) { display: none; }
+  html.touch:not(.dhud) body:has(.win) .play :is(.dock, .chatfab, .chat.touchchat) { display: none; }
   /* upright screens: event and boss boxes sit under the character frame instead of over it */
   html.portrait .topstack { top: calc(190px * var(--ui, 1)); width: calc(100% - 24px); min-width: 0; }
   /* short screens: the sound prompt goes to the bottom, clear of the title and the sign-in form */
@@ -1128,7 +1128,7 @@
   html.touch .topstack .target { width: 100% !important; padding: 3px 8px !important; gap: 2px; }
   /* sheets: the rail (minimap, badges, trackers, quests) shows only what the open sheet holds; auto hunting's panel always */
   html.touch .play .rail { top: calc((env(safe-area-inset-top, 0px) + 56px) / var(--ui, 1)); right: calc((env(safe-area-inset-right, 0px) + 8px) / var(--ui, 1)); }
-  html.touch:not(.tsheet-map):not(.tsheet-quests) .play .rail > :not(.autopanel) { display: none !important; }
+  html.touch:not(.dhud):not(.tsheet-map):not(.tsheet-quests) .play .rail > :not(.autopanel) { display: none !important; }
   html.touch.tsheet-map .play .rail > .qtracker { display: none !important; }
   html.touch.tsheet-quests .play .rail > :not(.qtracker):not(.dtracker):not(.autopanel) { display: none !important; }
   html.touch.tsheet-map .play .rail, html.touch.tsheet-quests .play .rail { z-index: 36; padding: 8px; border-radius: 3px; background: rgba(16,14,24,.94); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0,0,0,.6);
@@ -2723,6 +2723,42 @@
   .dngcard .dstage { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dngcard .dleft { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
   .dngcard .dfinal { font-size: max(var(--fsmin, 0px), 11px); line-height: 1.3; }
   .dngcard .dleave { width: 100%; margin-top: 2px; padding: 2px 8px; }
+  /* ==== desktop HUD (html.dhud: the touch HUD on a mouse-and-keyboard screen, the default; Settings > Interface > Screen layout
+     "Classic HUD" brings the dock and hotbar back). Joystick bottom left, skill dial and attack button bottom right (sized by
+     --dk from app.js), key names on the buttons, one labelled menu row top right, minimap and quest tracker as on desktop. ==== */
+  html.dhud .touchpad .tkey { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); z-index: 3; padding: 1px 4px; border-radius: 3px; background: rgba(14,12,22,.9);
+    border: 1px solid rgba(224,176,80,.55); color: #ffe08a; font: 700 11px/1 var(--font-ui); white-space: nowrap; pointer-events: none; }
+  html.dhud .touchpad .tbtn.tauto .tkey { bottom: 1px; }
+  html:not(.dhud) .tkey { display: none; }
+  html.dhud .touchpad .tbtn.ticon { display: none; }
+  html.dhud .play .dock { --fsmin: 12px; top: calc(8px / var(--uiw, 1)); right: calc(10px / var(--uiw, 1)); }
+  html.dhud .play .dock.mini { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
+  html.dhud .play .dock.mini .dockgroup, html.dhud .play .dock.mini .dockrow { display: contents; }
+  html.dhud .play .dock.mini .dockabove, html.dhud .play .dock.mini .docklabel { display: none; }
+  html.dhud .play .dock.mini .dockbtn:is([data-id=quests], [data-id=character], [data-id=bag], [data-id=shop], [data-id=journal]) { display: grid !important; }
+  html.dhud .play .dock.mini .dockbtn[data-id=quests] { order: 1; } html.dhud .play .dock.mini .dockbtn[data-id=character] { order: 2; }
+  html.dhud .play .dock.mini .dockbtn[data-id=bag] { order: 3; } html.dhud .play .dock.mini .dockbtn[data-id=shop] { order: 4; }
+  html.dhud .play .dock.mini .dockbtn[data-id=journal] { order: 5; } html.dhud .play .dock.mini .dockside { order: 6; }
+  html.dhud .play .dock .dockbtn, html.dhud .play .dock .docktoggle.tmenu { width: 64px; height: 58px; min-height: 0; padding: 4px 2px 3px; grid-template-rows: 1fr auto; justify-items: center; }
+  html.dhud .play .dock .dockname, html.dhud .play .dock .docktoggle.tmenu small { display: block; max-width: 62px; font: 700 12px/13px var(--font-ui); color: var(--ink); }
+  html.dhud .play .dock .dockbtn { width: 78px; }
+  html.dhud .play .dock.mini .dockbtn { width: 64px; }
+  html.dhud .play .dock .dockname { max-width: 74px; }
+  html.dhud .play .dock .dockbtn .docklock { top: 2px; right: 3px; bottom: auto; }
+  html.dhud .play .dock .dockbtn kbd { display: block; top: 2px; bottom: auto; right: 4px; }
+  html.dhud .play .dock .docktoggle.tmenu { display: grid; grid-template-rows: 1fr auto; place-items: center; }
+  html.dhud .play .dock.mini .dockside { position: relative; display: block; align-self: auto; }
+  html.dhud .play .dock.mini .dockmoney { position: absolute; top: calc(100% + 4px); right: 0; }
+  html.dhud .play .dock:not(.mini) { grid-template-columns: repeat(5, 78px); max-height: calc((100vh - 16px) / var(--uiw, 1)); }
+  /* the minimap and the quest tracker stay open under the menu row, as on the classic desktop */
+  html.dhud.touch:not(.portrait):not(.tsheet-map):not(.tsheet-quests) .play .rail { top: calc(100px / var(--ui, 1)); right: calc(10px / var(--ui, 1)); left: auto; align-items: flex-end; }
+  html.dhud:not(.portrait) .play .rail .qtracker { max-height: max(90px, calc((100vh - 500px - 240px * var(--dk, 1)) / var(--ui, 1))); overflow-y: auto; } /* clear of the skill buttons */
+  html.dhud:not(.portrait) .topstack { right: calc(var(--uiw, 1) * 400px); }
+  /* chat: its button above the joystick, opened a box in the bottom left corner */
+  html.dhud .play .chatfab { top: auto; right: auto; left: calc(14px / var(--ui, 1)); bottom: calc((40px + 124px * var(--dk, 1)) / var(--ui, 1)); }
+  html.dhud .play .chat.touchchat { top: auto; left: calc(10px / var(--uiw, 1)); right: auto; bottom: calc((40px + 124px * var(--dk, 1)) / var(--uiw, 1)); width: calc(440px / var(--uiw, 1)) !important; }
+  html.dhud:not(.portrait) .play .chat.touchchat .chatlog { height: 180px; }
+  html.dhud .play .hud.lootfeed { top: calc(84px / var(--ui, 1)); }
 </style>
 </head>
 <body>
