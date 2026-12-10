@@ -44,7 +44,10 @@ func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
 	if z, x, y, ok := w.proEntry(ch); ok { // a prologue under way resumes in its private zone
 		return z, x, y
 	}
-	if dg := w.deps.Data.DungeonByZone(ch.Zone); dg != nil { // runs end with the session: back at the gate
+	if dg := w.deps.Data.DungeonByZone(ch.Zone); dg != nil { // back into its run when it lives on, else at the gate
+		if z, x, y, ok := w.runEntry(ch, dg); ok {
+			return z, x, y
+		}
 		if host, g, ok := w.deps.Data.GateOf(dg.ID); ok {
 			if z := w.zone(host); z != nil {
 				return z, gamedata.TileCenter(g.TX), gamedata.TileCenter(g.TY + 1)

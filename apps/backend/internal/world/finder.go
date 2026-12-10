@@ -3,6 +3,7 @@ package world
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -432,6 +433,10 @@ func (w *World) partyMergeAnswer(p *Player, yes bool) error {
 		moving = slices.Clone(ft.members)
 		delete(w.parties, ft.id)
 		delete(w.ready, ft.id)
+		if pt.names == nil {
+			pt.names = map[int64]string{}
+		}
+		maps.Copy(pt.names, ft.names)
 	}
 	for _, id := range moving {
 		pt.members = append(pt.members, id)

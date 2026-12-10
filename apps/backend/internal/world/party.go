@@ -8,9 +8,8 @@ import (
 	"strings"
 )
 
-// Parties live in memory only: a party ends when its last member logs off.
-// shortcut: parties are not persisted; upgrade when parties must survive
-// a server restart.
+// Parties are saved (persist.go): members who log off stay listed as offline and are back in the party
+// when they log in; a party nobody has been online in for partyGraceMs ends.
 
 const (
 	partyMax      = 5      // the client's party frames and finder cap
@@ -38,6 +37,9 @@ type party struct {
 	loot    string
 	members []int64 // join order
 	rr      int     // round-robin cursor
+
+	emptyAt int64            // since when nobody has been online (0: somebody is); the party ends after partyGraceMs
+	names   map[int64]string // member names, so an offline member still shows in the party list
 }
 
 type invite struct {
@@ -85,8 +87,13 @@ func (w *World) partyOp(p *Player, in Input) {
 			} else if o := w.players[in.ID]; o != nil {
 				w.partyLeave(o)
 				return nil
-			} else {
+			} else { // an offline member
 				pt.members = slices.DeleteFunc(pt.members, func(id int64) bool { return id == in.ID })
+				delete(pt.names, in.ID)
+				if len(pt.members) < 2 {
+					w.disbandParty(pt)
+					return nil
+				}
 			}
 			w.sendParty(pt)
 			return nil
@@ -194,21 +201,51 @@ func (w *World) partyLeave(p *Player) {
 		return
 	}
 	pt.members = slices.DeleteFunc(pt.members, func(id int64) bool { return id == p.char.ID })
-	online := slices.DeleteFunc(slices.Clone(pt.members), func(id int64) bool { return w.players[id] == nil })
-	if len(online) < 2 {
-		for _, id := range online {
-			if o := w.players[id]; o != nil {
-				o.party = 0
-				w.send(o.conn, map[string]any{"t": "party", "party": nil})
-			}
-		}
-		delete(w.parties, pt.id)
+	delete(pt.names, p.char.ID)
+	if len(pt.members) < 2 {
+		w.disbandParty(pt)
 		return
 	}
 	if pt.leader == p.char.ID {
-		pt.leader = online[0]
+		pt.leader = w.nextLeader(pt)
 	}
 	w.sendParty(pt)
+}
+
+// nextLeader is the first member online, or the first one when nobody is.
+func (w *World) nextLeader(pt *party) int64 {
+	for _, id := range pt.members {
+		if w.players[id] != nil {
+			return id
+		}
+	}
+	return pt.members[0]
+}
+
+// disbandParty ends a party and tells its online members.
+func (w *World) disbandParty(pt *party) {
+	for _, id := range pt.members {
+		if o := w.players[id]; o != nil {
+			o.party = 0
+			w.send(o.conn, map[string]any{"t": "party", "party": nil})
+		}
+	}
+	delete(w.parties, pt.id)
+}
+
+// partyLogin puts a character back in the party it was in when it logged off.
+func (w *World) partyLogin(p *Player) {
+	for _, pt := range w.parties {
+		if !slices.Contains(pt.members, p.char.ID) {
+			continue
+		}
+		p.party, pt.emptyAt = pt.id, 0
+		if w.players[pt.leader] == nil { // the leader is still away: whoever is back leads
+			pt.leader = p.char.ID
+		}
+		w.sendParty(pt)
+		return
+	}
 }
 
 // partyView is the client's hud.party: {leader, loot, members: [{id, name, level, job, stage, hp, mhp,
@@ -218,9 +255,13 @@ func (w *World) partyView(pt *party) map[string]any {
 	for _, id := range pt.members {
 		o := w.players[id]
 		if o == nil {
-			members = append(members, map[string]any{"id": id, "name": "", "on": false, "hp": 0, "mhp": 1})
+			members = append(members, map[string]any{"id": id, "name": pt.names[id], "on": false, "hp": 0, "mhp": 1})
 			continue
 		}
+		if pt.names == nil {
+			pt.names = map[int64]string{}
+		}
+		pt.names[id] = o.char.Name
 		members = append(members, map[string]any{"id": id, "name": o.char.Name, "level": o.char.Level,
 			"job": o.char.Job, "stage": max(1, o.char.Stage), "hp": math.Round(o.hp), "mhp": o.stats.MaxHP,
 			"on": true, "zone": o.zone.def.ID, "fx": o.fx.bits()})

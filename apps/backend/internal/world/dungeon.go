@@ -16,7 +16,8 @@ import (
 // halls are cleared in order (each hall's monsters spawn when it begins and never respawn); the boss room
 // stays sealed until the halls are clear, then opens, and the boss fight starts (and the seal closes again
 // behind the players) once someone steps inside. A cleared run closes after DUNGEON_CLOSE_MS, an empty one
-// after DUNGEON_EMPTY_MS. Runs live in memory: a player who logs off inside one comes back at its gate.
+// after DUNGEON_EMPTY_MS. A player who logs off inside a run comes back into it while it lives, also after a
+// restart (persist.go); once it is closed they come back where they entered from.
 // shortcut: no lock notes, and the boss's "one item for every player" is a normal elite drop each.
 
 const gateReach = 96.0 // the client's $W: how close to a gate its dialog opens
@@ -253,7 +254,11 @@ func (w *World) startRun(dg *gamedata.Dungeon, diff string, players []*Player, p
 // newRun opens the private copy of a zone for a run; the caller spawns the first stage and brings the players in.
 func (w *World) newRun(dg *gamedata.Dungeon, m *gamedata.DungeonMap, zdef *gamedata.Zone, diff string, size int, party int64) *dungeonRun {
 	w.runSeq++
-	r := &dungeonRun{id: w.runSeq, def: dg, m: m, diff: diff, party: party, size: size, state: "active",
+	return w.openRun(w.runSeq, dg, m, zdef, diff, size, party)
+}
+
+func (w *World) openRun(id int64, dg *gamedata.Dungeon, m *gamedata.DungeonMap, zdef *gamedata.Zone, diff string, size int, party int64) *dungeonRun {
+	r := &dungeonRun{id: id, def: dg, m: m, diff: diff, party: party, size: size, state: "active",
 		startedAt: w.nowMs(), nextID: monsterIDBase, returns: map[int64]returnPoint{}, dry: map[int64]bool{}}
 	r.key = fmt.Sprintf("%s#%d", dg.Zone, r.id)
 	r.z = newZone(w, zdef)
@@ -283,6 +288,7 @@ func (w *World) leaveRun(p *Player) {
 		host, g, _ := w.deps.Data.GateOf(r.def.ID)
 		ret = returnPoint{zone: host, x: gamedata.TileCenter(g.TX), y: gamedata.TileCenter(g.TY + 1)}
 	}
+	delete(r.returns, p.char.ID)          // out for good: no longer a member of the saved run
 	w.transfer(p, ret.zone, ret.x, ret.y) // transferTo detaches the run
 }
 
@@ -408,6 +414,7 @@ func (w *World) closeRun(r *dungeonRun) {
 	for _, p := range r.z.players {
 		w.leaveRun(p)
 	}
+	w.tombstone(r)
 	delete(w.zones, r.key)
 	delete(w.runs, r.id)
 	if w.runOfParty[r.party] == r.id {

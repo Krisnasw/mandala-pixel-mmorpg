@@ -35,7 +35,8 @@ type Deps struct {
 	GuildBank guildBanker
 	Season    seasonStore // ladder scores and territories; nil keeps them off
 	SeasonPay seasonPayer
-	Rift      riftStore // the Endless Rift ladder and Daily Rift board; nil leaves them empty
+	Rift      riftStore  // the Endless Rift ladder and Daily Rift board; nil leaves them empty
+	State     stateStore // parties and dungeon runs that survive a restart; nil keeps them in memory only
 	Now       func() time.Time
 	Rand      Rand
 	Log       Logger
@@ -68,7 +69,10 @@ type World struct {
 
 	runs        map[int64]*dungeonRun
 	runSeq      int64
-	runOfParty  map[int64]int64      // party id -> its dungeon run
+	runOfParty  map[int64]int64     // party id -> its dungeon run
+	pend        map[int64]*runRec   // saved runs waiting for a member to log in (persist.go)
+	stateSaved  map[stateKey]string // what syncState last wrote
+	stateAt     int64
 	raids       map[int64]*raidLobby // raid groups by id (raid.go)
 	raidSeq     int64
 	ready       map[int64]*readyCheck // by party id
@@ -99,7 +103,7 @@ func New(d Deps) *World {
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
 		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
 		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{}, raids: map[int64]*raidLobby{},
-		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{},
+		runOfParty: map[int64]int64{}, pend: map[int64]*runRec{}, stateSaved: map[stateKey]string{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{},
 		queue: map[int64]*qEntry{}, proposed: map[int64]*proposal{}, matches: map[int64]*match{}, terr: map[string]*territory{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
@@ -160,6 +164,7 @@ func (w *World) tick(now int64) {
 	w.tickMatches(now)
 	w.tickSiege(now)
 	w.tickLadder(now)
+	w.syncState(now, false)
 }
 
 func (w *World) saveAll() {
@@ -168,6 +173,7 @@ func (w *World) saveAll() {
 	for _, p := range w.players {
 		w.commitBank(p) // progress and bank together: a bank move whose own write failed is caught here
 	}
+	w.syncState(w.nowMs(), true) // parties and runs go out with the characters, also on shutdown
 }
 
 // save persists a copy taken under the lock, after every write already queued for the character.
