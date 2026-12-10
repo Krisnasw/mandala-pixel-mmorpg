@@ -2732,27 +2732,27 @@
   html:not(.dhud) .tkey { display: none; }
   html.dhud .touchpad .tbtn.ticon { display: none; }
   html.dhud .play .dock { --fsmin: 12px; top: calc(8px / var(--uiw, 1)); right: calc(10px / var(--uiw, 1)); }
-  html.dhud .play .dock.mini { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
+  html.dhud .play .dock.mini { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: calc(4px / var(--uiw, 1)); }
   html.dhud .play .dock.mini .dockgroup, html.dhud .play .dock.mini .dockrow { display: contents; }
   html.dhud .play .dock.mini .dockabove, html.dhud .play .dock.mini .docklabel { display: none; }
   html.dhud .play .dock.mini .dockbtn:is([data-id=quests], [data-id=character], [data-id=bag], [data-id=shop], [data-id=journal]) { display: grid !important; }
   html.dhud .play .dock.mini .dockbtn[data-id=quests] { order: 1; } html.dhud .play .dock.mini .dockbtn[data-id=character] { order: 2; }
   html.dhud .play .dock.mini .dockbtn[data-id=bag] { order: 3; } html.dhud .play .dock.mini .dockbtn[data-id=shop] { order: 4; }
   html.dhud .play .dock.mini .dockbtn[data-id=journal] { order: 5; } html.dhud .play .dock.mini .dockside { order: 6; }
-  html.dhud .play .dock .dockbtn, html.dhud .play .dock .docktoggle.tmenu { width: 64px; height: 58px; min-height: 0; padding: 4px 2px 3px; grid-template-rows: 1fr auto; justify-items: center; }
-  html.dhud .play .dock .dockname, html.dhud .play .dock .docktoggle.tmenu small { display: block; max-width: 62px; font: 700 12px/13px var(--font-ui); color: var(--ink); }
-  html.dhud .play .dock .dockbtn { width: 78px; }
-  html.dhud .play .dock.mini .dockbtn { width: 64px; }
-  html.dhud .play .dock .dockname { max-width: 74px; }
+  html.dhud .play .dock .dockbtn, html.dhud .play .dock .docktoggle.tmenu { width: calc(58px / var(--uiw, 1)); height: calc(52px / var(--uiw, 1)); min-height: 0; padding: 3px 2px 2px; grid-template-rows: 1fr auto; justify-items: center; }
+  html.dhud .play .dock .dockname, html.dhud .play .dock .docktoggle.tmenu small { display: block; max-width: calc(56px / var(--uiw, 1)); font: 700 calc(10.5px / var(--uiw, 1))/calc(11px / var(--uiw, 1)) var(--font-ui); color: var(--ink); }
+  html.dhud .play .dock .dockbtn { width: calc(68px / var(--uiw, 1)); }
+  html.dhud .play .dock.mini .dockbtn { width: calc(58px / var(--uiw, 1)); }
+  html.dhud .play .dock .dockname { max-width: calc(64px / var(--uiw, 1)); }
   html.dhud .play .dock .dockbtn .docklock { top: 2px; right: 3px; bottom: auto; }
   html.dhud .play .dock .dockbtn kbd { display: block; top: 2px; bottom: auto; right: 4px; }
   html.dhud .play .dock .docktoggle.tmenu { display: grid; grid-template-rows: 1fr auto; place-items: center; }
   html.dhud .play .dock.mini .dockside { position: relative; display: block; align-self: auto; }
   html.dhud .play .dock.mini .dockmoney { position: absolute; top: calc(100% + 4px); right: 0; }
-  html.dhud .play .dock:not(.mini) { grid-template-columns: repeat(5, 78px); max-height: calc((100vh - 16px) / var(--uiw, 1)); }
+  html.dhud .play .dock:not(.mini) { grid-template-columns: repeat(5, calc(68px / var(--uiw, 1))); max-height: calc((100vh - 16px) / var(--uiw, 1)); }
   /* the minimap and the quest tracker stay open under the menu row, as on the classic desktop */
   html.dhud.touch:not(.portrait):not(.tsheet-map):not(.tsheet-quests) .play .rail { top: calc(100px / var(--ui, 1)); right: calc(10px / var(--ui, 1)); left: auto; align-items: flex-end; }
-  html.dhud:not(.portrait) .play .rail .qtracker { max-height: max(60px, calc((100vh - 490px - 290px * var(--dk, 1)) / var(--ui, 1))); overflow-y: auto; } /* clear of the skill buttons */
+  html.dhud:not(.portrait) .play .rail .qtracker { max-height: max(60px, calc((100vh - 230px - 270px * var(--dk, 1)) / var(--ui, 1))); overflow-y: auto; } /* clear of the skill buttons */
   html.dhud:not(.portrait) .topstack { right: calc(var(--uiw, 1) * 400px); }
   /* chat: a drawer from the left edge, closed until its tab (or Enter) opens it; the tab carries the unread count */
   html.dhud .play .chat.chatdrawer { position: fixed; top: calc(8px / var(--uiw, 1)); bottom: calc(8px / var(--uiw, 1)); left: 0; right: auto; z-index: 35; display: flex; flex-direction: column; overflow: visible;
@@ -2768,20 +2768,31 @@
   html.dhud .play .hud.tl .vitals { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   html.dhud .play .hud.tl .vbar.exp { grid-column: auto; height: max(16px, calc(15px / var(--ui, 1))); }
   html.dhud .play .hud.tl .vbar.exp span { display: block; font-size: max(11px, calc(11px / var(--ui, 1))); line-height: max(16px, calc(15px / var(--ui, 1))); }
-  /* the target: one compact line (name, level, health) the width of the portrait */
-  html.dhud.touch:not(.portrait) .topstack .target { align-self: flex-start; width: calc((140px + 100px * var(--dk, 1)) / var(--ui, 1)) !important; display: flex; align-items: center; gap: 8px; padding: 3px 8px !important; text-align: left; }
-  html.dhud.touch:not(.portrait) .topstack .target > div:first-child { flex: none; max-width: 58%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
-  html.dhud.touch:not(.portrait) .topstack .target .vbar { flex: 1 1 auto; min-width: 0; margin: 0; height: 14px; }
-  html.dhud.touch:not(.portrait) .topstack .target :is(.chips, .sticons) { display: none; }
+  /* the target (TargetFrame in app.js): portrait, name, level and rank, health with numbers and percent, tags and statuses */
+  html.dhud.touch:not(.portrait) .topstack .target.dtarget { align-self: flex-start; width: calc((200px + 100px * var(--dk, 1)) / var(--ui, 1)) !important; display: flex; align-items: stretch; gap: 8px; padding: 5px 8px !important; text-align: left; position: relative; }
+  html.dhud .target.dtarget .bossportrait { position: static !important; flex: none; align-self: center; width: 46px; height: 46px; transform: none; }
+  html.dhud .target.dtarget .dtmain { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; align-content: center; }
+  html.dhud .target.dtarget .dthead { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 13px; line-height: 15px; }
+  html.dhud .target.dtarget .dthead strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.dhud .target.dtarget .dthead .sub { flex: none; }
+  html.dhud .target.dtarget .chip { padding: 0 5px; font-size: 11px; line-height: 15px; }
+  html.dhud .target.dtarget .chip.rank { margin-left: auto; flex: none; background: #3a2c12; border-color: #e0b050; color: #ffe08a; }
+  html.dhud .target.dtarget.boss .chip.rank { background: #4a1a3a; border-color: #c070ff; color: #f0d0ff; }
+  html.dhud .target.dtarget .vbar { height: 15px; margin: 0; }
+  html.dhud .target.dtarget .vbar span { font-size: 11px; line-height: 14px; }
+  html.dhud .target.dtarget .dtfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+  html.dhud .target.dtarget .dtfoot:empty { display: none; }
+  html.dhud .target.dtarget .sticons { margin-top: 0; flex-wrap: wrap; }
+  html.dhud .target.dtarget .sticons .stat { width: 20px; height: 20px; } html.dhud .target.dtarget .sticons .stat img { width: 16px; height: 16px; }
   /* the action cluster (DeskCluster in app.js): attack bottom right, utilities above it, the hotbar row to its left */
-  html.dhud .touchpad .dkc { position: absolute; right: calc(18px * var(--dk, 1)); bottom: calc(18px * var(--dk, 1)); display: flex; align-items: flex-end; gap: calc(14px * var(--dk, 1)); pointer-events: none; }
+  html.dhud .touchpad .dkc { position: absolute; right: calc(14px * var(--dk, 1)); bottom: calc(14px * var(--dk, 1)); display: flex; align-items: flex-end; gap: calc(8px * var(--dk, 1)); pointer-events: none; }
   html.dhud .dkc :is(.dkleft, .dkright, .dkrow, .dkslot) { display: flex; pointer-events: none; }
-  html.dhud .dkc .dkleft { flex-direction: column; align-items: flex-end; gap: calc(8px * var(--dk, 1)); }
-  html.dhud .dkc .dkrow { align-items: flex-end; gap: calc(6px * var(--dk, 1)); }
-  html.dhud .dkc .dkright { flex-direction: column; align-items: center; gap: calc(8px * var(--dk, 1)); }
+  html.dhud .dkc .dkleft { flex-direction: column; align-items: flex-end; gap: calc(5px * var(--dk, 1)); }
+  html.dhud .dkc .dkrow { align-items: flex-end; gap: calc(4px * var(--dk, 1)); }
+  html.dhud .dkc .dkright { flex-direction: column; align-items: center; gap: calc(5px * var(--dk, 1)); }
   html.dhud .dkc :is(.tslot, .tbtn) { position: relative !important; left: auto !important; top: auto !important; flex: none; }
   html.dhud .dkc .tbtn.tauto { border-radius: 50%; }
-  html.dhud .dkc .tkey { font-size: calc(8px + 3px * var(--dk, 1)); }
+  html.dhud .dkc .tkey { font-size: calc(7px + 3px * var(--dk, 1)); padding: 0 3px; }
   @media (max-height: 800px) { html.dhud:not(.portrait) .play .rail .qtracker { display: none; } } /* no room beside the action column; Quests in the menu row opens it */
   html.dhud .play .hud.lootfeed { top: calc(84px / var(--ui, 1)); }
 </style>

@@ -38,16 +38,20 @@ func (m *monster) remote() map[string]any {
 		"x": m.x, "y": m.y, "d": m.dir, "hp": m.hp, "mhp": m.def.HP, "st": m.fx.bits()}
 }
 
-// Interest management: a player is sent only what is within viewRange (the client draws at most about
-// 1470 px from the player at its widest zoom-out: 2560x1440 at 1 px per world px); an entity leaves only
-// past viewRange+viewMargin so ones at the edge do not flicker. The client drops an entity on rm and rebuilds
+// Interest management: a player is sent only what is within viewRange; an entity leaves only past
+// viewRange+viewMargin so ones at the edge do not flicker. The client drops an entity on rm and rebuilds
 // it from a later add, and keeps the selected target by id, so leaving the range is clean.
+// Sizing: the client's widest view is a 3840x2160 screen at one device pixel per world pixel (camera zoom -2,
+// integer scale 1), so the farthest visible corner is hypot(3840, 2160)/2 = 2203 px from the player; viewRange
+// adds about 150 px for sprites and name tags that reach into view from outside it.
+// shortcut: a screen bigger than 4K at scale 1 loses entities in its far corners, derive viewRange from the
+// largest screen the client reports if that matters.
 var (
-	viewRange  = 1600.0
+	viewRange  = 2350.0
 	viewMargin = 300.0
 )
 
-const gridCell = 800 // viewRange/2: a query touches a handful of cells
+const gridCell = 1200 // about viewRange/2: a query touches a handful of cells
 
 type gridEnt struct {
 	id   int64

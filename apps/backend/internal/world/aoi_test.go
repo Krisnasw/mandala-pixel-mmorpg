@@ -117,7 +117,7 @@ func BenchmarkSnapshotTick(b *testing.B) {
 	for _, tc := range []struct {
 		name string
 		r    float64
-	}{{"everyone", 1e9}, {"interest", 1600}} {
+	}{{"everyone", 1e9}, {"interest", viewRange}} {
 		b.Run(tc.name, func(b *testing.B) {
 			old := viewRange
 			viewRange = tc.r

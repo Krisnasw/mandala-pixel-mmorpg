@@ -160,7 +160,7 @@ Other types the client sends (`comp`, …) are ignored until implemented.
 | `pong` | `c` | Reply to `ping`. |
 | `kick` | `reason` | The client shows the reason and stops reconnecting. Sent before the server closes. |
 
-`snap` fields (all optional except `k`, `a`, `x`, `y`, `me`). Interest management: a player only gets entities within 1600 px (added when they come inside it, removed once they pass 1900 px, so edge entities do not flicker); `mv`, `hp`, `ev` and `dm` only name ids the player has been sent (or itself). Party frames use the `party` message, not `snap`.
+`snap` fields (all optional except `k`, `a`, `x`, `y`, `me`). Interest management: a player only gets entities within 2350 px (the half-diagonal of a 3840x2160 view at the widest camera zoom, plus margin; added when they come inside it, removed once they pass 2650 px, so edge entities do not flicker); `mv`, `hp`, `ev` and `dm` only name ids the player has been sent (or itself). Party frames use the `party` message, not `snap`.
 
 | Field | Shape | Meaning |
 |-------|-------|---------|

@@ -46192,7 +46192,7 @@ ${error.stack}`;
         let zoom = Id(a.camera).zoom;
         let boss = Id(a.camera).boss;
         t.camera = {
-            zoom: zoom === 1 || zoom === 2 ? zoom : 0,
+            zoom: Number.isInteger(zoom) && zoom >= -2 && zoom <= 2 ? zoom : 0,
             boss: boss === "centered" || boss === "off" ? boss : "cinematic"
         };
         t.touch = SU.includes(a.touch) ? a.touch : "auto";
@@ -46667,7 +46667,7 @@ ${error.stack}`;
         if (!on) {
             return 1;
         }
-        return Math.max(1, Math.min(2, Math.round(Math.min(w / 1100, h / 700) * 10) / 10));
+        return Math.max(1, Math.min(1.25, Math.round((1 + (Math.min(w / 1100, h / 700) - 1) * 0.25) * 20) / 20));
     }
     var RB;
     function D3() {
@@ -51037,6 +51037,8 @@ ${error.stack}`;
         "ctx.walk": "Walk here",
         "ctx.here": "Here",
         "cam.zoom.closest": "Closest",
+        "cam.zoom.wide": "Wider",
+        "cam.zoom.widest": "Widest",
         "cam.clickMove": "Click to move: clicking the ground walks there, clicking a character walks up and talks (the mouse wheel zooms)",
         "ui.touch": "Touch controls",
         "ui.touch.auto": "Automatic (touch screens)",
@@ -54014,6 +54016,8 @@ ${error.stack}`;
         "ctx.walk": "Jalan ke sini",
         "ctx.here": "Di sini",
         "cam.zoom.closest": "Paling dekat",
+        "cam.zoom.wide": "Lebih luas",
+        "cam.zoom.widest": "Paling luas",
         "cam.clickMove": "Klik untuk bergerak: klik tanah untuk berjalan ke sana, klik karakter untuk mendekat dan bicara (roda mouse untuk zoom)",
         "ui.touch": "Kontrol sentuh",
         "ui.touch.auto": "Otomatis (layar sentuh)",
@@ -191704,9 +191708,10 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
         let DW_1 = Math.round(window_innerWidth * dpr);
         let DH_1 = Math.round(window_innerHeight * dpr);
         let i = Math.min(window_innerWidth, window_innerHeight) < 600 ? 1 : Math.max(2, Math.ceil(Math.max(window_innerWidth / 1280, window_innerHeight / 720)));
-        let l = (i + zoom) * dpr;
+        /* negative zoom steps out one integer pixel scale each (never below 1) and lifts the 1280x720 cap; the server's view range (snapshot.go) is sized for a 3840x2160 screen at scale 1 */
+        let l = Math.max(1, i + zoom) * dpr;
         let zd = Math.max(1, Math.round(l));
-        if (zd < l && i > 1 && (DW_1 / zd > 1280 || DH_1 / zd > 720)) {
+        if (zoom >= 0 && zd < l && i > 1 && (DW_1 / zd > 1280 || DH_1 / zd > 720)) {
             zd++;
         }
         return {
@@ -218189,7 +218194,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
                 return this.photoZoom(a.deltaY < 0 ? 1 : -1);
             }
             let zoom = ke.get().camera.zoom;
-            let n = Math.max(0, Math.min(2, zoom + (a.deltaY < 0 ? 1 : -1)));
+            let n = Math.max(-2, Math.min(2, zoom + (a.deltaY < 0 ? 1 : -1)));
             if (n !== zoom) {
                 ke.set({
                     camera: {
@@ -218224,7 +218229,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
             if (Math.abs(t - this.pinchFrom) < 70) {
                 return;
             }
-            let r = Math.max(0, Math.min(2, zoom + (t > this.pinchFrom ? 1 : -1)));
+            let r = Math.max(-2, Math.min(2, zoom + (t > this.pinchFrom ? 1 : -1)));
             this.pinchFrom = t;
             if (r !== zoom) {
                 ke.set({
@@ -219460,7 +219465,10 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
                         statuses: WR(a.sw),
                         stm: a.sw,
                         player: !a.mt,
-                        fierce: !!a.meta.fz
+                        fierce: !!a.meta.fz,
+                        mt: a.mt,
+                        job: a.mt ? "" : a.meta.job,
+                        guild: a.mt ? "" : a.meta.gt ?? ""
                     }
                 });
             }
@@ -237790,8 +237798,8 @@ ${y("gear.roll", {
         let runes = TTe(game, hud);
         /* slots shrink on a narrow window so the row never runs into the joystick */
         let avail = window.innerWidth - (124 + 40 + 76 + 36) * k;
-        let ds = Math.max(30, Math.min(Math.round(52 * k), Math.floor(avail / (ids.length + 2)) - Math.round(6 * k)));
-        let us = Math.round(Math.min(44 * k, ds * 0.95));
+        let ds = Math.max(28, Math.min(Math.round(40 * k), Math.floor(avail / (ids.length + 2)) - Math.round(6 * k)));
+        let us = Math.round(Math.min(36 * k, ds * 0.95));
         let box = (id, d)=>({
                 id,
                 group: "wheel",
@@ -237912,7 +237920,7 @@ ${y("gear.roll", {
             icon: "burst",
             label: y("touch.dodge")
         }), xe.default.createElement(r8, {
-            ctl: box("attack", Math.min(76 * k, ds * 1.6)),
+            ctl: box("attack", Math.min(74 * k, ds * 1.9)),
             action: "attack",
             icon: "sword",
             label: y("ctl.attack"),
@@ -254386,11 +254394,15 @@ ${y("gear.roll", {
                 ke.set({
                     camera: {
                         ...e.camera,
-                        zoom: t === 1 || t === 2 ? t : 0
+                        zoom: Number.isInteger(t) && t >= -2 && t <= 2 ? t : 0
                     }
                 });
             }
         }, oe.default.createElement("option", {
+            value: -2
+        }, y("cam.zoom.widest")), oe.default.createElement("option", {
+            value: -1
+        }, y("cam.zoom.wide")), oe.default.createElement("option", {
             value: 0
         }, y("cam.zoom.default")), oe.default.createElement("option", {
             value: 1
@@ -263332,6 +263344,136 @@ ${y("gear.roll", {
             game
         }));
     }
+    function DeskMonIcon({ mt }) {
+        /* painted monsters have no face crop: draw their idle frame trimmed to its pixels; faces, boss art and generated sprites use the boss bar's portrait */
+        let ref = L.useRef(null);
+        let own = !!um(mt)?.face || isBossArt(mt) || !!r2(mt);
+        L.useEffect(()=>{
+            let c = ref.current;
+            if (own || !c) {
+                return;
+            }
+            let g = c.getContext("2d");
+            let live = true;
+            let tm = 0;
+            let draw = ()=>{
+                if (!live) {
+                    return;
+                }
+                let st = YN(mt, performance.now() + 6);
+                if (!st) {
+                    tm = window.setTimeout(draw, 300);
+                    return;
+                }
+                let { fw, fh } = st.m;
+                let fr = wye(st.m, "idle", 0, 1, false);
+                let tmp = document.createElement("canvas");
+                tmp.width = fw;
+                tmp.height = fh;
+                let tc = tmp.getContext("2d", {
+                    willReadFrequently: true
+                });
+                tc.drawImage(st.img, fr.sx, fr.sy, fw, fh, 0, 0, fw, fh);
+                let d = tc.getImageData(0, 0, fw, fh).data;
+                let x0 = fw;
+                let x1 = -1;
+                let y0 = fh;
+                let y1 = -1;
+                for(let y = 0; y < fh; y++){
+                    for(let x = 0; x < fw; x++){
+                        if (d[(y * fw + x) * 4 + 3] > 8) {
+                            x0 = Math.min(x0, x);
+                            x1 = Math.max(x1, x);
+                            y0 = Math.min(y0, y);
+                            y1 = Math.max(y1, y);
+                        }
+                    }
+                }
+                if (x1 < 0) {
+                    return;
+                }
+                let w = x1 - x0 + 1;
+                let h = y1 - y0 + 1;
+                let s = Math.min(c.width / w, c.height / h);
+                g.clearRect(0, 0, c.width, c.height);
+                g.imageSmoothingEnabled = false;
+                g.filter = st.filter || "none";
+                g.drawImage(tmp, x0, y0, w, h, Math.round((c.width - w * s) / 2), Math.round((c.height - h * s) / 2), Math.round(w * s), Math.round(h * s));
+            };
+            draw();
+            return ()=>{
+                live = false;
+                clearTimeout(tm);
+            };
+        }, [
+            mt,
+            own
+        ]);
+        return own ? L.default.createElement(ZPComponent, {
+            mt
+        }) : L.default.createElement("canvas", {
+            ref,
+            className: "bossportrait",
+            width: 56,
+            height: 56,
+            "aria-hidden": "true"
+        });
+    }
+    function TargetFrame({ hud }) {
+        /* desktop target frame: monster portrait, name, level, rank, health with numbers and percent, tags, statuses */
+        let t = hud.target;
+        let def = t.mt ? fe[t.mt] : null;
+        let rank = def?.boss ? y("codex.kind.boss") : t.elite ? y("codex.kind.elite") : "";
+        let pct = t.mhp > 0 ? Math.max(0, Math.min(100, Math.round(t.hp / t.mhp * 100))) : 0;
+        let job = t.player && t.job && Ve[t.job] ? Ve[t.job].name : "";
+        let h = L.default.createElement;
+        return h("div", {
+            className: `hud target panel dtarget${t.elite ? " elite" : ""}${def?.boss ? " boss" : ""}`,
+            role: "status",
+            "aria-label": y("hud.target")
+        }, t.mt && h(DeskMonIcon, {
+            mt: t.mt
+        }), h("div", {
+            className: "dtmain"
+        }, h("div", {
+            className: "dthead"
+        }, h("strong", null, t.name), h("span", {
+            className: "sub"
+        }, y("common.lv", {
+            n: t.level
+        })), rank && h("span", {
+            className: "chip rank"
+        }, rank)), h("div", {
+            className: "vbar hp",
+            role: "meter",
+            "aria-label": y("stat.hp"),
+            "aria-valuenow": Math.floor(t.hp),
+            "aria-valuemax": t.mhp
+        }, h("i", {
+            style: {
+                width: `${t.hp / t.mhp * 100}%`
+            }
+        }), h("span", null, Math.floor(t.hp).toLocaleString(), " / ", t.mhp.toLocaleString(), " \xB7 ", pct, "%")), h("div", {
+            className: "dtfoot"
+        }, t.player && h("span", {
+            className: "chip"
+        }, y("hud.player")), !!job && h("span", {
+            className: "chip"
+        }, job), !!t.guild && h("span", {
+            className: "chip"
+        }, "[", t.guild, "]"), t.fierce && h("span", {
+            className: "chip"
+        }, y("hud.fierce")), !!def?.flying && h("span", {
+            className: "chip"
+        }, y("codex.flying")), h(pF, {
+            mask: t.stm,
+            size: 18,
+            max: 6,
+            lead: hud.attacking ? h("span", {
+                className: "chip atk"
+            }, y("hud.attacking")) : undefined
+        }))));
+    }
     function cia({ game, onExit, input, sheet, setSheet, book, setBook, bag, setBag, setOpts, auto, setAuto, setMap }) {
         let [h, setH] = L.useState(false);
         let [g, setG] = L.useState(false);
@@ -263411,7 +263553,9 @@ ${y("gear.roll", {
             }))))), gc("quickbar", ()=>f_self && f_stats && L.default.createElement(C8e, {
                 hud: f,
                 game
-            })), gc("target", ()=>f.target && y0("target", !!f.boss && f.boss.name === f.target.name && f.boss.level === f.target.level ? null : L.default.createElement("div", {
+            })), gc("target", ()=>f.target && y0("target", !!f.boss && f.boss.name === f.target.name && f.boss.level === f.target.level ? null : deskHud() ? L.default.createElement(TargetFrame, {
+                hud: f
+            }) : L.default.createElement("div", {
                 className: `hud target panel${f.target.elite ? " elite" : ""}`,
                 role: "status",
                 "aria-label": y("hud.target")
