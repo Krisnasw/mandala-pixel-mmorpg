@@ -183,19 +183,21 @@ func (p *Player) syncWeaponLook(r *item.Rules) {
 	}
 }
 
-// syncArmorLook makes the armour and helmet appearance follow the equipped gear: the base look is bare
-// (just clothing), and you show the armour and helmet you wear. A transmog still wins the slot; there we
-// only refresh the look it restores to.
+// syncArmorLook makes the armour and helmet appearance follow the equipped gear: wearing a piece shows its
+// look, an empty slot keeps the look you chose (at creation or in the wardrobe), so your pick still means
+// something when unarmoured. A transmog still wins the slot; there we only refresh the look it restores to.
 func (p *Player) syncArmorLook(r *item.Rules) {
 	if p.ap == nil {
 		p.ap = map[string]any{}
 	}
 	for _, slot := range lookSlots {
-		armor, color := 0, 0 // bare: no piece worn (or a look-less one like the cloth robe) shows index 0
-		if eq, ok := p.bag.Eq[slot]; ok {
-			if d := r.Def(eq.Base); d != nil {
-				armor, color = d.Look[slot], d.Look["color"]
-			}
+		eq, ok := p.bag.Eq[slot]
+		if !ok {
+			continue // nothing worn: keep the chosen look, do not force bare
+		}
+		armor, color := 0, 0 // a look-less piece (e.g. the cloth robe) shows index 0
+		if d := r.Def(eq.Base); d != nil {
+			armor, color = d.Look[slot], d.Look["color"]
 		}
 		if p.life.Tmog[slot] != "" {
 			p.life.TmogOrig[slot] = [2]int{armor, color}

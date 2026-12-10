@@ -148,45 +148,49 @@ func TestShopNeedsAMerchantAndGold(t *testing.T) {
 	}
 }
 
-// TestSyncArmorLookFollowsGear: the base look is bare, equipping armour drives it, unequipping returns to
-// bare, and a transmog still wins the slot.
+// TestSyncArmorLookFollowsGear: wearing a piece shows its look, an empty slot keeps the chosen look (not
+// forced bare), and a transmog still wins the slot.
 func TestSyncArmorLookFollowsGear(t *testing.T) {
 	w, p, _, _, _ := joinLife(t, `{}`)
 	r := w.deps.Data.Items
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	// an old creation look does not stick: with no armour worn the base is bare (0)
+	// nothing worn: the chosen look (here a plate creation look) stays, it is not forced bare
 	p.ap["armor"], p.ap["armorColor"] = float64(3), float64(6)
 	p.syncArmorLook(r)
-	if p.ap["armor"] != float64(0) {
-		t.Fatalf("no armour worn = bare look 0, got %v", p.ap["armor"])
+	if p.ap["armor"] != float64(3) {
+		t.Fatalf("empty slot keeps the chosen look, got %v", p.ap["armor"])
 	}
 
+	// wearing a piece shows its look
 	p.bag.Eq["armor"] = item.Item{UID: "a1", Base: "leather_jerkin", Ilvl: 1, Aff: []item.Affix{}, Qty: 1}
 	p.syncArmorLook(r)
 	if p.ap["armor"] != float64(1) || p.ap["armorColor"] != float64(8) {
 		t.Fatalf("leather jerkin should show look 1/8, got %v/%v", p.ap["armor"], p.ap["armorColor"])
 	}
 
-	// unequip: back to bare
+	// unequip: keeps the last look it had, not bare
 	delete(p.bag.Eq, "armor")
 	p.syncArmorLook(r)
-	if p.ap["armor"] != float64(0) {
-		t.Fatalf("unequipped armour = bare look 0, got %v", p.ap["armor"])
+	if p.ap["armor"] != float64(1) {
+		t.Fatalf("empty slot keeps the last look, got %v", p.ap["armor"])
 	}
 
 	// a transmog wins the slot; syncArmorLook only refreshes the look it restores to
 	p.bag.Eq["armor"] = item.Item{UID: "a2", Base: "plate_cuirass", Aff: []item.Affix{}, Qty: 1}
-	p.syncArmorLook(r)
+	p.syncArmorLook(r) // ap.armor -> 3 (plate)
 	p.life.Tmog["armor"] = "cloth_robe"
-	p.applyTmog(r) // cloth robe has no look -> ap.armor 0; TmogOrig["armor"] -> worn plate 3/6
+	p.applyTmog(r) // cloth robe has no look -> ap.armor 0; TmogOrig -> worn plate 3/6
 	if p.ap["armor"] != float64(0) {
 		t.Fatalf("transmog shows the worn look (cloth robe = 0), got %v", p.ap["armor"])
 	}
-	delete(p.bag.Eq, "armor")
-	p.syncArmorLook(r)
-	if p.life.TmogOrig["armor"] != [2]int{0, 0} {
-		t.Fatalf("restore target follows gear (now bare 0/0), got %v", p.life.TmogOrig["armor"])
+	p.bag.Eq["armor"] = item.Item{UID: "a3", Base: "leather_jerkin", Aff: []item.Affix{}, Qty: 1}
+	p.syncArmorLook(r) // tmog active: only the restore target refreshes to leather 1/8, ap stays 0
+	if p.ap["armor"] != float64(0) {
+		t.Fatalf("transmog keeps winning, got %v", p.ap["armor"])
+	}
+	if p.life.TmogOrig["armor"] != [2]int{1, 8} {
+		t.Fatalf("restore target follows the worn leather (1/8), got %v", p.life.TmogOrig["armor"])
 	}
 }
