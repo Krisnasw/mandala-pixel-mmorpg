@@ -974,7 +974,7 @@
   .fsask p { margin: 4px 0 10px; } .fsask .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   /* a phone held upright: the game waits under a request to turn it */
   .portraitcover { display: none; }
-  html.touch.phone.portrait .play .portraitcover.ask { display: flex; position: fixed; inset: 0; z-index: 90; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center;
+  html.touch.phone.portrait .portraitcover { display: flex; position: fixed; inset: 0; z-index: 90; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center;
     background: radial-gradient(ellipse at 50% 35%, #221f33, #0d0c14 75%); color: var(--ink); font-size: 18px; }
   .portraitcover .sub { max-width: 300px; font-size: 14px; margin: 0; }
   .rotphone { width: 54px; height: 92px; border: 3px solid var(--gold); border-radius: 3px; position: relative; margin-bottom: 14px; animation: rotphone 2.4s ease-in-out infinite; }
@@ -2819,6 +2819,48 @@
   html.dhud:not(.portrait) .play .rail .stats { grid-area: 4 / 2 / 5 / 4; padding: 2px 5px !important; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; font-size: 9.5px; line-height: 13px; color: var(--dim, #8d8aa3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; border-radius: 0 0 4px 4px; }
   html.dhud .rail .stats .pg.ok { color: #7fd58a; } html.dhud .rail .stats .pg.mid { color: #e8c23a; } html.dhud .rail .stats .pg.bad { color: #ef6a5a; }
   html.dhud .play .hud.lootfeed { top: calc(84px / var(--ui, 1)); }
+  /* Character select (2026-12-10): slot list | hero stage | details, Enter world below; the campfire scene stays behind */
+  .charsel { position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: minmax(250px, 320px) 1fr minmax(210px, 270px); grid-template-rows: auto 1fr auto; grid-template-areas: "top top top" "list stage card" "foot foot foot"; gap: 12px 18px; padding: 10px 24px 16px; overflow: auto;
+    background: radial-gradient(ellipse at 50% 60%, rgba(10,8,16,0) 30%, rgba(10,8,16,.55) 100%); }
+  .cs-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 310px; min-height: 36px; }
+  .cs-logo { font: 700 18px var(--font-title); color: var(--gold); letter-spacing: .08em; text-shadow: 0 2px 0 #000, 0 0 12px rgba(224,176,80,.35); }
+  .cs-list { grid-area: list; align-self: start; display: grid; gap: 8px; padding: 12px; max-height: 100%; overflow: hidden; grid-template-rows: auto 1fr auto; }
+  .cs-list h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; margin: 0; }
+  .cs-rows { display: grid; gap: 6px; align-content: start; overflow: auto; min-height: 0; }
+  .cs-row { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 10px; text-align: left; padding: 6px 10px 6px 6px; background: var(--well); border: 2px solid #2a2840; border-radius: 3px; position: relative; min-height: 64px; }
+  .cs-row canvas.sprite { width: 56px; height: 56px; image-rendering: pixelated; background: rgba(0,0,0,.25); }
+  .cs-row:hover { border-color: var(--teal); }
+  .cs-row.on { border-color: var(--gold); background: linear-gradient(90deg, rgba(224,176,80,.18), rgba(15,13,23,.9) 80%); box-shadow: inset 3px 0 0 var(--gold), 0 0 14px rgba(224,176,80,.18); }
+  .cs-who { display: grid; gap: 2px; min-width: 0; } .cs-who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cs-who span { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; overflow: hidden; white-space: nowrap; }
+  .cs-lv { color: var(--gold); font-weight: 700; font-size: 13px; }
+  .cs-afk { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; background: var(--teal-hi); box-shadow: 0 0 6px var(--teal-hi); }
+  .cs-row.empty { grid-template-columns: 56px 1fr; border-style: dashed; background: rgba(15,13,23,.5); opacity: .8; } .cs-row.empty .plus { display: grid; place-items: center; font-size: 30px; } .cs-row.empty:hover { opacity: 1; }
+  .cs-slots { text-align: right; }
+  .cs-stage { grid-area: stage; display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 0; text-align: center; }
+  .cs-hero { position: relative; display: grid; place-items: center; padding-bottom: 6px; }
+  .cs-hero::after { content: ""; position: absolute; left: 50%; bottom: 10px; width: 70%; height: 20px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(224,176,80,.4), rgba(0,0,0,0) 70%); z-index: -1; }
+  .cs-hero canvas.sprite { image-rendering: pixelated; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
+  .cs-plate { padding: 8px 28px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 0 0 1px #0c0b12, inset 0 0 0 1px rgba(224,176,80,.18); min-width: 220px; }
+  .cs-plate h2 { font-size: 22px; margin: 0; text-shadow: 0 2px 0 #000; } .cs-sub { display: flex; justify-content: center; align-items: center; gap: 4px; color: var(--dim); }
+  .cs-card { grid-area: card; align-self: center; padding: 12px; display: grid; gap: 8px; }
+  .cs-card dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; } .cs-card dt { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; } .cs-card dd { margin: 0; text-align: right; font-weight: 700; }
+  .cs-foot { grid-area: foot; display: grid; justify-items: center; gap: 8px; }
+  .cs-enter { min-width: 280px; padding: 14px 40px; font-size: 20px; letter-spacing: .1em; text-transform: uppercase; }
+  .charsel button.primary { background: linear-gradient(#e8bf62 0 3px, #b0842e 3px 100%); border: 2px solid #f0cc78; color: #1a1408; font-weight: 700; border-radius: 3px; box-shadow: 0 3px 0 #5a4210, 0 0 18px rgba(224,176,80,.3); }
+  .charsel button.primary:hover { filter: brightness(1.1); }
+  .cs-acts { display: flex; gap: 8px; align-items: flex-start; } .cs-more { position: relative; }
+  .cs-menu { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: grid; gap: 8px; padding: 10px; width: max-content; z-index: 5; } .cs-menu .charuuid { display: flex; align-items: center; gap: 6px; }
+  .cs-hint { opacity: .7; }
+  .cs-modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 12px; background: rgba(6,5,10,.7); overflow: auto; } .cs-modal .panel { width: min(460px, 100%); padding: 0; }
+  .cs-modal .chardelete { margin-top: 0; }
+  @media (max-width: 860px) { .charsel { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "top" "list" "stage" "foot"; padding: 8px 12px; } .cs-card { display: none; } .cs-top { padding-right: 270px; }
+    .cs-list { padding: 8px; } .cs-list h2, .cs-slots { display: none; } .cs-rows { grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); overflow-x: auto; } }
+  /* phone held sideways: a narrow list beside the hero, Enter under the hero */
+  @media (max-height: 520px) and (min-width: 600px) { .charsel { grid-template-columns: 250px 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "top top" "list stage" "list foot"; gap: 4px 12px; padding: 4px 12px 8px; } .cs-card { display: none; }
+    .cs-top { padding-right: 270px; min-height: 28px; } .cs-logo { font-size: 14px; } .cs-list { padding: 6px; max-height: calc(100vh - 44px); } .cs-list h2, .cs-slots { display: none; } .cs-rows { grid-auto-flow: row; gap: 4px; }
+    .cs-row { min-height: 52px; grid-template-columns: 44px 1fr auto; } .cs-row canvas.sprite { width: 44px; height: 44px; } .cs-row.empty { grid-template-columns: 44px 1fr; } .cs-stage { gap: 2px; } .cs-plate { padding: 4px 18px; } .cs-plate h2 { font-size: 17px; }
+    .cs-enter { min-width: 220px; padding: 10px 28px; font-size: 17px; } .cs-hint { display: none; } .cs-foot { grid-auto-flow: column; justify-content: center; align-items: start; gap: 12px; } }
 </style>
 </head>
 <body>

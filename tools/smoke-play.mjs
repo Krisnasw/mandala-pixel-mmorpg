@@ -88,8 +88,10 @@ try {
   await evaluate(`localStorage.setItem("mandala.token", ${JSON.stringify(token)}); location.reload(); 1`);
   await sleep(3000);
   // the hero's own card: the account's first character is a throwaway that sits in the prologue
-  const picked = await evaluate(`(() => { const cards = [...document.querySelectorAll(".charcard:not(.new)")];
-    const b = cards.find((c) => c.innerText.includes(${JSON.stringify(hero.name ?? "")})) ?? cards[0]; if (b) b.click(); return !!b; })()`);
+  const picked = await evaluate(`(() => { const rows = [...document.querySelectorAll(".cs-row:not(.empty)")];
+    const b = rows.find((c) => c.innerText.includes(${JSON.stringify(hero.name ?? "")})) ?? rows[0]; if (b) b.click(); return !!b; })()`);
+  await sleep(300); // let the selection render before pressing Enter world
+  if (!(await evaluate(`(() => { const go = document.querySelector(".cs-enter"); if (go) go.click(); return !!go; })()`))) errors.push("no Enter world button");
   if (!picked) errors.push("no character card on the select screen");
   await sleep(5000);
 

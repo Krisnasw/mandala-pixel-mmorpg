@@ -49149,6 +49149,14 @@ ${error.stack}`;
         "chars.title": "Choose your character",
         "chars.new": "New character",
         "chars.signOut": "Sign out",
+        "chars.enter": "Enter world",
+        "chars.more": "More",
+        "chars.slots": "{n}/{max} slots",
+        "chars.class": "Class",
+        "chars.path": "Title",
+        "chars.stage": "Stage",
+        "chars.level": "Level",
+        "chars.hint": "W / S choose, Enter play, Del delete",
         "chars.delete": "Delete",
         "chars.deleteOf": "Delete {name}",
         "chars.delTitle": "Delete {name}?",
@@ -52115,6 +52123,14 @@ ${error.stack}`;
         "chars.delPassword": "Kata sandi akunmu",
         "chars.delGo": "Hapus karakter",
         "chars.signOut": "Keluar",
+        "chars.enter": "Masuk dunia",
+        "chars.more": "Lainnya",
+        "chars.slots": "{n}/{max} slot",
+        "chars.class": "Kelas",
+        "chars.path": "Gelar",
+        "chars.stage": "Tahap",
+        "chars.level": "Level",
+        "chars.hint": "W / S pilih, Enter main, Del hapus",
         "auth.google": "Masuk dengan Google",
         "auth.googleContinue": "Lanjutkan dengan Google",
         "auth.googleLoadFail": "Masuk dengan Google tidak bisa dimuat. Periksa koneksimu, lalu ketuk tombolnya untuk mencoba lagi.",
@@ -261989,12 +262005,17 @@ ${y("gear.roll", {
         let [u, setU] = L.useState(false);
         let [c, setC] = L.useState("");
         let [h, setH] = L.useState(null);
+        let [sel, setSel] = L.useState(0);
+        let [menu, setMenu] = L.useState(false);
+        let [, setTick] = L.useState(0);
         L.useEffect(()=>{
             B4("/api/characters", token).then((g)=>{
                 setN(g.characters);
                 setS(g.max);
                 setI(!!g.prologue);
                 setU(g.characters.length === 0);
+                let last = localStorage.getItem("mandala.lastchar");
+                setSel(Math.max(0, g.characters.findIndex((x)=>String(x.id) === last)));
             }, (g)=>{
                 if (g.status === 401) {
                     return onLogout();
@@ -262003,6 +262024,54 @@ ${y("gear.roll", {
             });
         }, [
             token
+        ]);
+        L.useEffect(()=>{
+            let r = ()=>setTick((t)=>t + 1);
+            window.addEventListener("resize", r);
+            return ()=>window.removeEventListener("resize", r);
+        }, []);
+        let cur = n && n.length ? n[Math.min(sel, n.length - 1)] : null;
+        let play = (g)=>{
+            try {
+                localStorage.setItem("mandala.lastchar", String(g.id));
+            } catch  {}
+            onPlay(g);
+        };
+        // W/S or arrows pick, Enter plays, Delete asks to delete; ignored while typing or in a dialog
+        L.useEffect(()=>{
+            if (!n || u || h) {
+                return;
+            }
+            let k = (e)=>{
+                let t = e.target;
+                if (e.ctrlKey || e.metaKey || e.altKey || t.tagName === "INPUT" || t.tagName === "SELECT") {
+                    return;
+                }
+                let go = (d)=>{
+                    e.preventDefault();
+                    setSel((x)=>Math.max(0, Math.min(n.length - 1, x + d)));
+                };
+                if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+                    go(-1);
+                } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+                    go(1);
+                } else if (e.key === "Enter" && cur && !(t.tagName === "BUTTON" && !/cs-row|cs-enter/.test(t.className))) {
+                    e.preventDefault();
+                    play(cur);
+                } else if (e.key === "Delete" && cur) {
+                    setMenu(false);
+                    setH(cur);
+                } else if (e.key === "Escape") {
+                    setMenu(false);
+                }
+            };
+            window.addEventListener("keydown", k);
+            return ()=>window.removeEventListener("keydown", k);
+        }, [
+            n,
+            u,
+            h,
+            cur
         ]);
         if (n) {
             if (u) {
@@ -262014,70 +262083,160 @@ ${y("gear.roll", {
                     onDone: onPlay
                 });
             }
+            let hs = window.innerHeight < 520 ? 2 : window.innerHeight < 800 ? 3 : 4;
+            let def = cur && Ve[cur.job];
+            let empty = Math.max(0, s - n.length);
             return L.default.createElement("div", {
-                className: "screen"
-            }, L.default.createElement("div", {
-                className: "panel select"
+                className: "charsel"
+            }, L.default.createElement("header", {
+                className: "cs-top"
+            }, L.default.createElement("b", {
+                className: "cs-logo"
+            }, "Mandala - Realm of Conquest"), L.default.createElement("button", {
+                className: "link",
+                onClick: onLogout
+            }, y("chars.signOut"))), L.default.createElement("nav", {
+                className: "cs-list panel",
+                "aria-label": y("chars.title")
             }, L.default.createElement("h2", null, y("chars.title")), L.default.createElement("div", {
-                className: "charlist"
-            }, n.map((g)=>L.default.createElement("div", {
+                className: "cs-rows"
+            }, n.map((g, x)=>L.default.createElement("button", {
                     key: g.id,
-                    className: "charslot"
-                }, L.default.createElement("button", {
-                    className: "charcard",
-                    onClick: ()=>onPlay(g)
+                    "aria-pressed": x === sel,
+                    className: x === sel ? "cs-row on" : "cs-row",
+                    onClick: ()=>{
+                        setSel(x);
+                        setMenu(false);
+                    },
+                    onDoubleClick: ()=>play(g)
                 }, L.default.createElement(G0Component, {
                     ap: g.appearance,
                     job: g.job,
-                    scale: 1
-                }), L.default.createElement("strong", null, g.name), L.default.createElement("span", null, y("common.lv", {
-                    n: g.level
+                    scale: 1,
+                    face: true
+                }), L.default.createElement("span", {
+                    className: "cs-who"
+                }, L.default.createElement("strong", null, g.name), L.default.createElement("span", null, L.default.createElement(rNe, {
+                    job: g.job,
+                    size: 14
                 }), " ", L.default.createElement(Mo, {
                     who: g
-                }))), L.default.createElement(RPComponent, {
-                    uuid: g.uuid,
-                    short: true
-                }), L.default.createElement(mEe, {
-                    name: g.name,
-                    afk: g.afk,
-                    onStop: async ()=>{
-                        let b = await B4("/api/characters/afk/stop", token, {
-                            id: g.id
-                        });
-                        setN(n.map((f)=>{
-                            if (f.id === g.id) {
-                                return {
-                                    ...f,
-                                    afk: b.afk
-                                };
-                            }
-                            return f;
-                        }));
-                    }
-                }), L.default.createElement("button", {
-                    className: "link chardel",
-                    "aria-label": y("chars.deleteOf", {
-                        name: g.name
-                    }),
-                    onClick: ()=>setH(g)
-                }, y("chars.delete")))), n.length < s && L.default.createElement("button", {
-                className: "charcard new",
+                }))), L.default.createElement("span", {
+                    className: "cs-lv"
+                }, y("common.lv", {
+                    n: g.level
+                })), g.afk?.on && L.default.createElement("i", {
+                    className: "cs-afk",
+                    "aria-hidden": "true"
+                }))), Array.from({
+                length: empty
+            }, (_, x)=>L.default.createElement("button", {
+                    key: "e" + x,
+                    className: "cs-row empty",
+                    onClick: ()=>setU(true)
+                }, L.default.createElement("span", {
+                    className: "plus"
+                }, "+"), L.default.createElement("span", {
+                    className: "cs-who"
+                }, L.default.createElement("strong", null, y("chars.new")))))), L.default.createElement("small", {
+                className: "sub cs-slots"
+            }, y("chars.slots", {
+                n: n.length,
+                max: s
+            }))), cur && L.default.createElement("section", {
+                className: "cs-stage"
+            }, L.default.createElement("div", {
+                className: "cs-hero"
+            }, L.default.createElement(G0Component, {
+                key: cur.id,
+                ap: cur.appearance,
+                job: cur.job,
+                scale: hs,
+                anim: "idle"
+            })), L.default.createElement("div", {
+                className: "cs-plate"
+            }, L.default.createElement("h2", null, cur.name), L.default.createElement("div", {
+                className: "cs-sub"
+            }, L.default.createElement(rNe, {
+                job: cur.job,
+                size: 16
+            }), " ", L.default.createElement(Mo, {
+                who: cur
+            }), " · ", y("common.lv", {
+                n: cur.level
+            })))), cur && L.default.createElement("aside", {
+                className: "cs-card panel"
+            }, L.default.createElement("dl", null, L.default.createElement("dt", null, y("chars.class")), L.default.createElement("dd", null, def ? def.name : cur.job), L.default.createElement("dt", null, y("chars.path")), L.default.createElement("dd", null, L.default.createElement(Mo, {
+                who: cur
+            })), L.default.createElement("dt", null, y("chars.stage")), L.default.createElement("dd", null, Math.max(1, cur.stage ?? 1)), L.default.createElement("dt", null, y("chars.level")), L.default.createElement("dd", null, cur.level)), L.default.createElement(mEe, {
+                name: cur.name,
+                afk: cur.afk,
+                onStop: async ()=>{
+                    let b = await B4("/api/characters/afk/stop", token, {
+                        id: cur.id
+                    });
+                    setN(n.map((f)=>{
+                        if (f.id === cur.id) {
+                            return {
+                                ...f,
+                                afk: b.afk
+                            };
+                        }
+                        return f;
+                    }));
+                }
+            })), L.default.createElement("footer", {
+                className: "cs-foot"
+            }, cur && L.default.createElement("button", {
+                className: "primary cs-enter",
+                autoFocus: true,
+                onClick: ()=>play(cur)
+            }, y("chars.enter")), L.default.createElement("div", {
+                className: "cs-acts"
+            }, n.length < s && L.default.createElement("button", {
                 onClick: ()=>setU(true)
-            }, L.default.createElement("span", {
-                className: "plus"
-            }, "+"), L.default.createElement("span", null, y("chars.new")))), h && L.default.createElement(nia, {
+            }, "+ ", y("chars.new")), cur && L.default.createElement("div", {
+                className: "cs-more"
+            }, L.default.createElement("button", {
+                "aria-haspopup": "menu",
+                "aria-expanded": menu,
+                onClick: ()=>setMenu(!menu)
+            }, y("chars.more"), " ▾"), menu && L.default.createElement("div", {
+                className: "cs-menu panel",
+                role: "menu"
+            }, L.default.createElement(RPComponent, {
+                uuid: cur.uuid
+            }), L.default.createElement("button", {
+                role: "menuitem",
+                className: "danger",
+                "aria-label": y("chars.deleteOf", {
+                    name: cur.name
+                }),
+                onClick: ()=>{
+                    setMenu(false);
+                    setH(cur);
+                }
+            }, y("chars.delete"))))), L.default.createElement("small", {
+                className: "sub cs-hint"
+            }, y("chars.hint"))), h && L.default.createElement("div", {
+                className: "cs-modal",
+                onMouseDown: (e)=>e.target === e.currentTarget && setH(null)
+            }, L.default.createElement("div", {
+                className: "panel"
+            }, L.default.createElement(nia, {
                 key: h.id,
                 c: h,
                 token,
                 onCancel: ()=>setH(null),
                 onDone: ()=>{
                     setN(n.filter((g)=>g.id !== h.id));
+                    if (n.length === 1) {
+                        setU(true);
+                    }
+                    setSel(0);
                     setH(null);
                 }
-            }), L.default.createElement("button", {
-                className: "link",
-                onClick: onLogout
-            }, y("chars.signOut"))));
+            }))));
         }
         return L.default.createElement("div", {
             className: "screen"
@@ -263886,7 +264045,7 @@ ${y("gear.roll", {
                 onClick: ()=>game.cancelTravel()
             }, y("common.cancel")))), L.default.createElement(lt, null, L.default.createElement(BEe, {
             hud: f
-        })), L.default.createElement(OEe, null), L.default.createElement(lt, null, L.default.createElement(EEe, {
+        })), L.default.createElement(lt, null, L.default.createElement(EEe, {
             hud: f,
             game,
             whisper: (v)=>{
@@ -263984,7 +264143,7 @@ ${y("gear.roll", {
         }, [
             t
         ]);
-        return L.default.createElement(L.default.Fragment, null, !t && L.default.createElement(KFComponent, null), e ? t ? L.default.createElement(oia, {
+        return L.default.createElement(L.default.Fragment, null, !t && L.default.createElement(KFComponent, null), L.default.createElement(OEe, null), e ? t ? L.default.createElement(oia, {
             token: e,
             character: t,
             onExit: ()=>setT(null)
