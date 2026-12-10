@@ -49,6 +49,7 @@
 - Audio: Ogg Vorbis under `apps/client/site/audio/<category>/<group>/`, kebab/snake names as existing files.
   Register every new file in `site/audio/manifest.json` (id, file, category, loop, duration, gain, bytes, `v`).
 - Art: PNG under `apps/client/site/ref/<area>/<group>/`, pixel art, rendered with `image-rendering: pixelated`.
+  Exception: full-screen painted backdrops (`ref/ui/*/bg.webp`) are WebP at quality ~82, about 10x smaller than PNG.
 
 ## Dev server
 

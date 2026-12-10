@@ -27,8 +27,8 @@ renders, predicts its own movement, plays audio, and sends player input over the
 | `assets/manifest.json` | Sprite-sheet index (currently empty: `sheets: [], assets: []`). |
 | `ref/{characters,world,fx2}/…` | Reference PNG art, preloaded per zone. |
 | `ref/ui/icons/` | Painted 64×64 feature icons, one per name in the client's icon set (`artIcons` in `app.js`); arrows, close, check and other control glyphs stay one-colour SVG. |
-| `ref/ui/charsel/` | Character-select backdrop `bg.png` (temple courtyard at dusk; the hero stands on the centre dais). |
-| `ref/ui/login/` | Sign-in art: static backdrop `bg.png`, `emblem.png` crest, full `logo.png` (crest + wordmark). |
+| `ref/ui/charsel/` | Character-select backdrop `bg.webp` (temple courtyard at dusk; the hero stands on the centre dais). |
+| `ref/ui/login/` | Sign-in art: static backdrop `bg.webp`, `emblem.png` crest, full `logo.png` (crest + wordmark). |
 | `favicon.ico`, `og-image.png` | Tab icon (16/32/48) and 1200×630 social preview, built from the emblem and backdrop. |
 
 ## Backend (`apps/backend/`, Go)
@@ -101,7 +101,7 @@ data/game.json                   exported from the client bundle by tools/extrac
 - `heroworker.js` and `clock.js` are plain copies of `src/`. `apps/client/scripts/check-site.mjs` fails if a
   referenced file is missing or a worker drifts from `src/`.
 - `ref/ui/icons/*.png` are AI-generated too; a new icon name needs a PNG there and its name added to `artIcons`.
-- `bg.png` and `emblem.png` are AI-generated (Gemini 2.5 Flash Image); the wordmark is Noto Serif Display Black (OFL)
+- `bg.webp` and `emblem.png` are AI-generated (Gemini 2.5 Flash Image); the wordmark is Noto Serif Display Black (OFL)
   rendered with ImageMagick. `icon-*.png`, `favicon.ico` and `og-image.png` are derived from them.
 - `og:image` is a relative URL; some crawlers need an absolute one once the production domain is fixed.
 - The backend implements only part of the game; see [roadmap.md](roadmap.md).

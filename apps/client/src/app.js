@@ -236125,6 +236125,11 @@ ${y("gear.roll", {
                 }
             };
             let w = (x)=>{
+                // sign-in and character select paint their own static backdrop over this scene: skip the drawing while they are up
+                if (document.querySelector(".screen.login, .charsel")) {
+                    s = requestAnimationFrame(w);
+                    return;
+                }
                 r.imageSmoothingEnabled = false;
                 let v = Math.round(m * 0.62);
                 let M = v / bF.length;
