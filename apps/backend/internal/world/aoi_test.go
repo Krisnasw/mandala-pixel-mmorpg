@@ -153,3 +153,13 @@ func BenchmarkSnapshotTick(b *testing.B) {
 		})
 	}
 }
+
+// Mana regenerates in fractions; the client prints me.res as is, so it gets whole points (floored: never
+// more than a cast may spend).
+func TestSnapshotSendsWholeMana(t *testing.T) {
+	a, _ := aoiPair(t)
+	a.res = 78.123123123
+	if got := snapOf(a)["me"].(map[string]any)["res"]; got != 78.0 {
+		t.Fatalf("me.res = %v, want 78", got)
+	}
+}

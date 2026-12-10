@@ -15,7 +15,7 @@ func (w *World) welcome(p *Player) map[string]any {
 		"t": "welcome", "zone": p.zone.def.ID, "channel": 1, "x": p.x, "y": p.y, "hp": p.hp, "fxs": 1,
 		"self": map[string]any{"id": c.ID, "uuid": c.UUID, "name": c.Name, "job": c.Job, "level": c.Level,
 			"stage": c.Stage, "ap": rawJSON(c.Appearance)},
-		"stats": p.stats, "res": p.res, "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
+		"stats": p.stats, "res": math.Floor(p.res), "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
 		"build": p.build, "arena": p.arena, "dev": p.role.Staff(),
 		"inv": p.bag.Inv, "eq": p.bag.Eq, "disc": p.disc,
 		"auto": w.autoCfg(p), "bank": p.bank.view(), "gear": p.gearView(), "rd": p.shop.RD, "comp": p.comp.View(),
@@ -157,7 +157,7 @@ func (z *zone) snapFor(p *Player, now int64) map[string]any {
 	if !p.alive() {
 		deadMs = max(1, p.deadUntil-now)
 	}
-	me := map[string]any{"st": p.fx.mine(now), "dead": deadMs, "hp": math.Ceil(p.hp), "res": p.res, "exp": p.char.Exp,
+	me := map[string]any{"st": p.fx.mine(now), "dead": deadMs, "hp": math.Ceil(p.hp), "res": math.Floor(p.res), "exp": p.char.Exp,
 		"tgt": p.target, "atk": b2i(p.attacking)}
 	if p.xpGain > 0 {
 		me["xp"], p.xpGain = p.xpGain, 0
