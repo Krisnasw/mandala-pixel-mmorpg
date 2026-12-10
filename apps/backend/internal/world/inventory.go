@@ -197,12 +197,15 @@ func (w *World) usePotion(p *Player, uid string) error {
 	}
 	now := w.nowMs()
 	cd := w.deps.Data.Items.PotionCdMs
+	if w.driftMod(p, "nopot") && (it.Base == "hp_potion" || it.Base == "mana_potion") {
+		return errNoPotions
+	}
 	switch it.Base {
 	case "hp_potion":
 		if now < p.potionReadyAt {
 			return errNotReady
 		}
-		p.hp = math.Min(p.stats.MaxHP, p.hp+p.stats.MaxHP*healPotionPct)
+		p.hp = math.Min(p.stats.MaxHP, p.hp+p.stats.MaxHP*healPotionPct*w.healMul(p))
 		p.potionReadyAt, p.hpDirty = now+cd, true
 	case "mana_potion":
 		if now < p.manaReadyAt {

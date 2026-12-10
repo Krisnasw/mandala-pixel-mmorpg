@@ -21,7 +21,7 @@ type profLv struct {
 // lifeState is the part of the client's life object the server owns: profession levels, today's energy and
 // the dishes being eaten. The rest of the object (home, season, cosmetics...) is sent from the client's
 // defaults until its milestone exists.
-// shortcut: prof, energy, food, rw, gp, home and season are saved; the other life sub-objects are rebuilt empty on every join.
+// shortcut: prof, energy, food, rw, rift, drift, gp, home and season are saved; the other life sub-objects are rebuilt empty on every join.
 type lifeState struct {
 	Prof   map[string]profLv `json:"prof"`
 	Energy struct {
@@ -47,10 +47,12 @@ type lifeState struct {
 	SeasonLogin int64       `json:"sld"`    // day of the last season login credit
 	Auras       []string    `json:"auras"`  // glows owned (bought, or from the season pass)
 	Titles      []string    `json:"titles"`
-	Act         actState    `json:"act"`  // activity points and the blessing (cosmetic.go)
-	Cos         cosState    `json:"cos"`  // dyes and boss outfit
-	Aura        string      `json:"aura"` // the glow worn
-	AFK         afkState    `json:"afk"`  // Auto AFK (afk.go)
+	Act         actState    `json:"act"`   // activity points and the blessing (cosmetic.go)
+	Cos         cosState    `json:"cos"`   // dyes and boss outfit
+	Aura        string      `json:"aura"`  // the glow worn
+	AFK         afkState    `json:"afk"`   // Auto AFK (afk.go)
+	Rift        riftSave    `json:"rift"`  // Endless Rift record and paid floors (rift.go)
+	Drift       driftSave   `json:"drift"` // Daily Rift attempt and milestones (rift.go)
 }
 
 const (
@@ -146,9 +148,10 @@ func (w *World) sendLife(p *Player) {
 	out["afk"] = p.life.AFK
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
-	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet
+	if rw, ok := out["rw"].(map[string]any); ok { // rw: day counters, dungeon entries and the rift record (rift.go)
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 		w.rwFill(p, rw)
+		w.riftFill(p, out)
 	}
 	w.send(p.conn, map[string]any{"t": "life", "life": out})
 }

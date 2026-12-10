@@ -15,7 +15,7 @@ import (
 // shortcut: only the main stats and Cooldown Reduction act in combat; the other sub-stats (pen, effHit,
 // tenacity, bossDmg, block, healRecv, area, acc, critRes) are totalled and shown but no rule reads them
 // yet, and the class set effects (SOUL_SET_*) are not applied; revisit with the combat rules.
-// shortcut: no drop source yet: souls come from Endless Rift floors and dismantling, neither exists here.
+// Endless Rift floors drop souls (rift.go riftDrops).
 
 const nMax = -1 // Input.N for the client's "max"
 

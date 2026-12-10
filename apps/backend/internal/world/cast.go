@@ -491,6 +491,7 @@ func (w *World) heal(p, to *Player, ab *skill.Ability, mul float64) {
 		scale = p.stats.MaxHP
 	}
 	amount := math.Round(h * mul * scale * max(1, p.stats.HealPower) * w.deps.Data.Abilities.HealFactor(p.char.Job, p.char.Level))
+	amount = math.Round(amount * w.healMul(to))
 	if amount <= 0 {
 		return
 	}
