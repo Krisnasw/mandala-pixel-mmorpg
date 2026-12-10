@@ -60167,6 +60167,10 @@ ${error.stack}`;
         }
         return t;
     }
+    function bareCreatorLook(t) { // a new character starts plain (clothes and hair); armour, helmet, cape and accessory are picked in the Gear/Outfit tabs
+        t.armor = t.armorColor = t.helmet = t.helmetColor = t.cape = t.capeColor = t.accessory = t.accessoryColor = 0;
+        return t;
+    }
     function randomAppearance(e, a = Math.random, t) {
         let n = {
             v: 2
@@ -229203,7 +229207,9 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
         }
         return null;
     }
+    var paintedItems = new Set("plate_helm plate_cuirass leather_jerkin oak_staff iron_sword hp_potion".split(" ")); // ids with a painted PNG under /ref/items/
     function itemIcon(e, a) {
+        if (paintedItems.has(e)) return `/ref/items/${e}.png?v=1`;
         let t = map_46.has(e) ? null : raa(e);
         if (t) {
             let w = Math.max(0, Math.min(10, Math.floor((a ?? 0) * 2) / 2));
@@ -261790,14 +261796,14 @@ ${y("gear.roll", {
         let [s, setS] = L.useState(false);
         let [i, setI] = L.useState("");
         let [u, setU] = L.useState("knight");
-        let [c, setC] = L.useState(()=>defaultAppearance("knight"));
+        let [c, setC] = L.useState(()=>bareCreatorLook(defaultAppearance("knight")));
         let [h, setH] = L.useState(-1);
         let [g, setG] = L.useState("idle");
         let [f, setF] = L.useState(0);
         let [w, setW] = L.useState("");
         let vRef = L.useRef(new Set);
         let M = (N, C)=>{
-            let E = defaultAppearance(N, C);
+            let E = bareCreatorLook(defaultAppearance(N, C));
             for (let B of vRef.current){
                 if (B !== "weapon" && B !== "body") {
                     E[B] = c[B];
