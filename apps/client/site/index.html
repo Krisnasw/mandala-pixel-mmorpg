@@ -2744,8 +2744,12 @@
   html.dhud .play .dock .dockbtn { width: calc(68px / var(--uiw, 1)); }
   html.dhud .play .dock.mini .dockbtn { width: calc(58px / var(--uiw, 1)); }
   html.dhud .play .dock .dockname { max-width: calc(64px / var(--uiw, 1)); }
-  html.dhud .play .dock .dockbtn .docklock { top: 2px; right: 3px; bottom: auto; }
-  html.dhud .play .dock .dockbtn kbd { display: block; top: 2px; bottom: auto; right: 4px; }
+  /* menu buttons: key badge top left, alerts (count, dot, New) top right, the icon sits below both; a locked button is dim with a small lock (the level is in its tooltip) */
+  html.dhud .play .dock .dockicon { margin-top: 7px; }
+  html.dhud .play .dock .dockbtn kbd { display: block; top: 2px; bottom: auto; left: 2px; right: auto; padding: 1px 3px; border-radius: 3px; background: rgba(8,7,14,.5) !important; opacity: 1; font: 700 9px/1 var(--font-ui); }
+  html.dhud .play .dock .dockbadge, html.dhud .play .dock .dockbadge.new { top: -4px; right: -4px; left: auto; }
+  html.dhud .play .dock .dockbadge.dot { top: -3px; right: -3px; }
+  html.dhud .play .dock .dockbtn .docklock { top: 3px; right: 3px; bottom: auto; font-size: 0; }
   html.dhud .play .dock .docktoggle.tmenu { display: grid; grid-template-rows: 1fr auto; place-items: center; }
   html.dhud .play .dock.mini .dockside { position: relative; display: block; align-self: auto; }
   html.dhud .play .dock.mini .dockmoney { position: absolute; top: calc(100% + 4px); right: 0; }
@@ -2794,6 +2798,26 @@
   html.dhud .dkc .tbtn.tauto { border-radius: 50%; }
   html.dhud .dkc .tkey { font-size: calc(7px + 3px * var(--dk, 1)); padding: 0 3px; }
   @media (max-height: 800px) { html.dhud:not(.portrait) .play .rail .qtracker { display: none; } } /* no room beside the action column; Quests in the menu row opens it */
+  /* the right column (menu row, minimap, info strip, trackers) shares one right edge. The rail is a grid so the clock, zone tag, omen and network line
+     (which React portals into .railchips) can sit in one joined panel under the map, 160px wide like the map; trackers use the full 250px. */
+  html.dhud.touch:not(.portrait):not(.tsheet-map):not(.tsheet-quests) .play .rail { top: calc(66px / var(--ui, 1)); display: grid; width: 250px; grid-template-columns: 1fr 70px 90px; row-gap: 0; align-items: start; align-content: start; }
+  html.dhud:not(.portrait) .play .rail > * { grid-column: 1 / -1; justify-self: end; margin-top: 6px; }
+  html.dhud:not(.portrait) .play .rail :is(.railtop, .railacts, .railmap, .railchipwrap, .railchips) { display: contents; }
+  html.dhud:not(.portrait) .play .rail .chipfold { display: none; }
+  html.dhud:not(.portrait) .play .rail .railchips > * { grid-column: 2 / 4; justify-self: stretch; margin: 0 !important; max-width: none; min-width: 0; box-sizing: border-box; }
+  html.dhud:not(.portrait) .play .rail .minimap { grid-area: 1 / 2 / 2 / 4; justify-self: stretch; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1; margin: 0; }
+  html.dhud:not(.portrait) .play .rail .photobtn .photolabel { display: none; }
+  html.dhud:not(.portrait) .play .rail .photobtn { grid-area: 1 / 2 / 2 / 4; justify-self: start; align-self: start; z-index: 2; width: 26px; height: 26px; min-height: 0; margin: 4px 0 0 4px; padding: 0; display: grid; place-items: center; font-size: 0; line-height: 1; background: rgba(8,7,14,.6); border: 1px solid var(--line); border-radius: 3px; color: var(--ink); }
+  html.dhud:not(.portrait) .play .rail .photobtn:hover { color: #ffe08a; border-color: rgba(224,176,80,.6); }
+  html.dhud:not(.portrait) .play .rail :is(.miniclock, .pvpzone, .omenbadge, .stats) { background: var(--panel); border: 1px solid var(--line); border-radius: 0; box-shadow: none; color: var(--ink); font: 12px/16px var(--font-ui); padding: 4px 8px !important; min-height: 0; width: auto; margin: 0; }
+  html.dhud:not(.portrait) .play .rail .miniclock { grid-area: 2 / 2 / 3 / 3; justify-content: flex-start; max-width: none; margin-top: 6px; border-right: 0; border-bottom: 0; border-radius: 4px 0 0 0; white-space: nowrap; }
+  html.dhud:not(.portrait) .play .rail .miniclock span { display: none; }
+  html.dhud:not(.portrait) .play .rail .pvpzone { grid-area: 2 / 3 / 3 / 4; margin-top: 6px !important; justify-content: flex-end; gap: 4px; border-left: 0; border-bottom: 0; border-radius: 0 4px 0 0; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  html.dhud:not(.portrait) .play .rail .pvpzone .onlinecount { display: none; } /* the nearby count in the network line stays */
+  html.dhud:not(.portrait) .play .rail .omenbadge { grid-area: 3 / 2 / 4 / 4; display: flex; align-items: center; gap: 5px; border-bottom: 0; border-color: var(--line) !important; }
+  html.dhud:not(.portrait) .play .rail .omenbadge b { min-width: 0; font-size: 12px; }
+  html.dhud:not(.portrait) .play .rail .stats { grid-area: 4 / 2 / 5 / 4; padding: 2px 5px !important; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; font-size: 9.5px; line-height: 13px; color: var(--dim, #8d8aa3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; border-radius: 0 0 4px 4px; }
+  html.dhud .rail .stats .pg.ok { color: #7fd58a; } html.dhud .rail .stats .pg.mid { color: #e8c23a; } html.dhud .rail .stats .pg.bad { color: #ef6a5a; }
   html.dhud .play .hud.lootfeed { top: calc(84px / var(--ui, 1)); }
 </style>
 </head>

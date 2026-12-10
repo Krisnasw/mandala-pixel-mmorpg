@@ -76699,6 +76699,10 @@ ${error.stack}`;
             "C 12 12 3.6",
             "M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2 2M16.5 16.5l2 2M5.5 18.5l2-2M16.5 7.5l2-2"
         ],
+        camera: [
+            "M3.5 8h3.5l1.5-2.5h7L17 8h3.5v11h-17z",
+            "M12 16a3 3 0 1 0 0-6a3 3 0 0 0 0 6z"
+        ],
         moon: [
             "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"
         ],
@@ -262458,8 +262462,14 @@ ${y("gear.roll", {
         }), o && L.default.createElement("button", {
             className: "small photobtn",
             onClick: ()=>o.setPhoto(true),
+            "aria-label": y("photo.button"),
             ...ce(y("photo.open"), false)
-        }, y("photo.button"))), L.default.createElement("div", {
+        }, L.default.createElement(Q, {
+            name: "camera",
+            size: 14
+        }), L.default.createElement("span", {
+            className: "photolabel"
+        }, y("photo.button")))), L.default.createElement("div", {
             className: "railmap"
         }, L.default.createElement("canvas", {
             ref: rRef,
@@ -263789,7 +263799,9 @@ ${y("gear.roll", {
                 ...ce(y("rail.statsTip"), false)
             }, y("hud.nearby", {
                 n: f.nearby
-            }), " · ", f.ping, " ms · ", f.fps, " fps")), k0("acts", L.default.createElement("button", {
+            }), " · ", L.default.createElement("span", {
+                className: `pg ${f.ping < 80 ? "ok" : f.ping < 160 ? "mid" : "bad"}`
+            }, f.ping, " ms"), " · ", f.fps, " fps")), k0("acts", L.default.createElement("button", {
                 className: "small chipbtn ctlbtn",
                 onClick: ()=>setG(!g),
                 "aria-expanded": g
