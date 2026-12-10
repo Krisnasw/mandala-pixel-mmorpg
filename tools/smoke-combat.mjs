@@ -126,7 +126,7 @@ while (!killed && Date.now() < deadline) {
   s.send({ t: "in", s: ++seq, x: Math.abs(dx) > 3 ? Math.sign(dx) : 0, y: Math.abs(dy) > 3 ? Math.sign(dy) : 0, r: 1 });
   await sleep(50);
 }
-if (!killed) fail(`no kill within the time limit (damage dealt: ${s.dmByMe} hits)`);
+if (!killed) fail(`no kill within the time limit (damage dealt: ${s.dmByMe} hits; last target ${target?.mt} hp ${s.mons.get(target?.id)?.hp}, ${s.mons.size} monsters in view)`);
 await sleep(300);
 if (s.dmByMe === 0) fail("killed without any damage entry from the bot");
 if (s.xp <= 0) fail("no EXP float after the kill");
