@@ -1,6 +1,7 @@
 package world
 
 import (
+	"maps"
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
@@ -17,7 +18,7 @@ func (w *World) welcome(p *Player) map[string]any {
 		"stats": p.stats, "res": p.res, "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
 		"build": p.build, "arena": p.arena,
 		"inv": p.bag.Inv, "eq": p.bag.Eq, "disc": p.disc,
-		"auto": w.autoCfg(p), "bank": p.bank.view(), "gear": p.gearView(), "rd": p.shop.RD,
+		"auto": w.autoCfg(p), "bank": p.bank.view(), "gear": p.gearView(), "rd": p.shop.RD, "comp": p.comp.View(),
 	}
 }
 
@@ -28,6 +29,7 @@ func (p *Player) remote() map[string]any {
 	if p.life.Aura != "" {
 		m["wk"] = p.life.Aura // the aura glow others see on the weapon
 	}
+	maps.Copy(m, p.look())
 	return m
 }
 

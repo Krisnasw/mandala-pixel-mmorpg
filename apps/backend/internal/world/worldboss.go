@@ -3,7 +3,7 @@ package world
 // World bosses: the client's WORLD_BOSSES stand at fixed spots of their zones and respawn after their
 // respawnMs. Everyone in the zone who dealt at least 1% of a boss's health when it falls takes a reward
 // (a boss-level elite drop with its gold), up to the client's daily cap; they also get its "boss" quest credit.
-// shortcut: no boss pets in the reward, and no adds or enrage; add with those systems.
+// shortcut: no adds or enrage; add with those systems.
 
 import "github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 
@@ -40,6 +40,7 @@ func (w *World) worldBossDown(z *zone, m *monster, share []*Player) {
 		w.bossScrolls(p, "world", m.def.Level)
 		w.cosDrop(p, m.def.ID)
 		w.giveDrops(p, item.WorldBossArm(w.deps.Rand, m.def.Level)) // the client's B$
+		w.giveDrops(p, w.wbPets(m.def.Level))
 		w.sendLife(p)
 	}
 	w.sendWorldBosses(nil)

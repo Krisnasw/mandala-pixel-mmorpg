@@ -569,3 +569,27 @@ func TestSigilsSavedWithProgress(t *testing.T) {
 		t.Fatalf("worn sigils round trip: %s %v", got.Sigils, err)
 	}
 }
+
+func TestCompanionsSavedWithProgress(t *testing.T) {
+	db := freshDB(t)
+	ctx, now := context.Background(), time.Now().UTC().Truncate(time.Microsecond)
+	acc, _ := account.New(db).CreateAccount(ctx, "co", []byte("h"), now)
+	r := game.New(db)
+	c, err := r.CreateCharacter(ctx, entities.Character{AccountID: acc.ID, UUID: uuid.New(), Name: "Co", Job: "knight",
+		Stage: 1, Appearance: []byte(`{}`), Level: 1, CreatedAt: now})
+	if err != nil || string(c.Companions) != "{}" {
+		t.Fatalf("a new character has no companions: %s %v", c.Companions, err)
+	}
+	comp := `{"pets":[{"uid":"p1","kind":"ember_kit","name":"Ember Kit","level":3,"exp":0,"tier":1,"tx":0,"gr":77}],"pet":"p1","mounts":["plains_strider"],"riding":"","ex":[],"exl":[]}`
+	if err := r.SaveProgress(ctx, c.ID, entities.CharacterProgress{Level: 1, Zone: "eldoria", Companions: []byte(comp)}, now); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Character(ctx, acc.ID, c.ID)
+	var s struct {
+		Pets   []struct{ UID string }
+		Mounts []string
+	}
+	if err != nil || json.Unmarshal(got.Companions, &s) != nil || len(s.Pets) != 1 || s.Pets[0].UID != "p1" || s.Mounts[0] != "plains_strider" {
+		t.Fatalf("companions round trip: %s %v", got.Companions, err)
+	}
+}

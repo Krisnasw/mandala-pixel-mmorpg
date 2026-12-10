@@ -142,6 +142,7 @@ func (w *World) useSkill(p *Player, in Input) {
 		}
 		p.gcdUntil = now + int64(d.Abilities.GcdMs)
 		p.attacking = false
+		w.afoot(p) // casting puts a rider back on foot
 		if ab.CastMs > 0 {
 			p.cast = c
 			p.zone.ev = append(p.zone.ev, []any{p.char.ID, evCastStart, d.Abilities.Index(ab.ID), ab.CastMs, p.char.Stage})

@@ -103,6 +103,7 @@ type Character struct {
 	ArenaKills          int64
 	BgWon, BgLost       int64
 	Sigils              []byte // JSON [6]*item.Item: worn sigils by shape
+	Companions          []byte // JSON companion.State: pets, mounts, expeditions
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
@@ -215,6 +216,9 @@ type Input struct {
 	TY    int `json:"ty"`
 	Plot  int `json:"plot"`  // plant, harvest
 	Level int `json:"level"` // claim: the season level
+	// "comp" exsend: the map and trip length in hours
+	Zone string `json:"zone"`
+	H    int    `json:"h"`
 
 	// "mail" send (the recipient's name is "to", shared with "obj")
 	Subject string   `json:"subject"`

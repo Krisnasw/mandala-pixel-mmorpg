@@ -139,5 +139,5 @@ func toWorldCharacter(v character.PlayView) world.Character {
 		Appearance: v.Appearance, Exp: v.Exp, Gold: v.Gold, Zone: v.Zone, X: v.X, Y: v.Y, HasPos: v.HasPos,
 		Inventory: v.Inventory, Equipment: v.Equipment, Discovered: v.Discovered, Build: v.Build, Quests: v.Quests, Rep: v.Rep, Asc: v.Asc, Life: v.Life, Gear: v.Gear, Souls: v.Souls, Shop: v.Shop,
 		PvpKills: v.PvpKills, PvpDeaths: v.PvpDeaths, Honor: v.Honor, HonorSpent: v.HonorSpent,
-		PvpRating: v.PvpRating, DuelsWon: v.DuelsWon, DuelsLost: v.DuelsLost, BankGold: v.BankGold, BankItems: v.BankItems, BankLog: v.BankLog, ArenaKills: v.ArenaKills, BgWon: v.BgWon, BgLost: v.BgLost, Sigils: v.Sigils}
+		PvpRating: v.PvpRating, DuelsWon: v.DuelsWon, DuelsLost: v.DuelsLost, BankGold: v.BankGold, BankItems: v.BankItems, BankLog: v.BankLog, ArenaKills: v.ArenaKills, BgWon: v.BgWon, BgLost: v.BgLost, Sigils: v.Sigils, Companions: v.Companions}
 }

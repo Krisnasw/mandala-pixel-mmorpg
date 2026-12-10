@@ -30,6 +30,8 @@ type Def struct {
 	Stats  map[string][2]float64 `json:"stats"` // stat -> [base, per item level]
 	Stack  int                   `json:"stack"`
 	FixRar *int                  `json:"fixRar"`
+	Ref    string                `json:"ref"`   // a pet or mount: what it adds to the companions
+	PTier  int                   `json:"ptier"` // a pet whistle: the tier its pet joins at
 	Unique *struct {
 		Rar int    `json:"rar"`
 		Set string `json:"set"`

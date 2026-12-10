@@ -3,6 +3,9 @@ package world
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/companion"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 )
 
 // The Game Shop and its Pet Gacha ({t:"shop", op: info|history|draw, n}). The shop sells for Red Diamonds
@@ -10,7 +13,6 @@ import (
 // implemented here: never add one. The server owns the odds, prices and history (the client displays them).
 // shortcut: Red Diamonds have no source yet: the Depths crystals (the client's "crystals" gathering) are not
 // implemented, so the balance stays 0 until they credit shopState.RD; upgrade with the Depths crystals.
-// shortcut: drawn pets are only recorded in shopState.Pets (grantPet); the companions merge connects it.
 
 const (
 	gachaOne    = 1
@@ -50,7 +52,6 @@ type shopState struct {
 	RD      int64       `json:"rd"`
 	FreeDay int64       `json:"fd"`
 	Hist    []gachaDraw `json:"hist"`
-	Pets    []gachaPet  `json:"pets"`
 }
 
 func (w *World) loadShop(p *Player, raw []byte) {
@@ -60,9 +61,25 @@ func (w *World) loadShop(p *Player, raw []byte) {
 	p.shop.RD = max(0, p.shop.RD)
 }
 
-// grantPet records a drawn pet. shortcut: the companions merge connects this to the real companion list.
-func (p *Player) grantPet(kind string, tier int) {
-	p.shop.Pets = append(p.shop.Pets, gachaPet{tier, kind})
+// grantPets adds drawn pets to the companion list; once it is full the rest come as whistles in the bag
+// (the client's "shop.full"). It changes nothing and fails when the bag cannot hold the overflow.
+func (w *World) grantPets(p *Player, res []gachaPet) (whistles int, err error) {
+	r := w.deps.Data.Comp
+	room := max(0, r.MaxPets-len(p.comp.Pets))
+	var over []item.Item
+	for _, g := range res[min(room, len(res)):] {
+		t := min(g.Tier, r.MaxTier)
+		over = append(over, item.Item{Base: companion.WhistleBase(r, g.Kind, t), Rar: r.WbRar[t], Ilvl: 1, Aff: []item.Affix{}, Qty: 1})
+	}
+	trial := p.bag.Clone()
+	if _, lost := w.deps.Data.Items.Add(&trial, over, newUID); lost > 0 {
+		return 0, item.ErrBagFull // shortcut: the client mails whistles when the bag is full too; we refuse the draw instead
+	}
+	for _, g := range res[:min(room, len(res))] {
+		p.comp.Pets = append(p.comp.Pets, r.New(newUID(), g.Kind, g.Tier, w.deps.Rand))
+	}
+	p.bag = trial
+	return len(over), nil
 }
 
 func (w *World) shopOp(p *Player, in Input) {
@@ -126,7 +143,10 @@ func (w *World) gachaDraw(p *Player, n int) error {
 	res := make([]gachaPet, n)
 	for i := range res {
 		res[i] = w.rollGacha()
-		p.grantPet(res[i].Kind, res[i].Tier)
+	}
+	bag, err := w.grantPets(p, res)
+	if err != nil {
+		return err
 	}
 	p.shop.RD -= cost
 	if free {
@@ -134,7 +154,11 @@ func (w *World) gachaDraw(p *Player, n int) error {
 	}
 	p.shop.Hist = append([]gachaDraw{{At: w.nowMs(), N: n, Free: free, Cost: cost, Res: res}}, p.shop.Hist...)
 	p.shop.Hist = p.shop.Hist[:min(len(p.shop.Hist), gachaHist)]
-	w.send(p.conn, map[string]any{"t": "gacha", "res": res, "free": free, "rd": p.shop.RD, "bag": 0})
+	w.send(p.conn, map[string]any{"t": "gacha", "res": res, "free": free, "rd": p.shop.RD, "bag": bag})
+	w.sendComp(p)
+	if bag > 0 {
+		w.sendInv(p)
+	}
 	w.save(p.char.ID, p.progress())
 	return nil
 }

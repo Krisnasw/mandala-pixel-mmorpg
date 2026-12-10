@@ -1,6 +1,7 @@
 package world
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -41,8 +42,8 @@ func TestGachaRatesAndDivine(t *testing.T) {
 			t.Fatalf("divine kind %v", m["kind"])
 		}
 	}
-	if len(p.shop.Pets) != 10 || p.shop.RD != 100000-1000 {
-		t.Fatalf("pets %d rd %d", len(p.shop.Pets), p.shop.RD)
+	if len(p.comp.Pets) != 10 || p.shop.RD != 100000-1000 {
+		t.Fatalf("pets %d rd %d", len(p.comp.Pets), p.shop.RD)
 	}
 	var sum float64
 	for _, o := range gachaOdds {
@@ -60,11 +61,11 @@ func TestGachaFreeDailyAndCost(t *testing.T) {
 		t.Fatalf("fresh: %v", v)
 	}
 	w.Handle(p, Input{T: "shop", Op: "draw", N: 1}) // free: no Red Diamonds needed
-	if g := conn.last("gacha"); g["free"] != true || g["rd"] != 0.0 || len(p.shop.Pets) != 1 {
+	if g := conn.last("gacha"); g["free"] != true || g["rd"] != 0.0 || len(p.comp.Pets) != 1 {
 		t.Fatalf("free draw: %v", g)
 	}
 	w.Handle(p, Input{T: "shop", Op: "draw", N: 1}) // second today: costs, and there is nothing
-	if conn.last("no")["why"] != errNoRD.Error() || len(p.shop.Pets) != 1 {
+	if conn.last("no")["why"] != errNoRD.Error() || len(p.comp.Pets) != 1 {
 		t.Fatalf("second draw: %v", conn.last("no"))
 	}
 	p.shop.RD = 150
@@ -109,5 +110,21 @@ func TestGachaHistoryAndLoad(t *testing.T) {
 	w.loadShop(q, []byte(`{"rd":7,"fd":3}`))
 	if q.shop.RD != 7 || q.shop.FreeDay != 3 {
 		t.Fatalf("load: %+v", q.shop)
+	}
+}
+
+func TestGachaFullCompanionListGivesWhistles(t *testing.T) {
+	w, _, p, conn := shopPlayer(t, 0.5)
+	r := w.deps.Data.Comp
+	for len(p.comp.Pets) < r.MaxPets {
+		p.comp.Pets = append(p.comp.Pets, r.New(newUID(), w.deps.Data.Pets.Kinds[0], 0, w.deps.Rand))
+	}
+	before := len(p.bag.Inv)
+	w.Handle(p, Input{T: "shop", Op: "draw", N: 1})
+	if g := conn.last("gacha"); g == nil || g["bag"] != 1.0 {
+		t.Fatalf("gacha: %v no: %v", g, conn.last("no"))
+	}
+	if len(p.comp.Pets) != r.MaxPets || len(p.bag.Inv) != before+1 || !strings.HasPrefix(p.bag.Inv[len(p.bag.Inv)-1].Base, "pet_") {
+		t.Fatalf("pets %d bag %d", len(p.comp.Pets), len(p.bag.Inv))
 	}
 }
