@@ -216,6 +216,9 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 		z.w.trackKill(o, m, share)
 	}
 	gold, drop := m.def.Rates()
+	if isDark(m.def.ID) {
+		drop *= z.w.omenMul("restless_dead", "darkDrop")
+	}
 	if looter := z.w.looter(by, share); !z.w.rewardsOff(z, looter) {
 		z.w.giveLoot(looter, m.def.Level, m.def.Elite, drop, gold)
 	}

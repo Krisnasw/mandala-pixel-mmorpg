@@ -241,6 +241,7 @@ func (w *World) mentorBuy(p *Player, id string) error {
 		w.sys(p, "", fmt.Sprintf("Bought %s for %d Mentor Points.", line.Name, line.Cost))
 	} else {
 		p.mentor.stats.Sage = true
+		w.count(p, "mentor", 1) // unlocks the Sage Mentor title (saved with the progress below)
 		w.sys(p, "", fmt.Sprintf("Title unlocked: %s. Wear it from the journal.", line.Name))
 	}
 	p.mentor.stats.Points -= line.Cost

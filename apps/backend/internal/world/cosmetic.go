@@ -332,6 +332,7 @@ func (w *World) reroll(p *Player, uid string, locks []int) error {
 	}
 	w.sendInv(p)
 	w.sendLife(p)
+	w.track(p, "reroll", 1)
 	w.save(p.char.ID, p.progress())
 	return nil
 }

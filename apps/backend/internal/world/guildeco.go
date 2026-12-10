@@ -375,7 +375,7 @@ func (w *World) expBonus(p *Player, exp int64) int64 {
 	}
 	mul += w.blessBonus(p, "exp")
 	mul += w.terrBonus(p, false)
-	return int64(float64(exp) * mul)
+	return int64(float64(exp) * mul * w.omenMul("blood_moon", "nightExp"))
 }
 
 // applyGuild adds the Weaponry, Kitchen and Fortress bonuses to freshly computed stats (the client's Qq).

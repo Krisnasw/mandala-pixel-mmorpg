@@ -125,6 +125,8 @@ func (w *World) exClaim(p *Player, uid string) error {
 	}
 	p.bag.Inv = trial.Inv
 	up := w.deps.Data.Comp.GainExp(pet, f.Pexp)
+	w.track(p, "expedition", 1)
+	w.track(p, "pet", up)
 	c.Ex = slices.Delete(c.Ex, i, i+1)
 	c.Exl = slices.Insert(c.Exl, 0, companion.Log{At: w.nowMs(), Name: pet.Name, Zone: a.Zone, Find: *f, Up: up})
 	if len(c.Exl) > exLogKeep {

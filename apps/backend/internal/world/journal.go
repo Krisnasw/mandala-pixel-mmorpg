@@ -4,14 +4,16 @@ package world
 // counters and achievements (titles), the codex, plus the omen of the day and the daily dungeon entries.
 // Rules and tables are the client's (game.json "journal", domain/journal); the client only reads the state,
 // so the counting hooks below are ours.
-// shortcut: only the mission kinds in `counted` are ever offered (pets, trials, runes, rerolls and
-// events are not built yet); gold and mentor counters stay at 0; add each with its feature.
-// shortcut: of the omens only the ones with a server-side number are applied (gathering, fishing, selling,
-// upgrades, day gold); Blood Moon, Restless Dead, Ember Sky and Wanderer's Day wait for their systems.
+// shortcut: world events (invasion, meteor shower, treasure goblin) are not built, so the "event" mission is
+// never offered; the "gold" counter (no achievement or mission reads it) stays at 0; add each with its feature.
+// shortcut: the Blood Moon's night camps do not exist (the client defines NIGHT_CAMPS but never spawns them), so
+// only its night EXP bonus is applied.
 
 import (
 	"errors"
 	"math"
+	"strconv"
+	"strings"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/journal"
@@ -32,13 +34,41 @@ var (
 // counted are the mission kinds this server counts (the others are never drawn for a player).
 var counted = map[string]bool{"kill": true, "elite": true, "boss": true, "wboss": true, "dungeon": true, "nightmare": true,
 	"armageddon": true, "quest": true, "dailyq": true, "gather": true, "energy": true, "upgrade": true, "arm": true,
-	"cook": true, "forge": true, "craft": true, "pvpwin": true, "party": true, "rift": true}
+	"cook": true, "forge": true, "craft": true, "pvpwin": true, "party": true, "rift": true,
+	"pet": true, "expedition": true, "rune": true, "reroll": true, "trial": true, "rep": true}
 
 func (w *World) jr() *journal.Rules { return w.deps.Data.Journal }
 
-// offered says which mission kinds may be drawn for p (the client's Sde, limited to what is counted).
+// offered says which mission kinds may be drawn for p: the client's Sde (level, plus the rune, pet and trial
+// flags of its context, which we fill from the player), limited to what is counted.
 func (w *World) offered(p *Player) func(journal.Kind) bool {
-	return func(k journal.Kind) bool { return counted[k.Kind] && p.char.Level >= max(1, k.Lv) }
+	has := map[string]bool{"rune": w.knowsRune(p), "pet": len(p.comp.Pets) > 0, "trial": w.trialOpen(p)}
+	return func(k journal.Kind) bool {
+		return counted[k.Kind] && p.char.Level >= max(1, k.Lv) && (k.Need == "" || has[k.Need])
+	}
+}
+
+// knowsRune is the context's rune flag: the player owns a rune (class-rune jobs always cast their own).
+func (w *World) knowsRune(p *Player) bool {
+	if !w.deps.Data.Abilities.SharedRunes(p.char.Job) {
+		return true
+	}
+	for _, lv := range p.build.Runes.Lv {
+		if lv >= 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// trialOpen is the context's trial flag: the class trial of the next stage is within level and not done.
+func (w *World) trialOpen(p *Player) bool {
+	q := w.deps.Data.Quests.Def("prog_" + p.char.Job + "_" + strconv.Itoa(p.char.Stage+1))
+	if q == nil || p.char.Level < q.Level {
+		return false
+	}
+	_, done := p.quests.Done[q.ID]
+	return !done
 }
 
 // loadJournal cleans the stored state and starts today's missions.
@@ -250,6 +280,9 @@ func (p *Player) applyJournal() {
 	if b["critDmg"] != 0 {
 		s.CritDmg = math.Round((s.CritDmg+b["critDmg"]/100)*100) / 100
 	}
+	if m := w.omenMul("wanderers_day", "move"); m != 1 { // the client moves by stats.moveMul, so the bonus is predicted
+		s.MoveMul = math.Round(s.MoveMul*m*1000) / 1000
+	}
 	if b["crit"] != 0 {
 		s.Crit = math.Min(75, math.Round((s.Crit+b["crit"])*10)/10)
 	}
@@ -380,6 +413,7 @@ func (w *World) tickJournal(now int64) {
 		w.omenDay = d
 		for _, p := range w.players {
 			w.sendOmen(p)
+			w.refreshStats(p.char.ID) // Wanderer's Day moves the stats
 		}
 	}
 }
@@ -398,6 +432,22 @@ func (w *World) omenMul(omen, fx string) float64 {
 		return w.jr().OmenFx[fx]
 	}
 	return 1
+}
+
+// darkMarks pick the undead and dark monsters Restless Dead favours out of their ids.
+// shortcut: the client names no undead or dark family (darkDrop is a bare number), so this list is ours; replace it
+// with a tag in game.json if the client ever gives one.
+var darkMarks = []string{"wraith", "specter", "grave", "crypt", "barrow", "tomb", "lich", "drowned", "hollow_knight",
+	"hollow_king", "fallen_squire", "oathless", "crownless", "oath_", "banner_", "shadow", "cultist", "demon", "gallows",
+	"sunken", "mudbound", "marsh_horror", "mire_horror", "dusk_moth", "pallid_moth", "candle_moth", "gloam"}
+
+func isDark(id string) bool {
+	for _, m := range darkMarks {
+		if strings.Contains(id, m) {
+			return true
+		}
+	}
+	return false
 }
 
 // omenQty scales a haul by an omen: the fraction is rounded up at random, so +10% is 10% more on average.

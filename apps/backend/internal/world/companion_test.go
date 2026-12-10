@@ -131,7 +131,9 @@ func TestSummonedPetAddsItsBonusToStats(t *testing.T) {
 }
 
 func TestMountSpeedMovesLikeTheClientPredicts(t *testing.T) {
-	w, _, p, conn := compPlayer(t)
+	w, clock, p, conn := compPlayer(t)
+	omenDay(t, w, clock, "fair_winds", 12) // Wanderer's Day would add its own 5%
+	w.refreshStats(p.char.ID)
 	base := p.stats.MoveMul
 	compOp(w, p, "mount", Input{Key: "plains_strider"})
 	expectRefused(t, conn, errNoMount, "a mount not owned")
@@ -187,7 +189,9 @@ func TestMountRefusals(t *testing.T) {
 }
 
 func TestFlyingMountCrossesWater(t *testing.T) {
-	w, _, p, _ := compPlayer(t)
+	w, clock, p, _ := compPlayer(t)
+	omenDay(t, w, clock, "fair_winds", 12)
+	w.refreshStats(p.char.ID)
 	base := p.stats.MoveMul
 	var found bool
 	for _, z := range w.deps.Data.Zones {

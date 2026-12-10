@@ -228,11 +228,11 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
 	w.loadLife(p, ch.Life)
-	w.loadJournal(p)
 	p.gear = loadGear(ch.Gear, w.deps.Data.Items)
 	w.loadSouls(p, ch.Souls)
 	w.loadShop(p, ch.Shop)
 	w.loadComp(p, ch.Companions)
+	w.loadJournal(p) // after the build, quests and companions: they decide which missions are offered
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.applyLook(&w.deps.Data.Life.Cosmetics)

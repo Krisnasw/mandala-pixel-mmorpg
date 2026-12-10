@@ -130,11 +130,20 @@ func (w *World) turnIn(p *Player, q *quest.Def, now int64) error {
 	rw := r.TurnIn(&p.quests, q, now)
 	p.bag.Inv = trial.Inv
 	p.char.Gold += rw.Gold
+	repBefore := 0
+	for _, v := range p.rep {
+		repBefore += v
+	}
 	r.AddRep(p.rep, rw.Rep)
+	for _, v := range p.rep {
+		repBefore -= v
+	}
+	w.track(p, "rep", -repBefore) // the "rep" mission counts reputation actually gained (the cap eats the rest)
 	for _, text := range rises {
 		w.sys(p, "", text)
 	}
 	if quest.IsTrial(q.ID) {
+		w.track(p, "trial", 1)
 		p.char.Stage = quest.Stage(p.char.Job, p.quests, len(w.deps.Data.Skills.Points))
 		w.sendBuild(p) // more skill points and tiers
 	}

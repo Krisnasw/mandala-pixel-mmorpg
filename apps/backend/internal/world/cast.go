@@ -224,6 +224,9 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 		ex, ey = v.x, v.y
 	}
 	mul := c.mul
+	if c.el == "fire" {
+		mul *= w.omenMul("ember_sky", "fire")
+	}
 	var hitIDs []int64
 	if ab.Hit != nil {
 		hitIDs = z.skillTargets(p, c, ex, ey)
@@ -283,6 +286,9 @@ func (w *World) fire(p *Player, c *pendingCast, now int64) {
 	if c.el != "" { // a rune cast trains its element
 		w.deps.Data.Abilities.GainRuneXp(&p.build, c.el, w.deps.Data.Abilities.RuneXpPerCast)
 		w.sendBuild(p)
+	}
+	if c.el != "" || ab.Kind == "fusion" { // the client's rune mission: cast or trigger a rune spell (procs come through here too)
+		w.track(p, "rune", 1)
 	}
 	if ab.Kind == "skill" {
 		w.procs(p, "skill", ab.ID, c.tid, now)

@@ -158,7 +158,8 @@ func (w *World) petExp(p *Player, exp int64) int64 {
 	}
 	r := w.deps.Data.Comp
 	exp = int64(float64(exp) * r.ExpMul(&p.comp))
-	if r.GainExp(pet, int(math.Round(float64(exp)*r.ExpShare))) > 0 {
+	if up := r.GainExp(pet, int(math.Round(float64(exp)*r.ExpShare))); up > 0 {
+		w.track(p, "pet", up) // the client's pet mission: a level-up counts
 		w.statsAgain(p)
 		w.sendComp(p)
 		w.refreshLook(p)
@@ -284,6 +285,7 @@ func (w *World) feed(p *Player, uid, food string) error {
 	t.Tier, t.Tx = r.AddTierExp(t.Tier, t.Tx, r.Fed(t, f), r.Cap(t.Kind))
 	r.FillSlots(t, w.deps.Rand)
 	c.Pets = slices.DeleteFunc(c.Pets, func(o companion.Pet) bool { return o.UID == food })
+	w.track(p, "pet", 1) // feeding counts for the pet mission
 	return nil
 }
 
