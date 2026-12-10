@@ -7,7 +7,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/repositories/postgres/game"
 )
 
-// Saved parties and runs round-trip as JSON, per kind; a second save replaces the first; delete drops it.
+// Saved parties, runs and the world event round-trip as JSON, per kind; a second save replaces the first; delete drops it.
 func TestWorldState(t *testing.T) {
 	db := freshDB(t)
 	ctx := context.Background()
@@ -16,7 +16,7 @@ func TestWorldState(t *testing.T) {
 		kind string
 		id   int64
 		data string
-	}{{"party", 1, `{"leader":7}`}, {"party", 2, `{"leader":8}`}, {"run", 1, `{"stage":2}`}} {
+	}{{"party", 1, `{"leader":7}`}, {"party", 2, `{"leader":8}`}, {"run", 1, `{"stage":2}`}, {"wevent", 1, `{"at":5}`}} {
 		if err := r.SaveState(ctx, s.kind, s.id, []byte(s.data)); err != nil {
 			t.Fatal(err)
 		}
