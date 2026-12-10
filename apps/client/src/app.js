@@ -237775,6 +237775,150 @@ ${y("gear.roll", {
             usable
         };
     }
+    function DeskCluster({ hud, game, potBadge }) {
+        /* desktop action cluster: attack bottom right, utilities above it, a fixed row of hotbar slots to its left (no dial) */
+        let pick = useF();
+        let k = deskScale(window.innerWidth, window.innerHeight);
+        let bar = game.bar();
+        let ids = [];
+        for(let i = 0; i < jp; i++){
+            ids.push(i);
+        }
+        if (bar[Qb] && n5(game, bar[Qb])) {
+            ids.push(Qb);
+        }
+        let runes = TTe(game, hud);
+        /* slots shrink on a narrow window so the row never runs into the joystick */
+        let avail = window.innerWidth - (124 + 40 + 76 + 36) * k;
+        let ds = Math.max(30, Math.min(Math.round(52 * k), Math.floor(avail / (ids.length + 2)) - Math.round(6 * k)));
+        let us = Math.round(Math.min(44 * k, ds * 0.95));
+        let box = (id, d)=>({
+                id,
+                group: "wheel",
+                x: 0,
+                y: 0,
+                d: Math.round(d)
+            });
+        let slot = (i)=>{
+            let l = bar[i];
+            return xe.default.createElement("div", {
+                key: i,
+                className: "dkslot",
+                onDragOver: (x)=>{
+                    x.preventDefault();
+                    x.dataTransfer.dropEffect = "move";
+                },
+                onDrop: (x)=>{
+                    x.preventDefault();
+                    let v = qta(x);
+                    if (v) {
+                        Vta(game, hud, i, v);
+                    }
+                    TF(null);
+                },
+                ...l ? s8(l, i) : {},
+                onDragEnd: l ? (x)=>{
+                    TF(null);
+                    if (x.dataTransfer.dropEffect === "none") {
+                        game.setBar(JV(game.bar(), i));
+                    }
+                } : undefined,
+                /* a skill picked in the skill window lands in the slot that is clicked, as on the classic bar */
+                onPointerDownCapture: pick ? (x)=>{
+                    x.preventDefault();
+                    x.stopPropagation();
+                    if (AF(hud, pick)) {
+                        game.setBar(XV(bar, i, pick));
+                    }
+                    AP.set(null);
+                } : undefined
+            }, xe.default.createElement(fre, {
+                ctl: box(`dk${i}`, ds),
+                slot: i,
+                hud,
+                game,
+                swipe: ()=>false
+            }));
+        };
+        let runeBtn = (o)=>{
+            let c = hud.cds[o.def.id];
+            let cd = !!c && performance.now() - c[0] < c[1];
+            let nr = !o.locked && !!hud.stats && hud.res < xF(o.def, hud.stats);
+            return xe.default.createElement("button", {
+                key: o.action,
+                className: `slot tslot${o.locked ? " locked" : ""}${nr ? " nores" : ""}`,
+                style: sb(box("dkr", ds * 0.8)),
+                "aria-label": `${o.def.name}${o.locked ? ` · ${o.locked}` : ""}`,
+                onClick: ()=>SP(o.action)
+            }, xe.default.createElement("span", {
+                className: "glyph"
+            }, xe.default.createElement("img", {
+                className: "skillicon",
+                src: skillIcon(o.def.id),
+                alt: "",
+                draggable: false
+            })), keyChip(o.action), cd && xe.default.createElement(PComponent, {
+                key: c[0],
+                at: c[0],
+                ms: c[1]
+            }), nr && xe.default.createElement("i", {
+                className: "tnores",
+                "aria-hidden": "true"
+            }));
+        };
+        return xe.default.createElement("div", {
+            className: "dkc",
+            role: "toolbar",
+            "aria-label": y("hotbar.label")
+        }, xe.default.createElement("div", {
+            className: "dkleft"
+        }, runes.length > 0 && xe.default.createElement("div", {
+            className: "dkrow dkrunes"
+        }, runes.map(runeBtn)), xe.default.createElement("div", {
+            className: "dkrow"
+        }, xe.default.createElement(r8, {
+            ctl: box("potion.hp", us),
+            action: "potion.hp",
+            icon: "pot",
+            label: y("touch.potion"),
+            cls: " tq",
+            badge: potBadge("hp_potion")
+        }), xe.default.createElement(r8, {
+            ctl: box("potion.mp", us),
+            action: "potion.mp",
+            icon: "drop",
+            label: y("touch.potionMp"),
+            cls: " tq",
+            badge: potBadge("mana_potion")
+        }), ids.map(slot))), xe.default.createElement("div", {
+            className: "dkright"
+        }, xe.default.createElement(r8, {
+            ctl: box("interact", us),
+            action: "interact",
+            icon: "hero",
+            label: hud.near ? hud.near.hint : y("ctl.interact"),
+            off: !hud.near
+        }), xe.default.createElement(r8, {
+            ctl: box("target", us),
+            action: "target",
+            icon: "target",
+            label: y("ctl.target")
+        }), xe.default.createElement(Ita, {
+            ctl: box("auto", us),
+            on: hud.auto.on
+        }), xe.default.createElement(r8, {
+            ctl: box("dodge", us),
+            action: "dodge",
+            icon: "burst",
+            label: y("touch.dodge")
+        }), xe.default.createElement(r8, {
+            ctl: box("attack", Math.min(76 * k, ds * 1.6)),
+            action: "attack",
+            icon: "sword",
+            label: y("ctl.attack"),
+            big: true
+        })));
+    }
     function TeComponent({ hud, game }) {
         useBe();
         let t = useTP();
@@ -237906,6 +238050,20 @@ ${y("gear.roll", {
             }
             return null;
         };
+        if (deskHud()) {
+            return xe.default.createElement(xe.default.Fragment, null, d, xe.default.createElement("div", {
+                className: "touchpad tp2"
+            }, xe.default.createElement(Dta, {
+                ctl: E("stick")
+            }), xe.default.createElement(DeskCluster, {
+                hud: hud,
+                game: game,
+                potBadge: (base)=>xe.default.createElement(xe.default.Fragment, null, G(I(base)), W(base))
+            }), xe.default.createElement(Wta, {
+                view: s,
+                free: !!hud.gshop?.free
+            })));
+        }
         return xe.default.createElement(xe.default.Fragment, null, d, xe.default.createElement("div", {
             className: `touchpad tp2${n.touchUi.left ? " lefty" : ""}`
         }, xe.default.createElement(Dta, {
@@ -249637,7 +249795,7 @@ ${y("gear.roll", {
     };
     function EAe({ hud, game, input }) {
         let n = useTP();
-        let [r, setR] = Jn.useState(()=>!deskHud());
+        let [r, setR] = Jn.useState(true);
         let [o, setO] = Jn.useState("");
         let [l, setL] = Jn.useState("zone");
         let [m, setM] = Jn.useState("all");
@@ -249648,6 +249806,35 @@ ${y("gear.roll", {
                 ])));
         let gRef = Jn.useRef(null);
         let hud_self = hud.self;
+        let dh = deskHud();
+        let [dopen, setDopen] = Jn.useState(false);
+        let [rd, setRd] = Jn.useState(d);
+        Jn.useEffect(()=>{
+            if (dopen) {
+                setRd(d);
+            }
+        }, [
+            dopen,
+            d
+        ]);
+        Jn.useEffect(()=>{
+            if (!dopen) {
+                return;
+            }
+            /* Escape closes the drawer before the game sees it */
+            let esc = (x)=>{
+                if (x.code === "Escape") {
+                    x.stopPropagation();
+                    setDopen(false);
+                    input.current?.blur();
+                }
+            };
+            document.addEventListener("keydown", esc, true);
+            return ()=>document.removeEventListener("keydown", esc, true);
+        }, [
+            dopen
+        ]);
+        let ur = dh && !dopen ? hud.chat.filter((v)=>v.id > rd && !!v.from).length : 0;
         Jn.useEffect(()=>{
             if (gRef.current) {
                 gRef.current.scrollTop = gRef.current.scrollHeight;
@@ -249688,7 +249875,7 @@ ${y("gear.roll", {
             input.current?.blur();
         };
         let w = hud.chat.filter((x)=>NAe(x, m));
-        if (n && r) {
+        if (n && r && !dh) {
             let x = hud.chat.filter((v)=>v.id > h.all && !!v.from).length;
             return Jn.default.createElement("button", {
                 className: "hud chatfab",
@@ -249700,8 +249887,23 @@ ${y("gear.roll", {
             }), x > 0 && Jn.default.createElement("b", null, x > 99 ? "99+" : x));
         }
         return Jn.default.createElement("div", {
-            className: `hud bl panel chat${n ? " touchchat" : ""}`
-        }, n && Jn.default.createElement("button", {
+            className: `hud bl panel chat${n ? " touchchat" : ""}${dh ? ` chatdrawer${dopen ? " open" : ""}` : ""}`
+        }, dh && Jn.default.createElement("button", {
+            className: "chatedge",
+            "aria-label": y(dopen ? "touch.chatClose" : "touch.chat"),
+            "aria-expanded": dopen,
+            onClick: ()=>{
+                if (dopen) {
+                    setDopen(false);
+                    input.current?.blur();
+                } else {
+                    setDopen(true);
+                }
+            }
+        }, Jn.default.createElement(Q, {
+            name: "chat",
+            size: 22
+        }), ur > 0 && Jn.default.createElement("b", null, ur > 99 ? "99+" : ur)), n && !dh && Jn.default.createElement("button", {
             className: "link chatfold",
             onClick: ()=>{
                 setR(true);
@@ -249754,7 +249956,8 @@ ${y("gear.roll", {
         }), !w.length && Jn.default.createElement("div", {
             className: "sys empty"
         }, y("chat.emptyTab"))), Jn.default.createElement("form", {
-            onSubmit: k
+            onSubmit: k,
+            onFocus: dh && !dopen ? ()=>setDopen(true) : undefined
         }, Jn.default.createElement("select", {
             "aria-label": y("chat.channel"),
             value: l,
@@ -263168,7 +263371,7 @@ ${y("gear.roll", {
                 style: {
                     width: `${f.hp / f_stats.maxHp * 100}%`
                 }
-            }), L.default.createElement("span", null, f.hp, " / ", f_stats.maxHp)), L.default.createElement("div", {
+            }), L.default.createElement("span", null, Math.floor(f.hp), " / ", f_stats.maxHp)), L.default.createElement("div", {
                 className: `vbar ${Ve[f_self.job].resource}`,
                 role: "meter",
                 "aria-label": Ve[f_self.job].resource === "rage" ? y("stat.rage") : y("stat.mana"),
@@ -263178,7 +263381,7 @@ ${y("gear.roll", {
                 style: {
                     width: `${f.res / f_stats.maxRes * 100}%`
                 }
-            }), L.default.createElement("span", null, f.res, " / ", f_stats.maxRes)), L.default.createElement("div", {
+            }), L.default.createElement("span", null, Math.floor(f.res), " / ", f_stats.maxRes)), L.default.createElement("div", {
                 className: `vbar exp${f.rx ? " hasrested" : ""}`,
                 role: "meter",
                 "aria-label": y("stat.exp"),
@@ -263222,7 +263425,7 @@ ${y("gear.roll", {
                 style: {
                     width: `${f.target.hp / f.target.mhp * 100}%`
                 }
-            }), L.default.createElement("span", null, f.target.hp, " / ", f.target.mhp)), L.default.createElement(pF, {
+            }), L.default.createElement("span", null, Math.floor(f.target.hp), " / ", f.target.mhp)), L.default.createElement(pF, {
                 mask: f.target.stm,
                 size: 18,
                 lead: f.attacking ? L.default.createElement("span", {
