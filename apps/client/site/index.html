@@ -1140,6 +1140,8 @@
   /* the compact status row under the top bar: tap it to see every buff and debuff */
   html.touch .hud.statusbar.tcompact { position: absolute; left: calc(max(6px, env(safe-area-inset-left)) / var(--ui, 1)); right: auto; bottom: auto; transform: none;
     top: calc((env(safe-area-inset-top, 0px) + 50px) / var(--ui, 1)); max-width: calc((100vw - 140px) / var(--ui, 1)); display: block; padding: 0; }
+  /* landscape (desktop) touch HUD keeps the full character panel plus the potion quickbar under it; buffs flow to the right of the quickbar, never over the panel (the top: 50px above assumes the slim portrait top bar) */
+  html.touch:not(.portrait) .hud.statusbar.tcompact { top: calc(var(--edge) + 55px); left: calc(var(--edge) + 158px); right: auto; max-width: calc(100vw - 440px); }
   html.touch .hud.statusbar.tcompact .stats-buffs { display: flex; flex-wrap: nowrap; gap: 3px; align-items: center; }
   html.touch .hud.statusbar.tcompact.open .stats-buffs { flex-wrap: wrap; max-width: calc(260px / var(--ui, 1)); padding: 4px; background: rgba(22,20,32,.88); border: 1px solid var(--line); border-radius: 3px; }
   html.touch .hud.statusbar.tcompact .stat { width: 24px; height: 24px; } html.touch .hud.statusbar.tcompact .stat img { width: 20px; height: 20px; }
@@ -2976,6 +2978,35 @@
   /* never larger than the box it sits in; 1px inset keeps painted edges off the box's border */
   img.ico-art { box-sizing: border-box; max-width: 100%; max-height: 100%; padding: 1px; object-fit: contain; image-rendering: auto; pointer-events: none; user-select: none; }
   :is(:disabled, .locked, [aria-disabled="true"]) > img.ico-art, :is(:disabled, .locked) img.ico-art { filter: grayscale(1) brightness(.75); opacity: .7; }
+  /* ===== Bag and Character sheet polish ===== */
+  .bag, .sheet { background: radial-gradient(135% 65% at 50% -6%, rgba(224,176,80,.08), transparent 55%), linear-gradient(#1c1927, #141120) !important; }
+  .bag .baghead, .bag .eqhead { color: var(--gold); font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; padding-bottom: 7px; margin-bottom: 9px; border-bottom: 1px solid rgba(224,176,80,.22); }
+  /* bag capacity: a labelled meter like the vitals bars (i is the fill, small the count) */
+  .bag .bagcap { position: relative; display: block; height: 16px; min-width: 190px; border-radius: 4px; border: 1px solid #0a0810; background: #0e0c16; box-shadow: inset 0 1px 2px #000; overflow: hidden; padding: 0; }
+  .bag .bagcap > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #6a53c8, #c9a24a) !important; box-shadow: none; }
+  .bag .bagcap > small { position: relative; display: block; text-align: center; font: 700 10.5px/16px var(--font-ui); color: #fff; text-shadow: 0 1px 1px #000; letter-spacing: .05em; }
+  .bag .chipbtn { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; background: rgba(255,255,255,.03); transition: background .12s, border-color .12s, color .12s; }
+  .bag .chipbtn:hover { background: rgba(224,176,80,.1); }
+  .bag .chipbtn.on { background: linear-gradient(#3a2e12, #241b08); border-color: var(--gold); color: #ffe3a0; box-shadow: 0 0 0 1px rgba(224,176,80,.25); }
+  /* item cells: depth, rounded, hover lift; the rarity colour stays on the inline border */
+  .bag .baggrid .cell { border-width: 2px; border-radius: 6px; background: radial-gradient(120% 120% at 50% 18%, #211d2e, #0e0c16) !important; box-shadow: 0 0 0 1px #07060d, inset 0 1px 0 rgba(255,255,255,.04); transition: transform .08s, box-shadow .12s, filter .12s; }
+  .bag .baggrid .cell:hover { transform: translateY(-2px); filter: brightness(1.12); box-shadow: 0 0 0 1px #07060d, 0 4px 12px rgba(0,0,0,.5); }
+  .bag .baggrid .cell.empty { border-style: dashed; border-color: rgba(255,255,255,.08) !important; background: #0f0d18 !important; box-shadow: none; }
+  .bag .baggrid .qty { font: 700 11px/1 var(--font-ui); text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+  .bag .eqslot .dollcell, .bag .dollcell { border-radius: 6px; background: radial-gradient(120% 120% at 50% 15%, #221d30, #100e1a) !important; box-shadow: 0 0 0 1px #07060d, inset 0 1px 0 rgba(255,255,255,.05); }
+  .bag .doll .dollhero { filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+  .bag .dollset { color: var(--gold); }
+  .sheet .sheethead { border-bottom: 1px solid rgba(224,176,80,.18); padding-bottom: 12px; margin-bottom: 4px; }
+  .sheet .sheetpower { background: linear-gradient(#3a2e12, #241b08); border: 1px solid var(--gold); border-radius: 999px; color: #ffe3a0; box-shadow: 0 0 0 1px rgba(224,176,80,.2); }
+  .sheet .statgrouphead { color: var(--gold); font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+  /* attribute rows as cards */
+  .sheet .statgrid > div { background: linear-gradient(#1d1a29, #17141f); border: 1px solid rgba(255,255,255,.05); border-radius: 5px; padding: 6px 10px !important; }
+  .sheet .statgrid b { color: #ffe3a0; }
+  /* stat-source groups (Vitals, Offence …) framed, rows hairlined */
+  .sheet .statgroup { border: 1px solid rgba(255,255,255,.05); border-radius: 6px; background: rgba(255,255,255,.015); margin-bottom: 6px; overflow: hidden; }
+  .sheet .statgroupbar, .sheet .statgrouphead { padding: 7px 10px; }
+  .sheet .srcrow { border-top: 1px dotted #2a2840; }
+  .sheet .lgear { border-radius: 6px; background: radial-gradient(120% 120% at 50% 15%, #221d30, #100e1a) !important; box-shadow: 0 0 0 1px #07060d, inset 0 1px 0 rgba(255,255,255,.05); }
 </style>
 </head>
 <body>
