@@ -13,6 +13,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/pkg/fault"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/character"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/moderation"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/world"
 )
 
@@ -36,6 +37,11 @@ type Characters interface {
 	ForPlay(ctx context.Context, accountID, id int64) (character.PlayView, error)
 }
 
+// Moderation is what the socket needs to know about an account before it plays.
+type Moderation interface {
+	Standing(ctx context.Context, accountID int64) (moderation.Standing, error)
+}
+
 // World is the realtime world the socket feeds.
 type World interface {
 	Join(c world.Conn, ch world.Character) *world.Player
@@ -51,13 +57,14 @@ type Logger interface {
 type Handler struct {
 	auth  Auth
 	chars Characters
+	mod   Moderation
 	world World
 	log   Logger
 	ctx   context.Context // the server's lifetime; sockets end with it
 }
 
-func New(ctx context.Context, a Auth, c Characters, w World, l Logger) *Handler {
-	return &Handler{auth: a, chars: c, world: w, log: l, ctx: ctx}
+func New(ctx context.Context, a Auth, c Characters, m Moderation, w World, l Logger) *Handler {
+	return &Handler{auth: a, chars: c, mod: m, world: w, log: l, ctx: ctx}
 }
 
 // Routes mounts every endpoint the client calls.

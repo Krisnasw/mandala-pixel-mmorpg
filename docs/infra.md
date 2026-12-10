@@ -21,6 +21,7 @@ go -C apps/backend build -o mythlore-server ./cmd/server   # single static binar
 | `DATABASE_URL` | `postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable` | Postgres connection URL (also read by `cmd/migrate`). |
 | `MIGRATE` | `1` | `0` skips applying migrations at start (run `cmd/migrate` from the deploy instead). |
 | `BCRYPT_COST` | `10` | bcrypt cost for new password hashes (4-14). |
+| `MYTHLORE_ADMINS` | unset | Comma-separated account names made admin each start (they can then use `/ban` and the rest in chat). Without it: `UPDATE account.accounts SET role = 'admin' WHERE lower(username) = 'name';` (roles: `player`, `mod`, `admin`; a moderator is `'mod'`). |
 | `TEST_DATABASE_URL` | unset | For `go test`: a role allowed to `CREATE DATABASE`; the repository tests make and drop a throwaway database. Skipped when unset. |
 | `PGPORT` | `5440` | `scripts/devdb.sh` only: port of the local cluster. |
 

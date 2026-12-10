@@ -27,6 +27,7 @@ type Deps struct {
 	Social    socialStore
 	Mail      mailer
 	Mentor    mentorStore
+	Mod       modStore // nil: staff commands are refused
 	Trades    trader
 	Guilds    guildStore
 	Market    marketStore
@@ -144,6 +145,7 @@ func (w *World) tick(now int64) {
 	w.tickFinder(now)
 	w.tickJournal(now)
 	w.tickDuels(now)
+	w.tickDebug(now)
 	w.tickMatches(now)
 }
 

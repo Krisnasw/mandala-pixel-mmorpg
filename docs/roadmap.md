@@ -15,7 +15,7 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 | **M7** | Companions: pets and mounts (summon, dismiss, mount, feed, rename, regrade, release, expeditions), world boss pets; the game shop and the Pet Gacha (Red Diamonds, free daily draw; drawn pets join the companion list, whistles go to the bag when it is full). Left: Red Diamond sources (the Depths crystals), Divine pet drops, faction reins and whistles, pet skills. | Done |
 | **M8** | Life and daily play. Done: home (place, pick up, rest), garden (plant, harvest), the season pass, cosmetics and dyes, blessings and auras, the journal (login streak, daily, weekly and monthly missions with chests, achievements and titles, the codex), daily dungeon entries (3 a day, a free first clear), the omen of the day, guild weekly goals and daily missions, faction shops, class mentors, AFK. Done too: the Server Event tabs, activity points and the wardrobe. Left: the prologue, mission kinds for pets, trials, runes, rifts, rerolls and events; the Blood Moon, Restless Dead, Ember Sky and Wanderer's Day omens. | In progress |
 | **M9** | Endgame: raids (groups, the weekly raid boss, Divine drops; done, see Current limits), the Endless Rift (weekly floors, soul drops), the daily rift, season ladders, guild sieges. Done: raids, the Party Finder (dungeon queue, world boss and activity listings, nearby players, merging parties), boss adds (summoning attacks) and the boss enrage timer. | Planned |
-| **M10** | Scale and operations: interest management (each player sees only what is near), parties and dungeon runs that survive a restart, moderation, announcement preferences, debug and goodbye messages. | Planned |
+| **M10** | Scale and operations: interest management (each player sees only what is near), parties and dungeon runs that survive a restart, moderation, announcement preferences, debug and goodbye messages. Done: moderation (roles, ban, mute, kick, freeze, restore, audit log), announcement preference, the staff debug overlay and the goodbye message. Left: interest management, restart-surviving parties and dungeon runs. | In progress |
 
 ## Current limits
 
@@ -35,6 +35,11 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
 - Faction shops: a lorekeeper sells the faction's wares for gold, each tier once (`quests.fs`); the tiers come from the
   client's `_q` and the shelves from `game.json` (`fshop`). Reaching a reputation tier gives the client's `REP_GIFT` items
   at turn-in (a full bag refuses the turn-in). Reputation comes only from quests.
+- Moderation (migration 0035): roles, ban, mute and freeze are flags on the account. A ban takes effect at the next login and
+  kicks the sockets now; `freeze` only blocks `eco`, `trade` and `mail` (guild deposits are not frozen); a moderator cannot act on
+  staff; `restore` works for characters deleted after this migration (the row is archived on delete). The client has no text for
+  these commands, so answers are plain English `sys` lines. Only Mythic and Divine gear drops are announced, and `annpref` is not
+  saved across logins (the client resends it). The debug overlay has no route points.
 - Mentors: bonds and Mentor Points are in the database (migration 0028). A mentor is level 100+, an apprentice 69 or
   less (graduating at 70), two apprentices per mentor, a 24 h wait after ending a bond early; +10% EXP from kills for an
   apprentice in a party with their mentor on one map. The point amounts (1 per 10th level, 5 on graduating) are the

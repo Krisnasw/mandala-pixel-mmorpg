@@ -16,6 +16,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/pvp"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/skill"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/staff"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/gamedata"
 )
 
@@ -93,6 +94,12 @@ type Player struct {
 	autoCfg       json.RawMessage   // auto-hunt settings the client last sent; nil until then
 	autoOn        bool              // the client is auto hunting (its "auto" message)
 	mentor        mentorState       // mentor bonds and points, from the last list
+	acct          int64             // the account; moderation state belongs to it
+	role          staff.Role
+	muted, frozen bool
+	dbg           bool  // staff: the monster debug overlay is on
+	dbgAt         int64 // when it was last sent
+	annHide       bool  // the client asked not to announce this player's own drops to others
 
 	pvp      pvpState         // kills, deaths and honour (saved); the rest of the PvP state lives in memory
 	pvpMode  pvp.Mode         // how this player meets others; the client resends it on every welcome
@@ -210,7 +217,8 @@ func (w *World) Join(c Conn, ch Character) *Player {
 		disc: loadDiscovered(ch), build: loadBuild(ch), cdReady: map[string]int64{}, nodeCd: map[string]int64{},
 		fx: effects{}, pvp: pvpState{Kills: ch.PvpKills, Deaths: ch.PvpDeaths, Honor: ch.Honor, HonorSpent: ch.HonorSpent,
 			Rating: cmp.Or(ch.PvpRating, startRating), DuelsWon: ch.DuelsWon, DuelsLost: ch.DuelsLost,
-			ArenaKills: ch.ArenaKills, BgWon: ch.BgWon, BgLost: ch.BgLost}, lastKill: map[int64]int64{}}
+			ArenaKills: ch.ArenaKills, BgWon: ch.BgWon, BgLost: ch.BgLost}, lastKill: map[int64]int64{},
+		acct: ch.AccountID, role: ch.Role, muted: ch.Muted, frozen: ch.Frozen}
 	p.sig = loadSigils(ch)
 	w.loadQuests(p)
 	w.loadAsc(p, ch.Asc)
@@ -301,7 +309,18 @@ func (w *World) Handle(p *Player, in Input) {
 	if w.players[p.char.ID] != p {
 		return
 	}
+	if w.modGate(p, in) {
+		return
+	}
 	switch in.T {
+	case "mod":
+		w.modOp(p, in)
+	case "annpref":
+		w.annPref(p, in)
+	case "dbg":
+		w.debugOp(p, in)
+	case "bye":
+		w.bye(p)
 	case "in":
 		w.move(p, in)
 	case "tgt":

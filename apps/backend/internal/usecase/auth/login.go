@@ -27,6 +27,9 @@ func (uc *UseCase) Login(ctx context.Context, in LoginInput) (string, error) {
 	if !uc.hasher.Compare(acc.PasswordHash, in.Password) {
 		return "", fault.ErrUnauthorized
 	}
+	if acc.Banned { // only after the password: a stranger learns nothing about the account
+		return "", fault.Invalid("This account has been banned.")
+	}
 	token, err := newToken()
 	if err != nil {
 		return "", err

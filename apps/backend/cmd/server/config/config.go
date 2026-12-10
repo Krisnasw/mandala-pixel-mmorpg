@@ -6,16 +6,18 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // DefaultDatabaseURL is the project-local cluster scripts/devdb.sh starts (trust auth, 127.0.0.1 only).
 const DefaultDatabaseURL = "postgres://mythlore@127.0.0.1:5440/mythlore?sslmode=disable"
 
 type Config struct {
-	Addr        string // ADDR, default :8081
-	DatabaseURL string // DATABASE_URL
-	BcryptCost  int    // BCRYPT_COST, default 10
-	Migrate     bool   // MIGRATE=0 skips applying migrations at start (default on)
+	Addr        string   // ADDR, default :8081
+	DatabaseURL string   // DATABASE_URL
+	BcryptCost  int      // BCRYPT_COST, default 10
+	Migrate     bool     // MIGRATE=0 skips applying migrations at start (default on)
+	Admins      []string // MYTHLORE_ADMINS: comma-separated account names made admin at start
 }
 
 func Load() (Config, error) {
@@ -23,6 +25,11 @@ func Load() (Config, error) {
 		Addr:        env("ADDR", ":8081"),
 		DatabaseURL: env("DATABASE_URL", DefaultDatabaseURL),
 		Migrate:     env("MIGRATE", "1") != "0",
+	}
+	for _, n := range strings.Split(os.Getenv("MYTHLORE_ADMINS"), ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			c.Admins = append(c.Admins, n)
+		}
 	}
 	cost, err := strconv.Atoi(env("BCRYPT_COST", "10"))
 	if err != nil {

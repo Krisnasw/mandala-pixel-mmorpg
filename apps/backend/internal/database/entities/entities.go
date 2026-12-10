@@ -16,6 +16,21 @@ type Account struct {
 	PasswordHash []byte          `db:"password_hash"`
 	Settings     json.RawMessage `db:"settings"`
 	CreatedAt    time.Time       `db:"created_at"`
+	Role         string          `db:"role"` // player, mod or admin
+	Banned       bool            `db:"banned"`
+	Muted        bool            `db:"muted"`
+	Frozen       bool            `db:"frozen"`
+}
+
+// ModLog is a row of account.mod_log: one moderation action.
+type ModLog struct {
+	ID        int64     `db:"id"`
+	ActorID   int64     `db:"actor_id"`
+	Actor     string    `db:"actor"`
+	Op        string    `db:"op"`
+	Target    string    `db:"target"`
+	Detail    string    `db:"detail"`
+	CreatedAt time.Time `db:"created_at"`
 }
 
 // Session is a row of account.sessions.
