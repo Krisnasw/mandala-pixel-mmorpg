@@ -2574,6 +2574,15 @@
   .create .statgrid div { border-bottom: 1px solid rgba(255,255,255,.05); padding: 3px 2px; }
   .create .preview { background: radial-gradient(120% 100% at 50% 0%, #1b1828, #0d0b14); box-shadow: 0 2px 8px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.03) inset; }
   .create .enter, .create button.primary { box-shadow: 0 2px 10px color-mix(in srgb, var(--gold) 35%, transparent); letter-spacing: .02em; }
+  /* the other tabs (Body / Face & hair / Outfit / Gear): frame the sections and bring their option chips,
+     swatches and preview controls to the same raised, gold-selected look as the Job tab. */
+  .create .apsection { background: linear-gradient(180deg, #16131f, #100e18); border-radius: 6px; position: relative; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .create .apsection::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: .5; }
+  .create .opt { background: linear-gradient(#201d2e, #17141f); transition: border-color .12s, background-color .12s; }
+  .create .opt:hover { border-color: var(--line-hi); }
+  .create .opt.on { background: linear-gradient(#45391f, #2e2614); border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .create .swatch.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 8px color-mix(in srgb, var(--gold) 40%, transparent); }
+  .create .secrandom { background: linear-gradient(#201d2e, #17141f); }
 
   /* ---- auto hunting panel, redesigned 2026-12-01 (q-afkui; autohunt.tsx): the state in colour, one big Start/Stop, tiles,
      potions, the Auto AFK bar and the settings folded into groups of switches. --ph is the colour of what the hunter does. ---- */
