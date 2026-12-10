@@ -33,10 +33,15 @@ func dungeonWorld(t *testing.T) (*World, *testClock, Character) {
 // clearStage kills every living monster of the run's current stage.
 func clearStage(w *World, p *Player) {
 	r := p.run
+	stage := r.stage + 1
+	var targets []*monster // picked first: the last kill spawns the next stage into the map being ranged over
 	for _, m := range r.z.monsters {
-		if m.stage == r.stage+1 && m.alive() {
-			r.z.hurtMonster(m, p, m.hp, w.nowMs())
+		if m.stage == stage && m.alive() {
+			targets = append(targets, m)
 		}
+	}
+	for _, m := range targets {
+		r.z.hurtMonster(m, p, m.hp, w.nowMs())
 	}
 }
 
