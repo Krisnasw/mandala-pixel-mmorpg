@@ -248,4 +248,9 @@ type Input struct {
 	ChN   int    `json:"-"` // "ch" when it is a number
 	Locks []int  `json:"locks"`
 	OK    bool   `json:"ok"`
+
+	// "life" se (Server Event): a is the tab; d the Privilege day, prem its Premium row; m a milestone level or "all"
+	D    int             `json:"d"`
+	Prem bool            `json:"prem"`
+	M    json.RawMessage `json:"m"`
 }
