@@ -35,6 +35,7 @@ func (w *World) worldBossDown(z *zone, m *monster, share []*Player) {
 			continue
 		}
 		p.life.RW.WB++
+		w.seasonGain(p, "wboss")
 		w.giveLoot(p, m.def.Level, true, drop, gold)
 		w.bossScrolls(p, "world", m.def.Level)
 		w.giveDrops(p, item.WorldBossArm(w.deps.Rand, m.def.Level)) // the client's B$

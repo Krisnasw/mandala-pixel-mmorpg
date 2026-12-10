@@ -67,6 +67,7 @@ type Player struct {
 	party         int64   // party id, 0 when solo
 	allyTarget    int64   // the party member an "ally" skill was aimed at
 	run           *dungeonRun
+	homeFrom      *returnPoint // where the trip into a home began
 	duel          *duelState
 	lastChallenge int64
 	trade         *trade
@@ -223,6 +224,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.sendQuests(p)
 	w.sendAsc(p)
 	w.sendLife(p)
+	w.seasonLogin(p)
 	w.sendWorldBosses(p)
 	return p
 }
@@ -261,6 +263,8 @@ func (w *World) leaveLocked(p *Player) {
 	}
 	delete(p.zone.players, p.char.ID)
 	p.zone.forget(p.char.ID)
+	w.homeClose(p)
+	w.homeEmpty(p.zone)
 	if p.bounty {
 		p.zone.sendBounty() // the bounty ends with the session
 	}

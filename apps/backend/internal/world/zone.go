@@ -29,6 +29,7 @@ type zone struct {
 
 	bountyAt int64       // next time the bounty marks are resent (their positions move)
 	run      *dungeonRun // set on a dungeon run's private copy of its zone
+	home     int64       // set on a home: its owner's character id (home.go)
 }
 
 func newZone(w *World, def *gamedata.Zone) *zone {

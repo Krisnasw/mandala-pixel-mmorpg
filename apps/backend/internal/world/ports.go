@@ -205,6 +205,12 @@ type Input struct {
 	Stats  []string `json:"stats"`  // forge: sub-stats in pick order
 	Proofs int      `json:"proofs"` // forge: proofs offered
 
+	// "life" home and season
+	TX    int `json:"tx"` // place, pickup: the tile
+	TY    int `json:"ty"`
+	Plot  int `json:"plot"`  // plant, harvest
+	Level int `json:"level"` // claim: the season level
+
 	// "mail" send (the recipient's name is "to", shared with "obj")
 	Subject string   `json:"subject"`
 	Body    string   `json:"body"`

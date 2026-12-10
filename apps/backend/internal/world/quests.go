@@ -131,6 +131,9 @@ func (w *World) turnIn(p *Player, q *quest.Def, now int64) error {
 		w.sendBuild(p) // more skill points and tiers
 	}
 	w.sys(p, "questdone", "Quest complete: "+q.Name)
+	if q.Repeat == "once" {
+		w.seasonGain(p, "quest")
+	}
 	if len(rw.Items) > 0 || rw.Gold > 0 {
 		w.sendInv(p)
 	}
