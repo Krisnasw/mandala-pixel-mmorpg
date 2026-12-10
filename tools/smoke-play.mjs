@@ -27,7 +27,7 @@ async function api(path, body, token) {
 // fieldChar makes a character that starts in Eldoria: only an account that already has one may skip the
 // prologue (the client's proSkip), so a throwaway first character comes first.
 const fieldChar = async (token, name, job) => {
-  await api("/api/characters", { name: `${name}P`, job, appearance: {} }, token);
+  await api("/api/characters", { name: `Pro${Math.floor(Math.random() * 1e9)}`, job, appearance: {} }, token);
   return (await api("/api/characters", { name, job, appearance: {}, skip: true }, token)).character;
 };
 const user = `smoke${Date.now() % 1e8}`;
@@ -87,7 +87,9 @@ try {
   await sleep(1500);
   await evaluate(`localStorage.setItem("aetherion.token", ${JSON.stringify(token)}); location.reload(); 1`);
   await sleep(3000);
-  const picked = await evaluate(`(() => { const b = document.querySelector(".charcard:not(.new)"); if (b) b.click(); return !!b; })()`);
+  // the hero's own card: the account's first character is a throwaway that sits in the prologue
+  const picked = await evaluate(`(() => { const cards = [...document.querySelectorAll(".charcard:not(.new)")];
+    const b = cards.find((c) => c.innerText.includes(${JSON.stringify(hero.name ?? "")})) ?? cards[0]; if (b) b.click(); return !!b; })()`);
   if (!picked) errors.push("no character card on the select screen");
   await sleep(5000);
 
