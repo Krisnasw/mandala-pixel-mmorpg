@@ -203,7 +203,7 @@ type Input struct {
 	// "journal" claim and chest, "life" dgclaim
 	Kind string `json:"kind"` // daily, weekly or monthly
 	I    int    `json:"i"`    // claim: which mission of the period
-	On   bool   `json:"on"`   // dgclaim: spend dungeon entries
+	On   bool   `json:"on"`   // dgclaim: spend dungeon entries; "auto": hunting started or stopped
 
 	// "inv" tinker, "life" cook and forge
 	Make   string   `json:"make"`   // workshop recipe
@@ -232,6 +232,9 @@ type Input struct {
 	El      *string  `json:"el"`    // "inv" buyrune, "rune" (null clears the slot)
 
 	Cfg json.RawMessage `json:"cfg"` // "auto" settings, kept as the client sent them
+
+	Faction string `json:"faction"` // "quest" shop: the faction whose shop the purchase is from
+	Item    string `json:"item"`    // "mentor" buy: the shop line
 
 	// "obj" teleport target, "mail" recipient
 	To string `json:"to"`

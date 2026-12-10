@@ -26,6 +26,7 @@ type Deps struct {
 	Progress  progressStore
 	Social    socialStore
 	Mail      mailer
+	Mentor    mentorStore
 	Trades    trader
 	Guilds    guildStore
 	Market    marketStore

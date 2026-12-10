@@ -50,6 +50,7 @@ type lifeState struct {
 	Act         actState    `json:"act"`  // activity points and the blessing (cosmetic.go)
 	Cos         cosState    `json:"cos"`  // dyes and boss outfit
 	Aura        string      `json:"aura"` // the glow worn
+	AFK         afkState    `json:"afk"`  // Auto AFK (afk.go)
 }
 
 const (
@@ -142,6 +143,7 @@ func (w *World) sendLife(p *Player) {
 		return
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
+	out["afk"] = p.life.AFK
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet

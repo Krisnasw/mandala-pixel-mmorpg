@@ -31,8 +31,19 @@ smoke checks passing (`tools/smoke-combat.mjs`, `tools/smoke-play.mjs`) and its 
   chance of one (tier by the boss's level, symbol, shape and skills random); world bosses and raids give none yet. The
   backend does not compute class passive skills at all, so a sigil on a passive changes nothing server-side.
 - Quest `boss` objectives only count when you land the kill. The hidden cache reward is
-  the backend's own. Faction shops are closed.
-- Game shop and Pet Gacha: draws, the free daily draw, odds (the backend's own except Divine 0.05%), history and the drawn pets are saved (column `shop`), but pets only sit in that record until companions exist, and Red Diamonds have no source yet (Depths crystals are not implemented). No real-money purchase exists.
+  the backend's own.
+- Faction shops: a lorekeeper sells the faction's wares for gold, each tier once (`quests.fs`); the tiers come from the
+  client's `_q` and the shelves from `game.json` (`fshop`). Reaching a reputation tier gives the client's `REP_GIFT` items
+  at turn-in (a full bag refuses the turn-in). Reputation comes only from quests.
+- Mentors: bonds and Mentor Points are in the database (migration 0028). A mentor is level 100+, an apprentice 69 or
+  less (graduating at 70), two apprentices per mentor, a 24 h wait after ending a bond early; +10% EXP from kills for an
+  apprentice in a party with their mentor on one map. The point amounts (1 per 10th level, 5 on graduating) are the
+  backend's own. The Sage Mentor title is recorded in `mentor_stats`, not yet among the journal's titles. A full bag refuses a purchase (no mail fallback).
+- Auto AFK: nobody hunts while you are away. The time is settled at the next login: one kill per 10 s from the zone's own
+  spawn table with the normal EXP and drops, up to 4 h per UTC day (both the backend's own), ended early by a full bag.
+  No `Stop` from the character screen (it is always `afk: null`), no "another character is away" or "too many away" refusals.
+- Prologue: the Emberwatch scripted zone is not built; new characters start in Eldoria and `pro` ops are refused.
+- Game shop and Pet Gacha: draws, the free daily draw, odds (the backend's own except Divine 0.05%) and history are saved (column `shop`); drawn pets join the companion list. Red Diamonds have no source yet (Depths crystals are not implemented). No real-money purchase exists.
 - Souls: worn souls and slot levels are saved (column `souls`); main stats and Cooldown Reduction apply, the other sub-stats (pen, effHit, tenacity, bossDmg, block, healRecv, area, acc, critRes) and the class set effects do not yet. No source drops souls yet: they come from Endless Rift floors and dismantling, which are not implemented.
 - Life (professions, cooking, workshop, forge): `prof`, `energy`, `food` and the parts below are stored (column `life`); the rest of the
   client's life object is sent as defaults and not implemented. Done in M8: dyes, boss outfit, aura glows, the Blessing of Eldoria and sub-stat reroll (`life` ops `dye`, `undye`, `buydye`, `wear`, `aura`, `buyaura`, `bless`, `reroll`); activity points (`life.act.n`) are spent but nothing earns them yet. Fishing (`life fish`) works anywhere near water in field zones and always catches the zone-tier fish (no rarer catches or fishing spots yet); dish and forge numbers come from `game.json`. Forge order

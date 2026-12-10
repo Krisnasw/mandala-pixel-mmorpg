@@ -225,6 +225,8 @@ type Data struct {
 	WorldBosses WorldBosses         `json:"worldBosses"`
 	Guild       Guild               `json:"guild"`
 	Auto        json.RawMessage     `json:"auto"` // the client's default auto-hunt settings (cleanAutoConfig of {})
+	Mentor      Mentor              `json:"mentor"`
+	FShop       FactionShops        `json:"fshop"`
 	Travel      struct {
 		Gated         []string `json:"gated"`         // ct: zones with a minimum level
 		InteractRange float64  `json:"interactRange"` // sw
