@@ -2901,6 +2901,76 @@
     .cs-top { padding-right: 270px; min-height: 28px; } .cs-logo { font-size: 14px; } .cs-list { padding: 6px; max-height: calc(100vh - 44px); } .cs-list h2, .cs-slots { display: none; } .cs-rows { grid-auto-flow: row; gap: 4px; }
     .cs-row { min-height: 52px; grid-template-columns: 44px 1fr auto; } .cs-row canvas.sprite { width: 44px; height: 44px; } .cs-row.empty { grid-template-columns: 44px 1fr; } .cs-stage { gap: 2px; } .cs-plate { padding: 4px 18px; } .cs-plate h2 { font-size: 17px; }
     .cs-enter { min-width: 220px; padding: 10px 28px; font-size: 17px; } .cs-hint { display: none; } .cs-foot { grid-auto-flow: column; justify-content: center; align-items: start; gap: 12px; } }
+
+  /* ===== Settings, matching the sign-in card: gold frame, crimson tabs, roomy rows, toggles instead of checkboxes ===== */
+  .modal.settings { --set-gold: #e0b050; --set-line: rgba(224,176,80,.18); gap: 0; padding: 0 !important; border: 2px solid #b8862c; border-radius: 4px;
+    background: linear-gradient(#1c2136, #11131e); box-shadow: 0 0 0 2px #2a1606, inset 0 0 0 3px #11131e, inset 0 0 0 4px rgba(224,176,80,.3), 0 18px 50px rgba(0,0,0,.7); }
+  .modal.settings > .sheethead { position: static; margin: 0; padding: 14px 18px; background: linear-gradient(#26304e, #1a2138); border-bottom: 2px solid #b8862c; border-radius: 2px 2px 0 0; }
+  .modal.settings > .sheethead h2 { font-size: 18px; letter-spacing: .16em; text-transform: uppercase; color: #ffe9b0; text-shadow: 0 2px 0 #2a1606; }
+  .modal.settings > .sheethead .panelx { text-decoration: none; padding: 5px 12px; border: 1px solid #5a4a2a; border-radius: 3px; background: #11131e; color: #c9b48a; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  .modal.settings > .sheethead .panelx:hover { border-color: var(--set-gold); color: #ffe9b0; }
+  /* tabs: one row that scrolls sideways instead of wrapping */
+  .modal.settings > .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; margin: 0; padding: 0 10px; border-bottom: 1px solid var(--set-line); background: #151a2c; }
+  .modal.settings > .tabs::-webkit-scrollbar { display: none; }
+  .modal.settings > .tabs > button { flex: none; padding: 11px 14px 9px; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: #9a93ad;
+    font-size: 12px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; border-bottom: 3px solid transparent !important; }
+  .modal.settings > .tabs > button:hover { color: #e8ddc0; }
+  .modal.settings > .tabs > button[aria-selected="true"] { color: #ffe9b0; border-bottom-color: var(--set-gold) !important; background: linear-gradient(transparent 40%, rgba(154,42,42,.35)) !important; }
+  .modal.settings > [role=tabpanel] { margin: 0; padding: 10px 18px 6px; display: grid; gap: 2px; align-content: start; }
+  .modal.settings > p.sub { margin: 0; padding: 9px 18px 12px; border-top: 1px solid var(--set-line); font-size: 11px; color: #8a849c; }
+  /* rows: label left, control right, a hint under the label */
+  .settings .srow { grid-template-columns: minmax(0, 1fr) minmax(150px, 250px) 44px; gap: 12px; min-height: 42px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.05); color: #e4dccb; font-size: 13px; }
+  .settings label.srow, .settings .srow > span { text-transform: none; letter-spacing: .01em; color: #e4dccb; font-size: 13px; }
+  .settings .srow > input[type=checkbox] { grid-column: 2 / -1; justify-self: end; }
+  .settings .srow > :is(select, button):last-child { grid-column: 2 / -1; }
+  .settings .srow b { color: #ffe3a0; font-size: 12px; }
+  .settings [role=tabpanel] > .sub, .settings .touchsettings > .sub { margin: -2px 0 6px; font-size: 11.5px; line-height: 1.5; color: #8a849c; }
+  .settings h3, .settings .keygroup h3 { margin: 14px 0 4px; padding-bottom: 5px; border-bottom: 1px solid var(--set-line); color: var(--set-gold); font: 600 12px var(--font-title); letter-spacing: .16em; text-transform: uppercase; }
+  .settings [role=tabpanel] > h3:first-child, .settings .touchsettings > h3:first-child { margin-top: 4px; }
+  .settings .touchsettings { gap: 2px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 0; }
+  .settings .switches { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 18px; margin: 4px 0 8px; }
+  .settings label.switch { min-height: 34px; gap: 10px; color: #e4dccb; }
+  /* toggles */
+  .settings input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 36px; height: 20px; margin: 0; border: 1px solid #4a4560; border-radius: 2px;
+    background: #0b0d16; box-shadow: inset 0 2px 0 rgba(0,0,0,.5); cursor: pointer; transition: background .12s, border-color .12s; }
+  .settings input[type=checkbox]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: #6a6480; box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); transition: transform .12s, background .12s; }
+  .settings input[type=checkbox]:checked { background: #5a3e10; border-color: var(--set-gold); }
+  .settings input[type=checkbox]:checked::before { transform: translateX(16px); background: #ffd27a; }
+  /* selects and sliders */
+  .settings select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 34px; padding: 6px 30px 6px 10px; border: 1px solid #3a3550; border-radius: 3px; color: #e4dccb; font: inherit; font-size: 13px;
+    background: #0b0d16 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23e0b050' d='M0 0h10v2H8v2H6v2H4V4H2V2H0z'/%3E%3C/svg%3E") no-repeat right 10px center / 10px 6px; box-shadow: inset 0 2px 0 rgba(0,0,0,.45); cursor: pointer; image-rendering: pixelated; }
+  .settings select:hover { border-color: #6a5a3a; } .settings select:focus-visible { outline: 2px solid var(--set-gold); outline-offset: 1px; border-color: var(--set-gold); }
+  .settings select option { background: #151a2c; color: #e4dccb; }
+  .settings input[type=range] { accent-color: var(--set-gold); }
+  .settings input:focus-visible, .settings button:focus-visible { outline-color: var(--set-gold); }
+  /* buttons: plates, gold for the main action */
+  .settings [role=tabpanel] button:not(.keycap):not(.link) { min-height: 32px; padding: 6px 14px; border: 1px solid #3a3550; border-radius: 3px; background: #1e2540; color: #e4dccb; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 1px 0 #05060a; }
+  .settings [role=tabpanel] button:not(.keycap):not(.link):hover { border-color: var(--set-gold); background: #262f52; }
+  .settings [role=tabpanel] button.primary { border-color: #6a3c0c !important; color: #2a1606 !important; font-weight: 700; background: linear-gradient(#ffe39a 0 2px, #f0c060 2px, #c8892a) !important; }
+  .settings button.link { color: #c9b48a; }
+  /* key bindings: fixed columns so every key lines up, the clear (×) column is always there */
+  .settings .keyrow { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); color: #e4dccb; }
+  .settings .keyslot { display: grid; grid-template-columns: 92px 18px; align-items: center; gap: 2px; }
+  .settings .keyslot > .link { padding: 0; color: #8a849c; text-decoration: none; } .settings .keyslot > .link:hover { color: #ff9a8a; }
+  .settings .keycap { min-width: 0; width: 92px; min-height: 30px; padding: 4px 6px; border: 1px solid #4a4560 !important; border-radius: 3px !important; background: linear-gradient(#2a2f48, #1a1e30) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 0 #05060a !important; color: #ffe9b0 !important; font-size: 12px; }
+  .settings .keycap:hover { border-color: var(--set-gold) !important; }
+  .settings .keycap.listening { border-color: var(--set-gold) !important; background: #4a3612 !important; }
+  .settings .keycap.clash { border-color: #e04a3a !important; color: #ffb0a0 !important; }
+  /* the menu (sign-in, character select) opens Settings as a fixed-size dialog: tabs down the side, only the content scrolls */
+  @media (min-width: 760px) and (min-height: 480px) {
+    .modal.settings:not(.win > *) { display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+      width: min(880px, calc(100% - 32px)) !important; height: min(640px, calc(100% - 32px)); max-height: none; overflow: hidden; }
+    .modal.settings:not(.win > *) > .sheethead { grid-column: 1 / -1; }
+    .modal.settings:not(.win > *) > .tabs { grid-row: 2 / 4; flex-direction: column; overflow: auto; padding: 10px 0; border-bottom: 0; border-right: 1px solid var(--set-line); }
+    .modal.settings:not(.win > *) > .tabs > button { text-align: left; padding: 11px 18px; border-bottom: 0 !important; border-left: 3px solid transparent !important; }
+    .modal.settings:not(.win > *) > .tabs > button[aria-selected="true"] { border-left-color: var(--set-gold) !important; background: linear-gradient(90deg, rgba(154,42,42,.55), rgba(154,42,42,.1)) !important; }
+    .modal.settings:not(.win > *) > [role=tabpanel] { overflow: auto; padding: 14px 22px 10px; scrollbar-width: thin; scrollbar-color: #4a4560 transparent; }
+    .modal.settings:not(.win > *) > p.sub { grid-column: 2; padding-inline: 22px; }
+  }
+  @media (max-width: 520px) { .settings .srow { grid-template-columns: 1fr 44px; } .settings .srow > select { grid-column: 1 / -1; } .settings .keyslot { grid-template-columns: 72px 16px; } .settings .keycap { width: 72px; } }
+  @media (max-height: 479px) { .modal.settings > .sheethead { padding: 7px 14px; } .modal.settings > .sheethead h2 { font-size: 15px; } .modal.settings > .tabs > button { padding: 8px 12px 6px; } .modal.settings > [role=tabpanel] { padding: 6px 14px; } }
+  html.hc .modal.settings { background: #05060a !important; }
 </style>
 </head>
 <body>
