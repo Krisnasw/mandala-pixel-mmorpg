@@ -35,6 +35,7 @@ type monster struct {
 	stage            int           // a dungeon run's stage + 1; 0 elsewhere
 	swings           int           // attacks made: steps through a boss's pattern
 	world            bool          // a world boss
+	event            bool          // a world event mob (wevent.go): no respawn, gone after its corpse fades
 	owner            int64         // a boss add: the boss that called it (0 for everyone else)
 	fightAt          int64         // when this fight began (first chase tick); 0 while not fighting
 	enraged          bool          // the boss's enrage timer ran out (boss.go)
@@ -86,6 +87,9 @@ func (z *zone) tickMonster(m *monster, now int64, dt float64) {
 			z.flee(m, f.src, dt)
 			return
 		}
+	}
+	if m.event && z.tickEventMob(m, now, dt) {
+		return
 	}
 	switch m.state {
 	case dead:

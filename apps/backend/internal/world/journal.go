@@ -4,8 +4,7 @@ package world
 // counters and achievements (titles), the codex, plus the omen of the day and the daily dungeon entries.
 // Rules and tables are the client's (game.json "journal", domain/journal); the client only reads the state,
 // so the counting hooks below are ours.
-// shortcut: world events (invasion, meteor shower, treasure goblin) are not built, so the "event" mission is
-// never offered; the "gold" counter (no achievement or mission reads it) stays at 0; add each with its feature.
+// shortcut: the "gold" counter (no achievement or mission reads it) stays at 0; add it with its feature.
 // shortcut: the Blood Moon's night camps do not exist (the client defines NIGHT_CAMPS but never spawns them), so
 // only its night EXP bonus is applied.
 
@@ -35,7 +34,7 @@ var (
 var counted = map[string]bool{"kill": true, "elite": true, "boss": true, "wboss": true, "dungeon": true, "nightmare": true,
 	"armageddon": true, "quest": true, "dailyq": true, "gather": true, "energy": true, "upgrade": true, "arm": true,
 	"cook": true, "forge": true, "craft": true, "pvpwin": true, "party": true, "rift": true,
-	"pet": true, "expedition": true, "rune": true, "reroll": true, "trial": true, "rep": true}
+	"pet": true, "expedition": true, "rune": true, "reroll": true, "trial": true, "rep": true, "event": true}
 
 func (w *World) jr() *journal.Rules { return w.deps.Data.Journal }
 

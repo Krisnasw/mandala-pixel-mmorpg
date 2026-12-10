@@ -178,6 +178,7 @@ func (z *zone) attack(p *Player, now int64, dt float64) {
 }
 
 func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
+	z.w.eventHit(m, by, dmg)
 	m.hp -= dmg
 	m.hpDirty = true
 	if m.world {
@@ -229,6 +230,7 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 	if m.world {
 		z.w.worldBossDown(z, m, share)
 	}
+	z.w.eventKill(m)
 }
 
 func (z *zone) hurtPlayer(p *Player, dmg int, now int64) { z.hurtPlayerBy(p, dmg, now, nil) }

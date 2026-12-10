@@ -263,6 +263,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.refreshMentor(p.char.ID)
 	w.afkSettle(p)
 	w.sendWorldBosses(p)
+	w.sendWorldEvent(p)
 	w.sendTerritory(p)
 	if w.siege != nil {
 		w.send(p.conn, w.siegeMsg())

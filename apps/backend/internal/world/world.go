@@ -91,6 +91,9 @@ type World struct {
 	claims     map[int64]*claim // by character id
 	sales      []sale           // oldest first
 
+	wev        *worldEvent           // the clock-driven world event in progress or just ended (wevent.go)
+	wevAt      int64                 // when the next one may start
+	wevOff     bool                  // the ops switch: no new events
 	siege      *siegeRun             // the guild siege in progress (siege.go)
 	terr       map[string]*territory // Depths map -> the guild holding it
 	ladderAt   int64                 // when the season was last checked for payment
@@ -163,6 +166,7 @@ func (w *World) tick(now int64) {
 	w.tickDebug(now)
 	w.tickMatches(now)
 	w.tickSiege(now)
+	w.tickWorldEvent(now)
 	w.tickLadder(now)
 	w.syncState(now, false)
 }

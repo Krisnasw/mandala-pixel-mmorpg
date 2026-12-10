@@ -127,6 +127,7 @@ type Monster struct {
 	RespawnMs  int      `json:"respawnMs"`
 	Pattern    []Attack `json:"pattern"`
 	Boss       *Boss    `json:"boss"`
+	Flee       bool     `json:"flee"` // the treasure goblin runs from players (world events)
 
 	// Drop and gold multipliers of a Depths monster (the client's DEPTH_MONSTER); 0 means 1.
 	DropMul, GoldMul float64 `json:"-"`
