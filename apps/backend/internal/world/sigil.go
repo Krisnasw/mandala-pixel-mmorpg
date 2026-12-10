@@ -161,6 +161,7 @@ func (w *World) craftSigil(p *Player, sym, shape, tier int) error {
 		return item.ErrBagFull
 	}
 	p.bag = trial
+	w.apGain(p, "craft", apPoints["craft"])
 	w.send(p.conn, map[string]any{"t": "loot", "gold": 0, "items": added})
 	w.save(p.char.ID, p.progress())
 	return nil

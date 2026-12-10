@@ -42,15 +42,19 @@ type lifeState struct {
 	J  journal.State `json:"journal"` // missions, counters, achievements, login streak, codex (journal.go)
 	GP gpState       `json:"gp"`      // Guild Points (guildeco.go)
 
-	Home        homeState   `json:"home"`   // furniture, garden, rest (home.go)
-	Season      seasonState `json:"season"` // the season pass (season.go)
-	SeasonLogin int64       `json:"sld"`    // day of the last season login credit
-	Auras       []string    `json:"auras"`  // glows owned (bought, or from the season pass)
-	Titles      []string    `json:"titles"`
-	Act         actState    `json:"act"`  // activity points and the blessing (cosmetic.go)
-	Cos         cosState    `json:"cos"`  // dyes and boss outfit
-	Aura        string      `json:"aura"` // the glow worn
-	AFK         afkState    `json:"afk"`  // Auto AFK (afk.go)
+	Home        homeState         `json:"home"`   // furniture, garden, rest (home.go)
+	Season      seasonState       `json:"season"` // the season pass (season.go)
+	SeasonLogin int64             `json:"sld"`    // day of the last season login credit
+	Auras       []string          `json:"auras"`  // glows owned (bought, or from the season pass)
+	Titles      []string          `json:"titles"`
+	Act         actState          `json:"act"`   // activity points and the blessing (cosmetic.go)
+	Cos         cosState          `json:"cos"`   // dyes and boss outfit
+	Aura        string            `json:"aura"`  // the glow worn
+	AFK         afkState          `json:"afk"`   // Auto AFK (afk.go)
+	SE          seState           `json:"se"`    // Server Event tabs (serverevent.go)
+	Looks       []string          `json:"looks"` // armour and helmets worn once: the wardrobe (serverevent.go)
+	Tmog        map[string]string `json:"tmog"`  // look worn per slot over the real gear
+	TmogOrig    map[string][2]int `json:"tmogo"` // the creation look of a slot while a wardrobe look hides it
 }
 
 const (
@@ -116,6 +120,7 @@ func (w *World) loadLife(p *Player, raw []byte) {
 	p.life = l
 	w.seasonSync(p)
 	p.loadCosmetics(&rules.Cosmetics)
+	w.loadSE(p)
 	p.refreshFood(rules, now)
 }
 
@@ -146,6 +151,7 @@ func (w *World) sendLife(p *Player) {
 	out["afk"] = p.life.AFK
 	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	out["act"], out["cos"], out["aura"] = p.life.Act, p.life.Cos, p.life.Aura
+	out["se"], out["looks"], out["tmog"] = p.life.SE, p.life.Looks, p.life.Tmog
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (rift record) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 		w.rwFill(p, rw)
@@ -220,6 +226,8 @@ func (w *World) lifeOp(p *Player, in Input) {
 		err = w.cosOp(p, in)
 	case "dgclaim":
 		w.dgClaim(p, in.On)
+	case "se", "look":
+		err = w.seOp(p, in)
 	default:
 		err = errNotUsable
 	}

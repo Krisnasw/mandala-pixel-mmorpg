@@ -36,6 +36,7 @@ type Def struct {
 		Rar int    `json:"rar"`
 		Set string `json:"set"`
 	} `json:"unique"`
+	Look map[string]int `json:"look"` // armor or helmet: the appearance indexes it shows (armor|helmet, color)
 }
 
 // usableBy mirrors the client's vp.

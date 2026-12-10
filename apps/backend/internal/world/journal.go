@@ -270,6 +270,7 @@ func (w *World) track(p *Player, kind string, n int) {
 		return
 	}
 	r := w.jr()
+	w.apTrack(p, kind, n)
 	w.journalRoll(p)
 	if r.Progress(&p.life.J, kind, n) {
 		p.jrDirty = true
@@ -457,6 +458,7 @@ func (w *World) dungeonEntry(r *dungeonRun, p *Player) {
 		w.sys(p, "", "No dungeon entries left today: this run gives no EXP, gold or loot.")
 	default:
 		rw.DG++
+		w.apGain(p, "dungeon", apPoints["dungeon"])
 	}
 	w.sendLife(p)
 }

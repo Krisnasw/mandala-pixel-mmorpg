@@ -97,6 +97,9 @@ func (w *World) inventoryOp(p *Player, in Input) {
 	case "equip":
 		if err = r.Equip(&p.bag, in.UID, p.char.Job, p.char.Level, w.deps.Data.JobName); err == nil {
 			statsChanged = true
+			if w.noteLooks(p) {
+				w.sendLife(p)
+			}
 		}
 	case "unequip":
 		if err = r.Unequip(&p.bag, in.Slot); err == nil {
@@ -191,6 +194,9 @@ func (w *World) usePotion(p *Player, uid string) error {
 	}
 	if d := w.deps.Data.Items.Def(it.Base); d != nil && (d.Kind == "pet" || d.Kind == "mount") {
 		return w.useCompanion(p, it, d)
+	}
+	if it.Base == blessScroll {
+		return w.readBlessScroll(p, uid)
 	}
 	if it.Base == w.deps.Data.Guild.Banner.Item {
 		return w.raiseBanner(p, uid)

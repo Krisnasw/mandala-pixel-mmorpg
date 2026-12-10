@@ -223,6 +223,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.applyLook(&w.deps.Data.Life.Cosmetics)
+	p.applyTmog(w.deps.Data.Items)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
 	p.recalcStats(w.deps.Data)
 	w.players[ch.ID] = p
@@ -239,6 +240,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.sendAsc(p)
 	w.sendLife(p)
 	w.seasonLogin(p)
+	w.apLogin(p)
 	w.sendJournalAll(p)
 	w.refreshMentor(p.char.ID)
 	w.afkSettle(p)
