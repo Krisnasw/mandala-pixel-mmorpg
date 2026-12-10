@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
@@ -19,7 +20,7 @@ type profLv struct {
 // lifeState is the part of the client's life object the server owns: profession levels, today's energy and
 // the dishes being eaten. The rest of the object (home, season, cosmetics...) is sent from the client's
 // defaults until its milestone exists.
-// shortcut: only prof, energy and food are saved; the other life sub-objects are rebuilt empty on every join.
+// shortcut: prof, energy, food, rw, gp, home and season are saved; the other life sub-objects are rebuilt empty on every join.
 type lifeState struct {
 	Prof   map[string]profLv `json:"prof"`
 	Energy struct {
@@ -34,6 +35,12 @@ type lifeState struct {
 		SD  int64 `json:"sd"`  // day the daily upgrade stones were taken
 	} `json:"rw"`
 	GP gpState `json:"gp"` // Guild Points (guildeco.go)
+
+	Home        homeState   `json:"home"`   // furniture, garden, rest (home.go)
+	Season      seasonState `json:"season"` // the season pass (season.go)
+	SeasonLogin int64       `json:"sld"`    // day of the last season login credit
+	Auras       []string    `json:"auras"`  // weapon glows owned; the season pass hands out some
+	Titles      []string    `json:"titles"`
 }
 
 const (
@@ -88,7 +95,16 @@ func (w *World) loadLife(p *Player, raw []byte) {
 	if l.GP.B == nil {
 		l.GP.B = map[string]int{}
 	}
+	w.cleanHome(&l.Home)
+	l.Auras, l.Titles = slices.DeleteFunc(slices.Clone(l.Auras), func(s string) bool { return s == "" }), slices.Clone(l.Titles)
+	if l.Auras == nil {
+		l.Auras = []string{}
+	}
+	if l.Titles == nil {
+		l.Titles = []string{}
+	}
 	p.life = l
+	w.seasonSync(p)
 	p.refreshFood(rules, now)
 }
 
@@ -116,6 +132,7 @@ func (w *World) sendLife(p *Player) {
 		return
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
+	out["home"], out["season"], out["auras"], out["titles"] = p.life.Home, p.life.Season, p.life.Auras, p.life.Titles
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 	}
@@ -167,6 +184,24 @@ func (w *World) lifeOp(p *Player, in Input) {
 		err = w.forge(p, in)
 	case "fish":
 		err = w.fish(p)
+	case "home":
+		err = w.homeEnter(p, in.Name)
+	case "leave":
+		err = w.homeLeave(p)
+	case "place":
+		err = w.homePlace(p, in)
+	case "pickup":
+		err = w.homePickup(p, in)
+	case "rest":
+		err = w.homeRest(p)
+	case "plant":
+		err = w.homePlant(p, in)
+	case "harvest":
+		err = w.homeHarvest(p, in)
+	case "buy":
+		err = w.homeBuy(p, in.Base)
+	case "claim":
+		err = w.seasonClaim(p, in.Level)
 	default:
 		err = errNotUsable
 	}

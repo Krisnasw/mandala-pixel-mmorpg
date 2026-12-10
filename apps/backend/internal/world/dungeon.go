@@ -308,6 +308,8 @@ func (w *World) dungeonKill(r *dungeonRun) {
 		boss := w.deps.Data.Monsters[r.def.Boss]
 		for _, p := range r.z.players {
 			w.questClear(p, r.def.ID)
+			w.seasonGain(p, "dungeon")
+			w.seasonGain(p, "boss")
 			if boss != nil { // the boss drops one item for every player
 				gold, drop := boss.Rates()
 				lv := boss.Level + w.deps.Data.Dungeons.Difficulty[r.diff].Level

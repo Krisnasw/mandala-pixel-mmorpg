@@ -88,6 +88,8 @@ type Rules struct {
 	Forge   []Step              `json:"forge"`   // $b
 	Foods   map[string]Food     `json:"foods"`   // Kh
 	Proof   string              `json:"proof"`   // Ap: the item offered to the forge
+	Home    HomeRules           `json:"home"`
+	Season  SeasonRules         `json:"season"`
 
 	profOf, tierOf map[string]string
 	tiers          map[string]int

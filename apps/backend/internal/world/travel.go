@@ -48,7 +48,7 @@ func (w *World) entryPoint(ch Character) (*zone, float64, float64) {
 			}
 		}
 	}
-	if ch.HasPos && ch.Zone != arenaZone && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
+	if ch.HasPos && ch.Zone != arenaZone && ch.Zone != homeMap && w.deps.Data.CanEnter(ch.Zone, ch.Level) == "" {
 		if z := w.zone(ch.Zone); z != nil && !z.def.Blocked(ch.X, ch.Y) {
 			return z, ch.X, ch.Y
 		}
@@ -81,6 +81,7 @@ func (w *World) transferTo(p *Player, z *zone, x, y float64) {
 	p.depthTo, p.tagUntil = nil, 0
 	p.zone = z
 	z.players[p.char.ID] = p
+	w.homeMoved(p, old, z)
 	p.x, p.y, p.moved = x, y, true
 	p.seen = map[int64]bool{}
 	p.attacking, p.target = false, 0
@@ -106,6 +107,8 @@ func (w *World) checkPortal(p *Player) {
 	if w.deps.Data.Zones[pt.To] == nil {
 		if pt.To == "@exit" && p.run != nil {
 			w.leaveRun(p)
+		} else if pt.To == "@exit" && p.zone.home != 0 {
+			w.homeExit(p)
 		} else if pt.To == "@exit" && p.arena && p.match == nil {
 			w.outOfArena(p)
 		}
