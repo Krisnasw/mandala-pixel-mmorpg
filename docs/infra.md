@@ -48,6 +48,8 @@ Request routing:
 2. WebSocket upgrade on `/ws` → upstream upgrade with `Origin` set to the upstream origin and extensions stripped;
    after `101`, both sockets are piped raw. Any other upgrade path is rejected.
 3. Everything else → static file from `apps/client/site/` (`/` → `index.html`), `cache-control: no-cache`, except URLs with a `?v=` hash (audio), which are `public, max-age=31536000, immutable`.
+   Text files (`.html`, `.js`, `.json`, `.webmanifest`, `.css`) are gzipped when the browser accepts it
+   (`vary: accept-encoding`); the gzipped body is cached in memory per file until its mtime changes.
    Paths escaping `site/` return 403; missing files 404.
 
 ## Tools (`tools/`, need chromium for the browser ones)
@@ -86,5 +88,6 @@ binary plus a Postgres database (`DATABASE_URL`). `site/robots.txt` disallows al
 ## Caching
 
 - The dev server sends `no-cache` for every file except `?v=`-hashed URLs, which the browser keeps.
+- Production hosting should compress text files too (gzip or brotli): `app.js` is ~4 MB raw, ~1.3 MB gzipped.
 - In production the service worker caches `/ref/*` art per build; audio files carry a `v` hash in
   `audio/manifest.json` for cache busting.
