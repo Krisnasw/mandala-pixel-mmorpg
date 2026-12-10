@@ -42,6 +42,9 @@ type Player struct {
 	ack   int64
 	moved bool
 
+	moveAt     int64 // last time the move budget was updated (ms)
+	moveBudget int64 // accrued real time (ms) a step may spend; one step costs movement.TickMs
+
 	hp, res    float64
 	deadUntil  int64 // ms timestamp of the auto-revive; 0 while alive
 	target     int64
@@ -460,10 +463,35 @@ func (w *World) move(p *Player, in Input) {
 	if p.fx.stunned() {
 		return
 	}
+	if !w.earnedStep(p) { // one step per client tick of real time, so a flood of "in" messages can't speedhack
+		return
+	}
 	// The client predicts with stats.moveMul × its status moveMul (its h3 call): match it.
 	if x, y := movement.Step(w.moveBlocker(p), p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul*p.fx.moveMul()); x != p.x || y != p.y {
 		p.x, p.y, p.moved = x, y, true
 	}
+}
+
+// moveBurstMs is the most real time a player may bank for moving, so brief client or network jitter never
+// drops a legitimate step while a sustained flood still cannot move faster than the client's tick rate.
+const moveBurstMs = 3 * movement.TickMs
+
+// earnedStep reports whether the player has banked enough real time for one movement step and, if so, spends
+// it. A step costs one client tick; time accrues since the last step up to moveBurstMs. The world broadcasts
+// the real position, so a client whose extra steps are dropped is reconciled on the next snapshot.
+func (w *World) earnedStep(p *Player) bool {
+	now := w.nowMs()
+	if p.moveAt != 0 {
+		p.moveBudget = min(p.moveBudget+now-p.moveAt, moveBurstMs)
+	} else {
+		p.moveBudget = moveBurstMs // first step after joining or standing still
+	}
+	p.moveAt = now
+	if p.moveBudget < movement.TickMs {
+		return false
+	}
+	p.moveBudget -= movement.TickMs
+	return true
 }
 
 // chatText trims a chat line to the limit.

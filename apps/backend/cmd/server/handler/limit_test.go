@@ -86,3 +86,27 @@ func TestOriginOK(t *testing.T) {
 		}
 	}
 }
+
+func TestBucketDropsFlood(t *testing.T) {
+	now := time.Unix(100, 0)
+	var b bucket
+	allowed := 0
+	for i := 0; i < msgBurst*2; i++ {
+		if b.allow(now) {
+			allowed++
+		}
+	}
+	if allowed != msgBurst {
+		t.Fatalf("burst allowed %d, want %d", allowed, msgBurst)
+	}
+	now = now.Add(time.Second) // a second of real time refills msgRate tokens
+	allowed = 0
+	for i := 0; i < msgRate*2; i++ {
+		if b.allow(now) {
+			allowed++
+		}
+	}
+	if allowed != msgRate {
+		t.Fatalf("after 1s allowed %d, want %d", allowed, msgRate)
+	}
+}

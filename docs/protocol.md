@@ -32,6 +32,8 @@ Auth is `Authorization: Bearer <token>`; `401` makes the client sign out. Errors
 |-----|--------|---------|
 | `join` | `token, characterId, v` | First message. Invalid → `kick`. |
 | `in` | `s, x, y, r` | One 50 ms movement tick: `x`,`y` ∈ {-1,0,1}, `r: 1` = run speed, `s` = sequence (acked in `snap.a`). Moving cancels an attack. |
+
+The server applies at most one step per 50 ms of real time per player (a small burst absorbs jitter), so flooding `in` cannot move faster than the tick rate. Every connection is also capped at ~50 messages/second (bursting to 100); messages over that are dropped before the world processes them. Dropped moves are reconciled by the next `snap`.
 | `tgt` | `id` | Select a target (0 clears and stops attacking). |
 | `act` | `k: 0` | Basic attack. With no live target the server picks the nearest monster within `range + 70`; the player walks into range and keeps swinging until the target dies. |
 | `respawn` | | Revive at the zone spawn while dead. |

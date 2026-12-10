@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,7 +21,31 @@ const (
 	writeTimeout = 5 * time.Second
 	sendQueue    = 512
 	kickGrace    = 200 * time.Millisecond // lets the kick frame reach the client before the close
+
+	msgRate  = 50  // sustained client messages per second: a playing client sends ~20 moves/s plus actions
+	msgBurst = 100 // short bursts (opening panels, rapid skills) stay under this
 )
+
+// bucket is a per-connection token bucket. It drops messages arriving faster than a real client sends, so a
+// flood (move spam to speedhack, market scraping, chat spam) never reaches the single-writer world.
+type bucket struct {
+	tokens float64
+	last   time.Time
+}
+
+func (b *bucket) allow(now time.Time) bool {
+	if b.last.IsZero() {
+		b.tokens = msgBurst
+	} else {
+		b.tokens = math.Min(b.tokens+now.Sub(b.last).Seconds()*msgRate, msgBurst)
+	}
+	b.last = now
+	if b.tokens < 1 {
+		return false
+	}
+	b.tokens--
+	return true
+}
 
 // wsConn adapts a websocket to world.Conn: sends go through a buffered queue drained by one writer, so
 // the world never blocks on a slow client.
@@ -90,6 +115,7 @@ func (h *Handler) socket(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	var player *world.Player
+	var lim bucket
 	defer func() {
 		if player != nil {
 			h.world.Leave(player)
@@ -105,6 +131,9 @@ func (h *Handler) socket(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			_ = c.CloseNow()
 			return
+		}
+		if !lim.allow(time.Now()) {
+			continue // over the rate: drop before the world lock; the client reconciles from the next snapshot
 		}
 		if player == nil {
 			player = h.join(ctx, conn, data)
