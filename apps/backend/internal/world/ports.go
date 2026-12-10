@@ -102,6 +102,7 @@ type Character struct {
 	ArenaKills          int64
 	BgWon, BgLost       int64
 	Sigils              []byte // JSON [6]*item.Item: worn sigils by shape
+	Companions          []byte // JSON companion.State: pets, mounts, expeditions
 }
 
 // UnmarshalJSON reads "id" as an entity id or a string key, and "slot" as an equipment slot name or a
@@ -204,6 +205,10 @@ type Input struct {
 	Ilvl   int      `json:"ilvl"`   // forge: gear level
 	Stats  []string `json:"stats"`  // forge: sub-stats in pick order
 	Proofs int      `json:"proofs"` // forge: proofs offered
+
+	// "comp" exsend: the map and trip length in hours
+	Zone string `json:"zone"`
+	H    int    `json:"h"`
 
 	// "mail" send (the recipient's name is "to", shared with "obj")
 	Subject string   `json:"subject"`

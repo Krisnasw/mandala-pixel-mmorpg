@@ -188,6 +188,9 @@ func (w *World) usePotion(p *Player, uid string) error {
 	if _, _, dish := w.deps.Data.Life.Dish(it.Base); dish {
 		return w.eat(p, uid)
 	}
+	if d := w.deps.Data.Items.Def(it.Base); d != nil && (d.Kind == "pet" || d.Kind == "mount") {
+		return w.useCompanion(p, it, d)
+	}
 	if it.Base == w.deps.Data.Guild.Banner.Item {
 		return w.raiseBanner(p, uid)
 	}

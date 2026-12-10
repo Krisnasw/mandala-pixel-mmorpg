@@ -33,7 +33,10 @@ type lifeState struct {
 		Pot int   `json:"pot"` // potion upgrade level
 		SD  int64 `json:"sd"`  // day the daily upgrade stones were taken
 	} `json:"rw"`
-	GP gpState `json:"gp"` // Guild Points (guildeco.go)
+	GP  gpState `json:"gp"` // Guild Points (guildeco.go)
+	Act struct {
+		N int `json:"n"` // activity points: spent on a pet's grade reroll
+	} `json:"act"`
 }
 
 const (
@@ -116,6 +119,9 @@ func (w *World) sendLife(p *Player) {
 		return
 	}
 	out["prof"], out["energy"], out["food"], out["gp"] = p.life.Prof, p.life.Energy, p.life.Food, p.life.GP
+	if act, ok := out["act"].(map[string]any); ok {
+		act["n"] = p.life.Act.N
+	}
 	if rw, ok := out["rw"].(map[string]any); ok { // the rest of rw (dungeon entries, firsts) is not server-owned yet
 		rw["day"], rw["wb"], rw["pot"] = p.life.RW.Day, p.life.RW.WB, p.life.RW.Pot
 	}

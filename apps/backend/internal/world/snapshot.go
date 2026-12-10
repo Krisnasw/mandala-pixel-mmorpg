@@ -1,6 +1,7 @@
 package world
 
 import (
+	"maps"
 	"math"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
@@ -17,14 +18,16 @@ func (w *World) welcome(p *Player) map[string]any {
 		"stats": p.stats, "res": p.res, "exp": c.Exp, "next": w.deps.Data.ExpToNext(c.Level), "gold": c.Gold,
 		"build": p.build, "arena": p.arena,
 		"inv": p.bag.Inv, "eq": p.bag.Eq, "disc": p.disc,
-		"auto": w.autoCfg(p), "bank": p.bank.view(), "gear": p.gearView(),
+		"auto": w.autoCfg(p), "bank": p.bank.view(), "gear": p.gearView(), "comp": p.comp.View(),
 	}
 }
 
 func (p *Player) remote() map[string]any {
-	return map[string]any{"id": p.char.ID, "name": p.char.Name, "job": p.char.Job, "level": p.char.Level,
+	out := map[string]any{"id": p.char.ID, "name": p.char.Name, "job": p.char.Job, "level": p.char.Level,
 		"stage": p.char.Stage, "ap": rawJSON(p.char.Appearance), "x": p.x, "y": p.y, "d": p.dir,
 		"hp": math.Ceil(p.hp), "mhp": p.stats.MaxHP, "st": p.fx.bits()}
+	maps.Copy(out, p.look())
+	return out
 }
 
 func (m *monster) remote() map[string]any {

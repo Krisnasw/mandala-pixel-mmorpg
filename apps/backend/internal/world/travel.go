@@ -85,6 +85,7 @@ func (w *World) transferTo(p *Player, z *zone, x, y float64) {
 	p.seen = map[int64]bool{}
 	p.attacking, p.target = false, 0
 	p.onPortal = z.def.PortalAt(x, y) != nil // arriving on a portal must not bounce straight back
+	w.compEnters(p, z)
 	w.send(p.conn, w.welcome(p))
 	w.sendBountyTo(p)
 	w.save(p.char.ID, p.progress())

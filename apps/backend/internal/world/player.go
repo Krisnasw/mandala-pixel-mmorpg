@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/database/entities"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/companion"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/movement"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
@@ -80,6 +81,7 @@ type Player struct {
 	life          lifeState
 	gear          gearState // armaments (and later sigils, souls)
 	souls         soulState
+	comp          companion.State   // pets, mounts, expeditions
 	buffs         []profession.Buff // stat effects of the dishes being eaten
 	ult           float64           // ultimate gauge, 0..UltMax; not saved
 	disc          []string          // attuned waypoints
@@ -118,7 +120,7 @@ func (p *Player) progress() entities.CharacterProgress {
 		Zone: p.zone.def.ID, PosX: p.x, PosY: p.y, Inventory: inv, Equipment: eq, Discovered: disc, Build: build,
 		Quests: quests, Rep: rep, Stage: int16(p.char.Stage), Asc: asc, Life: life, Gear: gear, Souls: souls,
 		PvpKills: p.pvp.Kills, PvpDeaths: p.pvp.Deaths, Honor: p.pvp.Honor, HonorSpent: p.pvp.HonorSpent,
-		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost, ArenaKills: p.pvp.ArenaKills, BgWon: p.pvp.BgWon, BgLost: p.pvp.BgLost, Sigils: p.sigilsJSON()}
+		PvpRating: int32(p.pvp.Rating), DuelsWon: p.pvp.DuelsWon, DuelsLost: p.pvp.DuelsLost, ArenaKills: p.pvp.ArenaKills, BgWon: p.pvp.BgWon, BgLost: p.pvp.BgLost, Sigils: p.sigilsJSON(), Companions: p.compJSON()}
 }
 
 // weapon is the weapon index whose class stat row applies: the equipped weapon's, else the choice stored
@@ -151,6 +153,7 @@ func (p *Player) recalcStats(d *gamedata.Data) {
 	p.applyGearSets(d)
 	p.applySigilSets()
 	p.applySouls(d)
+	p.applyComp(d)
 	p.applyAsc(d)
 	p.applyFood() // after the path bonus: dishes add flat amounts on top
 	p.applyGuild(d)
@@ -206,6 +209,7 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.loadLife(p, ch.Life)
 	p.gear = loadGear(ch.Gear, w.deps.Data.Items)
 	w.loadSouls(p, ch.Souls)
+	w.loadComp(p, ch.Companions)
 	p.onPortal = z.def.PortalAt(x, y) != nil
 	_ = json.Unmarshal(ch.Appearance, &p.ap)
 	p.hp, p.res = math.Inf(1), math.Inf(1) // recalcStats clamps to the maxima: join at full
@@ -285,6 +289,9 @@ func (w *World) Handle(p *Player, in Input) {
 	case "act":
 		if in.K == 0 && p.alive() {
 			p.zone.startAttack(p, w.nowMs())
+			if p.attacking {
+				w.afoot(p)
+			}
 		}
 	case "auto":
 		if autoCfgValid(in.Cfg) {
@@ -336,6 +343,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.ascOp(p, in)
 	case "life":
 		w.lifeOp(p, in)
+	case "comp":
+		w.compOp(p, in)
 	case "aura":
 		w.setAura(p, in.Key)
 	case "pvp":
@@ -368,7 +377,7 @@ func (w *World) move(p *Player, in Input) {
 		return
 	}
 	// The client predicts with stats.moveMul × its status moveMul (its h3 call): match it.
-	if x, y := movement.Step(p.zone.blocker(), p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul*p.fx.moveMul()); x != p.x || y != p.y {
+	if x, y := movement.Step(w.moveBlocker(p), p.x, p.y, dx, dy, in.R == 1, p.stats.MoveMul*p.fx.moveMul()); x != p.x || y != p.y {
 		p.x, p.y, p.moved = x, y, true
 	}
 }

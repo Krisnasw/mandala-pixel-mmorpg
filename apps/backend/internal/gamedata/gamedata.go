@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/companion"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/item"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/profession"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/domain/quest"
@@ -210,6 +211,7 @@ type Data struct {
 	Skills      *skill.Rules           `json:"skills"`
 	Abilities   *skill.AbilityRules    `json:"abilities"`
 	Souls       *item.SoulRules        `json:"souls"`
+	Comp        *companion.Rules       `json:"comp"` // pets and mounts
 	Life        *profession.Rules      `json:"life"` // professions, cooking, workshop, forge
 	Quests      *quest.Rules           `json:"quests"`
 	Objects     map[string][]Object    `json:"objects"` // per zone: NPCs and interactables (the client's vr)
@@ -275,6 +277,12 @@ func Load(raw []byte) (*Data, error) {
 		return nil, fmt.Errorf("game data: no abilities")
 	}
 	if err := d.Abilities.Init(); err != nil {
+		return nil, err
+	}
+	if d.Comp == nil {
+		return nil, fmt.Errorf("game data: no companion rules")
+	}
+	if err := d.Comp.Init(); err != nil {
 		return nil, err
 	}
 	if d.Life == nil {
@@ -472,6 +480,20 @@ func (z *Zone) Blocked(x, y float64) bool {
 	for ty := floorDiv(y - 10); ty <= floorDiv(y+10-0.01); ty++ {
 		for tx := floorDiv(x - 10); tx <= floorDiv(x+10-0.01); tx++ {
 			if z.blocked[z.TileAt(tx, ty)] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// BlockedFly is Blocked for a flying mount (the client's A2 with its fly flag): water and trees (tiles 2 and 3)
+// do not stop it, except in the map's two outermost tile rows and columns.
+func (z *Zone) BlockedFly(x, y float64) bool {
+	for ty := floorDiv(y - 10); ty <= floorDiv(y+10-0.01); ty++ {
+		for tx := floorDiv(x - 10); tx <= floorDiv(x+10-0.01); tx++ {
+			t := z.TileAt(tx, ty)
+			if z.blocked[t] && !((t == 2 || t == 3) && tx > 1 && ty > 1 && tx < z.W-2 && ty < z.H-2) {
 				return true
 			}
 		}
