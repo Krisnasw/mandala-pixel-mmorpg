@@ -49,6 +49,7 @@ func pvpPair(t *testing.T) (*World, *fakeProgress, *Player, *Player, *fakeConn, 
 
 // swing has a attack b until b is dead or n ticks pass.
 func swing(w *World, a, b *Player, n int) {
+	a.seen[b.char.ID] = true
 	w.Handle(a, Input{T: "tgt", ID: b.char.ID})
 	w.Handle(a, Input{T: "act", K: 0})
 	for i := range n {
@@ -181,6 +182,7 @@ func TestPvpDamageIsScaled(t *testing.T) {
 // blockedWhy has a try to attack b and returns the refusal ("" when the swing started).
 func blockedWhy(w *World, a, b *Player, ca *fakeConn) string {
 	ca.msgs = nil
+	a.seen[b.char.ID] = true // the client was sent this nearby player (interest management)
 	w.Handle(a, Input{T: "tgt", ID: b.char.ID})
 	w.Handle(a, Input{T: "act", K: 0})
 	if no := ca.last("no"); no != nil {

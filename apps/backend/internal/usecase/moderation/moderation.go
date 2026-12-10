@@ -43,6 +43,14 @@ func (uc *UseCase) WorldEventsOn(ctx context.Context) (bool, error) {
 	return v != "off", err
 }
 
+// Flag records a cheat signal the server detected (actor "system"), for staff to read with /audit. It never
+// bans or acts: a human decides. reason is a short English note; detail may name the character involved.
+func (uc *UseCase) Flag(ctx context.Context, name, reason string) error {
+	return uc.store.Transact(ctx, func(ctx context.Context, tx Repos) error {
+		return tx.AddModLog(ctx, entities.ModLog{Actor: "system", Op: "flag", Target: name, Detail: reason, CreatedAt: uc.now()})
+	})
+}
+
 type Store interface {
 	Transact(ctx context.Context, fn func(ctx context.Context, tx Repos) error) error
 	Repositories() Repos

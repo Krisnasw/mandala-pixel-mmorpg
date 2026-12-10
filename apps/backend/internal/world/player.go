@@ -2,6 +2,7 @@ package world
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"math"
 	"slices"
@@ -44,6 +45,10 @@ type Player struct {
 
 	moveAt     int64 // last time the move budget was updated (ms)
 	moveBudget int64 // accrued real time (ms) a step may spend; one step costs movement.TickMs
+
+	suspAt int64 // start of the current cheat-signal window (ms)
+	susp   int   // impossible-client signals counted in this window
+	flagAt int64 // last time this player was flagged for staff; throttles repeats
 
 	hp, res    float64
 	deadUntil  int64 // ms timestamp of the auto-revive; 0 while alive
@@ -348,9 +353,15 @@ func (w *World) Handle(p *Player, in Input) {
 	case "in":
 		w.move(p, in)
 	case "tgt":
-		p.target = in.ID
 		if in.ID == 0 {
-			p.attacking = false
+			p.target, p.attacking = 0, false
+		} else if p.seen[in.ID] || in.ID == p.char.ID {
+			p.target = in.ID
+		} else {
+			// The client is only ever sent entities near it (interest management); targeting one it was
+			// never told about means a modified client reading state it should not have. Ignore it and flag.
+			p.target = 0
+			w.flagCheat(p, "targeted an entity it was never sent (possible maphack/bot)")
 		}
 	case "act":
 		if in.K == 0 && p.alive() {
@@ -492,6 +503,40 @@ func (w *World) earnedStep(p *Player) bool {
 	}
 	p.moveBudget -= movement.TickMs
 	return true
+}
+
+// Cheat-signal thresholds. A rare timing race (a target leaving view in the same tick the client clicks it)
+// must not trip a flag, but a maphack or bot that systematically acts on entities it was never sent will.
+// shortcut: in memory, reset on restart and not tuned against real traffic; move to config once we have data.
+const (
+	suspWindowMs   = 60_000     // signals are counted over this rolling window
+	suspThreshold  = 10         // this many in one window flags the player
+	flagCooldownMs = 5 * 60_000 // at most one flag per player per this long
+)
+
+// flagCheat counts an impossible-client signal and, when a player trips the threshold, records one flag for
+// staff to review (never an auto-ban: lag and bugs can look odd, so a human decides). Called under w.mu.
+func (w *World) flagCheat(p *Player, reason string) {
+	now := w.nowMs()
+	if now-p.suspAt > suspWindowMs {
+		p.suspAt, p.susp = now, 0
+	}
+	p.susp++
+	if p.susp < suspThreshold || now-p.flagAt < flagCooldownMs || w.deps.Mod == nil {
+		return
+	}
+	p.flagAt = now
+	w.deps.Log.Printf("cheat flag: %s (account %d): %s", p.char.Name, p.acct, reason)
+	name, acct, why := p.char.Name, p.acct, reason
+	w.saves.Add(1)
+	go func() { // the DB write stays off the world lock, like modOp
+		defer w.saves.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), saveTimout)
+		defer cancel()
+		if err := w.deps.Mod.Flag(ctx, name, why); err != nil {
+			w.storeFailed(acct, "flag", err)
+		}
+	}()
 }
 
 // chatText trims a chat line to the limit.

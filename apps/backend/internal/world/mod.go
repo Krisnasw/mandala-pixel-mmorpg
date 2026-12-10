@@ -34,6 +34,7 @@ var frozenOps = map[string]bool{"eco": true, "trade": true, "mail": true}
 // modStore is the moderation usecase.
 type modStore interface {
 	Run(ctx context.Context, actor int64, op, arg string) (moderation.Outcome, error)
+	Flag(ctx context.Context, name, reason string) error
 }
 
 // modGate refuses a message a muted or frozen account may not send; true means it was handled.

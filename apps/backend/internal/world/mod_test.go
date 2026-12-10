@@ -18,6 +18,7 @@ type fakeMod struct {
 	out   moderation.Outcome
 	err   error
 	calls []string
+	flags []string
 }
 
 func (f *fakeMod) Run(_ context.Context, actor int64, op, arg string) (moderation.Outcome, error) {
@@ -25,6 +26,13 @@ func (f *fakeMod) Run(_ context.Context, actor int64, op, arg string) (moderatio
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, op+" "+arg)
 	return f.out, f.err
+}
+
+func (f *fakeMod) Flag(_ context.Context, name, reason string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.flags = append(f.flags, name+": "+reason)
+	return nil
 }
 
 func flag(v bool) *bool { return &v }
