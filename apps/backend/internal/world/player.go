@@ -58,6 +58,8 @@ type Player struct {
 	build         skill.Build
 	cdReady       map[string]int64 // skill cooldown ends (ms)
 	nodeCd        map[string]int64 // gathered node regrowth ends (ms)
+	petAt         int64            // the summoned pet may cast its skill again at this time (ms)
+	crystalSent   bool             // the client holds a crystal regrowth list
 	fishReadyAt   int64            // next cast allowed (ms), the client's FISH_COOLDOWN_MS; in memory only
 	gcdUntil      int64
 	cast          *pendingCast

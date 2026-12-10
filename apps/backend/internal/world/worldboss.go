@@ -40,6 +40,7 @@ func (w *World) worldBossDown(z *zone, m *monster, share []*Player) {
 		w.cosDrop(p, m.def.ID)
 		w.giveDrops(p, item.WorldBossArm(w.deps.Rand, m.def.Level)) // the client's B$
 		w.giveDrops(p, w.wbPets(m.def.Level))
+		w.giveDrops(p, w.reins(w.deps.Data.Comp.WorldMount(w.deps.Rand, m.def.Level)))
 		w.sendLife(p)
 	}
 	w.sendWorldBosses(nil)

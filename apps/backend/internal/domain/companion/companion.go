@@ -78,9 +78,35 @@ type Rules struct {
 	WbReach      int                  `json:"wbReach"`
 	WbRar        []int                `json:"wbRar"` // item rarity of a pet whistle by tier
 	SlotStats    []string             `json:"slotStats"`
-	ExpNext      []int                `json:"expNext"` // petExpToNext by level
+	ExpNext      []int                `json:"expNext"`      // petExpToNext by level
+	Skills       map[string]*Skill    `json:"skills"`       // PET_SKILLS by pet kind
+	Order        []string             `json:"order"`        // the pet kinds in the client's order: a skill event carries the index
+	GroundMounts []string             `json:"groundMounts"` // GROUND_MOUNTS: reins a dungeon boss may carry
+	GroundDrop   float64              `json:"groundDrop"`   // GROUND_MOUNT_DROP
+	FlyDrops     []FlyDrop            `json:"flyDrops"`     // FLYING_MOUNT_DROPS
 
 	name *regexp.Regexp
+}
+
+// Skill is one pet skill (a PET_SKILLS entry): what it does, how often, and when it is worth casting.
+type Skill struct {
+	Name   string  `json:"name"`
+	Kind   string  `json:"kind"` // strike, area, chain, aura, pull, heal, partyheal, shield, revive
+	CdMs   int64   `json:"cdMs"`
+	Mul    float64 `json:"mul"`    // share of the owner's attack (or health, for heal and shield) before the pet's power
+	Magic  bool    `json:"magic"`  // uses the magic attack
+	Status string  `json:"status"` // put on what it hits
+	Radius float64 `json:"radius"`
+	Below  float64 `json:"below"`  // heal and shield only fire under this share of health
+	Always bool    `json:"always"` // fires whatever the health
+}
+
+// FlyDrop is a flying mount's reins: from world bosses of Level and up (chance World) and the raid (chance Raid).
+type FlyDrop struct {
+	Base  string  `json:"base"`
+	Level int     `json:"level"`
+	World float64 `json:"world"`
+	Raid  float64 `json:"raid"`
 }
 
 // Init checks the tables and compiles the name rule.
@@ -463,4 +489,30 @@ func WhistleBase(r *Rules, kind string, tier int) string {
 		return fmt.Sprintf("pet_%s_t%d", kind, tier)
 	}
 	return "pet_" + kind
+}
+
+// Power is how strong a pet's skill is (petSkillPower, M5): +1% a level, scaled by tier.
+func (r *Rules) Power(p *Pet) float64 {
+	return math.Round((1+0.01*float64(p.Level-1))*r.TierMuls[r.clampTier(p.Tier)]*1000) / 1000
+}
+
+// KindIndex is the pet kind's place in the client's PETS table, the id a skill event carries (-1 if unknown).
+func (r *Rules) KindIndex(kind string) int { return slices.Index(r.Order, kind) }
+
+// WorldMount is the reins a world boss of level lv drops for one player, if any: one roll per flier whose level it reaches.
+func (r *Rules) WorldMount(rng Rand, lv int) string {
+	for _, f := range r.FlyDrops {
+		if lv >= f.Level && rng.Float64() < f.World {
+			return f.Base
+		}
+	}
+	return ""
+}
+
+// GroundMount is the reins a dungeon boss may carry: GROUND_MOUNT_DROP, a random ground mount.
+func (r *Rules) GroundMount(rng Rand) string {
+	if len(r.GroundMounts) == 0 || rng.Float64() >= r.GroundDrop {
+		return ""
+	}
+	return r.GroundMounts[int(math.Floor(rng.Float64()*float64(len(r.GroundMounts))))]
 }

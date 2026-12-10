@@ -124,6 +124,7 @@ func (z *zone) tickPlayer(p *Player, now int64, dt float64) {
 		z.attack(p, now, dt)
 	}
 	z.w.tickAura(p, now)
+	z.w.tickPet(p, now)
 	z.w.tickPlayerEffects(p, now, dt)
 	z.w.tickCast(p, now)
 	p.regen(now, dt)
@@ -232,6 +233,9 @@ func (z *zone) hurtPlayerBy(p *Player, dmg int, now int64, by *Player) {
 	}
 	if by != nil && z.w.dueling(by, p, now) {
 		z.w.duelLost(p, by)
+		return
+	}
+	if by == nil && z.w.petRevive(p, now) {
 		return
 	}
 	p.hp, p.deadUntil, p.attacking, p.cast, p.fx, p.shield = 0, now+autoReviveMs, false, nil, effects{}, 0

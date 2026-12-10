@@ -25,6 +25,8 @@ func (w *World) gather(p *Player, id string) error {
 	d := w.deps.Data
 	o := d.ObjectByID(p.zone.def.ID, id)
 	switch {
+	case o != nil && o.Kind == "crystal":
+		return w.gatherCrystal(p, id)
 	case o == nil || o.Kind != "node" || o.Res == "":
 		return errNothingThere
 	case !w.nearNPC(p, id):

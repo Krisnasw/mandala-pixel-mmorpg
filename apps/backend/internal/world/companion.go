@@ -19,7 +19,8 @@ import (
 // game.characters.companions and saved in the same write as the bag, so a whistle is never both an item and a pet.
 // A summoned pet adds its bonus to the stats (the client's SW) and a ridden mount multiplies movement; a pet
 // also gets part of its owner's kill EXP. Others see both through the player's add entry.
-// shortcut: pets cast no skills (PET_SKILLS), and their EXP bar only refreshes on a level-up or the next op.
+// Their skills are cast by petskill.go. Reins drop from dungeon bosses (ground) and world bosses (fliers).
+// shortcut: a pet's EXP bar only refreshes on a level-up or the next op.
 
 var (
 	errNoPet      = errors.New("No such pet")
@@ -35,6 +36,12 @@ var (
 	errFeedOut    = errors.New("The summoned pet cannot be eaten")
 	errFeedMax    = errors.New("This pet is at its highest tier")
 )
+
+// shopCompanions is what Eldoria's quartermaster sells for gold, once each (SHOP_COMPANIONS and SHOP_ONCE): the
+// item and the journal.s.b entry that records the purchase.
+var shopCompanions = map[string]string{"pet_moss_sprout": "pet", "mount_plains_strider": "mount"}
+
+var errBoughtOnce = errors.New("You have already bought that")
 
 func (w *World) loadComp(p *Player, raw []byte) {
 	var s companion.State
@@ -306,6 +313,15 @@ func (w *World) useCompanion(p *Player, it item.Item, d *item.Def) error {
 	}
 	w.sendComp(p)
 	return nil
+}
+
+// reins is the item a mount drop rolled ("" for none): reins a player already owns still drop, as in the client.
+// shortcut: the raid drops of the fliers and of the Divine pets are not given, the server has no raid.
+func (w *World) reins(base string) []item.Item {
+	if base == "" {
+		return nil
+	}
+	return []item.Item{{Base: base, Ilvl: 1, Aff: []item.Affix{}, Qty: 1}}
 }
 
 // wbPets is the pet whistle a world boss of level lv drops for one player, if any (rollWorldBossPet): the
