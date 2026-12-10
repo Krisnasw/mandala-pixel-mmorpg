@@ -229207,9 +229207,7 @@ void main() { vec4 c = texture(t, uv); o = vec4(srgb(clamp(m * lin(c.rgb), 0.0, 
         }
         return null;
     }
-    var paintedItems = new Set("plate_helm plate_cuirass leather_jerkin oak_staff iron_sword hp_potion".split(" ")); // ids with a painted PNG under /ref/items/
     function itemIcon(e, a) {
-        if (paintedItems.has(e)) return `/ref/items/${e}.png?v=1`;
         let t = map_46.has(e) ? null : raa(e);
         if (t) {
             let w = Math.max(0, Math.min(10, Math.floor((a ?? 0) * 2) / 2));
