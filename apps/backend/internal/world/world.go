@@ -32,6 +32,8 @@ type Deps struct {
 	Market    marketStore
 	Bank      bankStore
 	GuildBank guildBanker
+	Season    seasonStore // ladder scores and territories; nil keeps them off
+	SeasonPay seasonPayer
 	Now       func() time.Time
 	Rand      Rand
 	Log       Logger
@@ -76,6 +78,11 @@ type World struct {
 	auctionSeq int64
 	claims     map[int64]*claim // by character id
 	sales      []sale           // oldest first
+
+	siege      *siegeRun             // the guild siege in progress (siege.go)
+	terr       map[string]*territory // Depths map -> the guild holding it
+	ladderAt   int64                 // when the season was last checked for payment
+	ladderPaid string                // the season whose rewards this run already sent
 }
 
 func New(d Deps) *World {
@@ -84,7 +91,7 @@ func New(d Deps) *World {
 		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
 		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{},
 		runOfParty: map[int64]int64{}, ready: map[int64]*readyCheck{}, duelInvites: map[int64]duelInvite{},
-		queue: map[int64]*qEntry{}, proposed: map[int64]*proposal{}, matches: map[int64]*match{}}
+		queue: map[int64]*qEntry{}, proposed: map[int64]*proposal{}, matches: map[int64]*match{}, terr: map[string]*territory{}}
 	w.zone(StartZone) // warm the start zone so its monsters already roam when the first player arrives
 	return w
 }
@@ -138,6 +145,8 @@ func (w *World) tick(now int64) {
 	w.tickJournal(now)
 	w.tickDuels(now)
 	w.tickMatches(now)
+	w.tickSiege(now)
+	w.tickLadder(now)
 }
 
 func (w *World) saveAll() {

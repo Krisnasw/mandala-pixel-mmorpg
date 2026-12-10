@@ -32,7 +32,7 @@ func (w *World) rankOp(p *Player, in Input) {
 		w.rankCard(p, in.ID)
 	case "gcard":
 		if g := w.guilds[in.ID]; g != nil {
-			w.send(p.conn, map[string]any{"t": "rankguild", "held": 0, "badges": []any{}, "g": map[string]any{
+			w.send(p.conn, map[string]any{"t": "rankguild", "held": w.heldBy(g.ID), "badges": []any{}, "g": map[string]any{
 				"id": g.ID, "name": g.Name, "tag": g.Tag, "emblem": g.Emblem, "desc": g.Desc, "recruit": g.Recruit,
 				"minLevel": g.MinLevel, "level": g.Level, "members": len(g.members), "capacity": w.guildCap(g), "gpWeek": 0}})
 		}

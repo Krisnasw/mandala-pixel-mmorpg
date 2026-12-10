@@ -168,6 +168,8 @@ type Input struct {
 
 	NPC string `json:"npc"` // "quest" talk
 
+	Ladder string `json:"ladder"` // "season" view: the ladder
+
 	// "use" (skills)
 	A    string  `json:"a"`
 	TID  int64   `json:"tid"`

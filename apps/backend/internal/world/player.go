@@ -243,6 +243,10 @@ func (w *World) Join(c Conn, ch Character) *Player {
 	w.refreshMentor(p.char.ID)
 	w.afkSettle(p)
 	w.sendWorldBosses(p)
+	w.sendTerritory(p)
+	if w.siege != nil {
+		w.send(p.conn, w.siegeMsg())
+	}
 	return p
 }
 
@@ -379,6 +383,8 @@ func (w *World) Handle(p *Player, in Input) {
 		w.pvpOp(p, in)
 	case "rank":
 		w.rankOp(p, in)
+	case "season":
+		w.seasonOp(p, in)
 	case "depth":
 		w.depthOp(p, in)
 	case "use":

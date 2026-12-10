@@ -16,6 +16,7 @@ import (
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mail"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/market"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/mentor"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/season"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/trade"
 )
 
@@ -87,4 +88,13 @@ func Mentor(db *sqldb.DB) (*mentor.UseCase, error) {
 		return nil, err
 	}
 	return mentor.New(p, time.Now), nil
+}
+
+// Season builds the season usecase (a finished season's ladder rewards, mailed once).
+func Season(db *sqldb.DB) (*season.UseCase, error) {
+	p, err := persistence.NewProvider(db, func(tx *sqldb.DB) season.Repos { return gamerepo.New(tx) })
+	if err != nil {
+		return nil, err
+	}
+	return season.New(p, time.Now), nil
 }
