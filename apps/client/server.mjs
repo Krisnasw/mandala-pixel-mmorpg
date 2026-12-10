@@ -7,7 +7,7 @@ import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants as zlib, gzipSync } from "node:zlib";
 
 const ROOT = fileURLToPath(new URL("./site", import.meta.url)); // independent of the cwd
 const PORT = Number(process.env.PORT || 8080);
@@ -20,9 +20,14 @@ const TYPES = {
   ".json": "application/json", ".webmanifest": "application/manifest+json",
   ".png": "image/png", ".ico": "image/x-icon", ".webp": "image/webp", ".ogg": "audio/ogg", ".wav": "audio/wav", ".css": "text/css",
 };
-// text files go out gzipped (app.js: 4 MB -> 1.3 MB); images and audio are already compressed
-const GZIP = new Set([".html", ".js", ".json", ".webmanifest", ".css"]);
-const gzCache = new Map(); // file -> { mtime, body }: compress once per change, not per request
+// text files go out brotli or gzip (app.js: 4 MB -> 1.15 / 1.34 MB); images and audio are already compressed
+const COMPRESS = new Set([".html", ".js", ".json", ".webmanifest", ".css"]);
+// brotli quality 9: ~0.3 s for app.js; 11 is ~10% smaller but takes ~6 s, which would stall the first load after each change
+const ENCODERS = {
+  br: (d) => brotliCompressSync(d, { params: { [zlib.BROTLI_PARAM_QUALITY]: 9, [zlib.BROTLI_PARAM_SIZE_HINT]: d.length } }),
+  gzip: (d) => gzipSync(d),
+};
+const packed = new Map(); // "<encoding> <file>" -> { mtime, body }: compress once per change, not per request
 
 function proxyApi(req, res) {
   const headers = { ...req.headers, host: up.host };
@@ -57,13 +62,16 @@ const server = http.createServer(async (req, res) => {
   // ?v=<hash> URLs (audio) change name when the file changes, so the browser may keep them for good.
   const cache = url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "no-cache";
   const headers = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": cache };
-  if (GZIP.has(extname(file))) {
+  if (COMPRESS.has(extname(file))) {
     headers.vary = "accept-encoding";
-    if (/\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
-      let gz = gzCache.get(file);
-      if (gz?.mtime !== st.mtimeMs) gzCache.set(file, gz = { mtime: st.mtimeMs, body: gzipSync(await readFile(file)) });
-      res.writeHead(200, { ...headers, "content-encoding": "gzip", "content-length": gz.body.length });
-      return res.end(req.method === "HEAD" ? undefined : gz.body);
+    const accept = req.headers["accept-encoding"] ?? "";
+    const enc = /\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : null;
+    if (enc) {
+      const key = `${enc} ${file}`;
+      let c = packed.get(key);
+      if (c?.mtime !== st.mtimeMs) packed.set(key, c = { mtime: st.mtimeMs, body: ENCODERS[enc](await readFile(file)) });
+      res.writeHead(200, { ...headers, "content-encoding": enc, "content-length": c.body.length });
+      return res.end(req.method === "HEAD" ? undefined : c.body);
     }
   }
   const data = await readFile(file);
