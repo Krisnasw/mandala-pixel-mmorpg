@@ -49,7 +49,10 @@ type World struct {
 
 	parties  map[int64]*party
 	partySeq int64
-	invites  map[int64]invite // by invited character id
+	invites  map[int64]invite      // by invited character id
+	fq       map[int64]finderEntry // dungeon finder queue, by character id
+	wbl      map[int64]string      // finder listings: leader id -> boss type or "act:<id>"
+	merges   map[int64]mergeAsk    // pending merge asks, by the asked leader
 
 	tradeInvites map[int64]invite
 
@@ -82,6 +85,7 @@ type World struct {
 
 func New(d Deps) *World {
 	w := &World{deps: d, zones: map[string]*zone{}, players: map[int64]*Player{}, parties: map[int64]*party{},
+		fq: map[int64]finderEntry{}, wbl: map[int64]string{}, merges: map[int64]mergeAsk{},
 		invites: map[int64]invite{}, tradeInvites: map[int64]invite{}, guilds: map[int64]*guild{},
 		guildOfChar: map[int64]int64{}, guildInvites: map[int64]invite{}, writes: map[int64][]func(context.Context) func(){},
 		auctions: map[int64]*auction{}, claims: map[int64]*claim{}, runs: map[int64]*dungeonRun{}, raids: map[int64]*raidLobby{},
@@ -137,6 +141,7 @@ func (w *World) tick(now int64) {
 	}
 	w.tickDungeons(now)
 	w.tickWorldBosses(now)
+	w.tickFinder(now)
 	w.tickJournal(now)
 	w.tickDuels(now)
 	w.tickMatches(now)

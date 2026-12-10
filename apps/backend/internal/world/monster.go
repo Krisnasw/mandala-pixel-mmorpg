@@ -35,6 +35,9 @@ type monster struct {
 	stage            int           // a dungeon run's stage + 1; 0 elsewhere
 	swings           int           // attacks made: steps through a boss's pattern
 	world            bool          // a world boss
+	owner            int64         // a boss add: the boss that called it (0 for everyone else)
+	fightAt          int64         // when this fight began (first chase tick); 0 while not fighting
+	enraged          bool          // the boss's enrage timer ran out (boss.go)
 	dmg              map[int64]int // world boss: damage dealt by each character this life
 	x, y             float64
 	homeX, homeY     float64
@@ -68,7 +71,7 @@ func (z *zone) spawn(m *monster) {
 	m.wanderX, m.wanderY = m.x, m.y
 	m.hp, m.state, m.target, m.visible = m.def.HP, idle, 0, true
 	m.windupUntil, m.nextAttack = 0, 0
-	m.fx, m.dmg = effects{}, nil
+	m.fx, m.dmg, m.fightAt, m.enraged = effects{}, nil, 0, false
 	m.moved, m.hpDirty = true, true // viewers that never saw it die get its new place and full HP
 }
 
@@ -89,13 +92,16 @@ func (z *zone) tickMonster(m *monster, now int64, dt float64) {
 		if m.visible && now >= m.hideAt {
 			m.visible = false
 		}
-		if now >= m.respawnAt {
+		if m.owner != 0 && now >= m.hideAt { // a boss add is gone for good
+			delete(z.monsters, m.id)
+		} else if now >= m.respawnAt {
 			z.spawn(m)
 		}
 	case idle:
 		z.idle(m, now, dt)
 	case returning:
 		m.hp, m.hpDirty = m.def.HP, true // a leash break resets the fight
+		z.resetFight(m)
 		z.walk(m, m.homeX, m.homeY, m.def.Speed*returnSpeed*dt)
 		if math.Hypot(m.x-m.homeX, m.y-m.homeY) < 2 {
 			m.state, m.nextWander = idle, now+2000
@@ -127,6 +133,7 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 		m.dropTarget()
 		return
 	}
+	z.enrageCheck(m, now)
 	atk := m.def.AttackAt(float64(m.hp)/float64(max(1, m.def.HP)), m.swings)
 	reach := atk.Range + playerRadius
 	dist := math.Hypot(p.x-m.x, p.y-m.y)
@@ -135,8 +142,12 @@ func (z *zone) chase(m *monster, now int64, dt float64) {
 		if now < m.windupUntil {
 			return
 		}
-		m.windupUntil, m.nextAttack = 0, now+int64(m.def.IntervalMs)
+		m.windupUntil, m.nextAttack = 0, now+int64(float64(m.def.IntervalMs)*m.fx.intervalMul())
 		m.swings++
+		if atk.Adds != nil { // a summon calls monsters in instead of hitting
+			z.spawnAdds(m, atk.Adds, now)
+			return
+		}
 		if dist <= reach+reachSlack {
 			hit := combat.Roll(combat.Attack{Atk: m.def.Atk * m.fx.atkMul() * p.fx.takeMul(""), Mul: atk.Mul, CritPct: monsterCritPct, CritDmg: monsterCritDmg},
 				p.stats.Def*p.fx.defMul(), z.w.deps.Rand)

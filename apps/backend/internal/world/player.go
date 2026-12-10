@@ -257,6 +257,9 @@ func (w *World) Leave(p *Player) {
 
 func (w *World) leaveLocked(p *Player) {
 	delete(w.invites, p.char.ID)
+	delete(w.fq, p.char.ID)
+	delete(w.wbl, p.char.ID)
+	delete(w.merges, p.char.ID)
 	delete(w.tradeInvites, p.char.ID)
 	w.leaveDuel(p)
 	w.leaveArena(p)
@@ -330,6 +333,8 @@ func (w *World) Handle(p *Player, in Input) {
 		} else {
 			w.chat(p, in.Text)
 		}
+	case "finder":
+		w.finderOp(p, in)
 	case "party":
 		w.partyOp(p, in)
 	case "trade":
