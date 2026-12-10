@@ -2859,9 +2859,9 @@
   html.dhud:not(.portrait) .play .rail .stats { grid-area: 4 / 2 / 5 / 4; padding: 2px 5px !important; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.02em; font-size: 9.5px; line-height: 13px; color: var(--dim, #8d8aa3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; border-radius: 0 0 4px 4px; }
   html.dhud .rail .stats .pg.ok { color: #7fd58a; } html.dhud .rail .stats .pg.mid { color: #e8c23a; } html.dhud .rail .stats .pg.bad { color: #ef6a5a; }
   html.dhud .play .hud.lootfeed { top: calc(84px / var(--ui, 1)); }
-  /* Character select (2026-12-10): slot list | hero stage | details, Enter world below; the campfire scene stays behind */
+  /* Character select (2026-12-10): slot list | hero stage | details, Enter world below, over a static temple-courtyard backdrop (ref/ui/charsel/bg.png) */
   .charsel { position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: minmax(250px, 320px) 1fr minmax(210px, 270px); grid-template-rows: auto 1fr auto; grid-template-areas: "top top top" "list stage card" "foot foot foot"; gap: 12px 18px; padding: 10px 24px 16px; overflow: auto;
-    background: radial-gradient(ellipse at 50% 60%, rgba(10,8,16,0) 30%, rgba(10,8,16,.55) 100%); }
+    background: radial-gradient(ellipse at 50% 60%, rgba(10,8,16,0) 30%, rgba(10,8,16,.55) 100%), #0d1018 url(/ref/ui/charsel/bg.png) 50% 62% / cover no-repeat; image-rendering: pixelated; }
   .cs-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 310px; min-height: 36px; }
   .cs-logo { font: 700 18px var(--font-title); color: var(--gold); letter-spacing: .08em; text-shadow: 0 2px 0 #000, 0 0 12px rgba(224,176,80,.35); }
   .cs-list { grid-area: list; align-self: start; display: grid; gap: 8px; padding: 12px; max-height: 100%; overflow: hidden; grid-template-rows: auto 1fr auto; }

@@ -27,6 +27,7 @@ renders, predicts its own movement, plays audio, and sends player input over the
 | `assets/manifest.json` | Sprite-sheet index (currently empty: `sheets: [], assets: []`). |
 | `ref/{characters,world,fx2}/…` | Reference PNG art, preloaded per zone. |
 | `ref/ui/icons/` | Painted 64×64 feature icons, one per name in the client's icon set (`artIcons` in `app.js`); arrows, close, check and other control glyphs stay one-colour SVG. |
+| `ref/ui/charsel/` | Character-select backdrop `bg.png` (temple courtyard at dusk; the hero stands on the centre dais). |
 | `ref/ui/login/` | Sign-in art: static backdrop `bg.png`, `emblem.png` crest, full `logo.png` (crest + wordmark). |
 | `favicon.ico`, `og-image.png` | Tab icon (16/32/48) and 1200×630 social preview, built from the emblem and backdrop. |
 
