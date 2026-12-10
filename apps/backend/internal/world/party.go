@@ -9,7 +9,7 @@ import (
 )
 
 // Parties live in memory only: a party ends when its last member logs off.
-// shortcut: parties are not persisted and merging parties is refused; upgrade when parties must survive
+// shortcut: parties are not persisted; upgrade when parties must survive
 // a server restart.
 
 const (
@@ -22,15 +22,14 @@ const (
 var partyLootModes = []string{"personal", "roundrobin", "contribution"} // the client's aoe
 
 var (
-	errNoPlayer     = errors.New("No such player online")
-	errInParty      = errors.New("Already in a party")
-	errPartyFull    = errors.New("The party is full")
-	errNotLeader    = errors.New("Only the party leader can do this.")
-	errNoInvite     = errors.New("The invite has expired")
-	errNotInParty   = errors.New("You are not in a party")
-	errInviteSelf   = errors.New("You can't invite yourself")
-	errBadLootMode  = errors.New("Unknown loot mode")
-	errMergeNotHere = errors.New("Merging parties is not available yet")
+	errNoPlayer    = errors.New("No such player online")
+	errInParty     = errors.New("Already in a party")
+	errPartyFull   = errors.New("The party is full")
+	errNotLeader   = errors.New("Only the party leader can do this.")
+	errNoInvite    = errors.New("The invite has expired")
+	errNotInParty  = errors.New("You are not in a party")
+	errInviteSelf  = errors.New("You can't invite yourself")
+	errBadLootMode = errors.New("Unknown loot mode")
 )
 
 type party struct {
@@ -107,8 +106,10 @@ func (w *World) partyOp(p *Player, in Input) {
 		case "nearby":
 			w.sendNearby(p)
 			return nil
-		case "merge", "mergeyes", "mergeno":
-			return errMergeNotHere
+		case "merge":
+			return w.partyMerge(p, in.ID)
+		case "mergeyes", "mergeno":
+			return w.partyMergeAnswer(p, in.Op == "mergeyes")
 		}
 		return errNotYet
 	}()
@@ -247,12 +248,12 @@ func (w *World) sendNearby(p *Player) {
 		if d > nearbyRange {
 			continue
 		}
-		n := 0
+		n, lead := 0, false
 		if pt := w.partyOf(o); pt != nil {
-			n = len(pt.members)
+			n, lead = len(pt.members), pt.leader == o.char.ID
 		}
 		list = append(list, map[string]any{"id": o.char.ID, "name": o.char.Name, "level": o.char.Level,
-			"job": o.char.Job, "stage": max(1, o.char.Stage), "dist": math.Round(d), "party": n})
+			"job": o.char.Job, "stage": max(1, o.char.Stage), "dist": math.Round(d), "party": n, "leader": lead, "hostile": o.hostile() || p.hostile()})
 	}
 	w.send(p.conn, map[string]any{"t": "pnear", "list": list})
 }

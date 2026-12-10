@@ -24,6 +24,7 @@ type zone struct {
 	def      *gamedata.Zone
 	players  map[int64]*Player
 	monsters map[int64]*monster
+	nextID   int64   // last monster id handed out outside a dungeon run (boss adds)
 	dm       [][]any // this tick's damage: [target, amount, flags, source]
 	ev       [][]any // this tick's events
 
@@ -56,6 +57,7 @@ func newZone(w *World, def *gamedata.Zone) *zone {
 			z.monsters[m.id] = m
 		}
 	}
+	z.nextID = next
 	return z
 }
 
@@ -195,6 +197,7 @@ func (z *zone) hurtMonster(m *monster, by *Player, dmg int, now int64) {
 		m.respawnAt = math.MaxInt64
 	}
 	by.attacking = false
+	z.dismissAdds(m, now)
 	share := z.w.partyNear(by, m.x, m.y, partyShareRng)
 	for _, o := range share {
 		exp := partyExp(progression.KillExp(o.char.Level, m.def.Level, int64(m.def.Exp)), len(share))

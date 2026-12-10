@@ -72,11 +72,19 @@ type Attack struct {
 	WindupMs int     `json:"windupMs"`
 	Range    float64 `json:"range"`
 	Mul      float64 `json:"mul"`
+	Adds     *Adds   `json:"adds,omitempty"` // a summoning attack: no damage, brings monsters in
+}
+
+// Adds is what a summoning attack calls in (the client's pattern.adds).
+type Adds struct {
+	Type  string `json:"type"`
+	Count int    `json:"count"`
 }
 
 // Boss is a boss's phases: each from a share of health down, with its own attack pattern.
 type Boss struct {
-	Phases []struct {
+	EnrageMs int `json:"enrageMs"` // after this long in one fight the boss gains the "enrage" status
+	Phases   []struct {
 		At      float64  `json:"at"`
 		Pattern []Attack `json:"pattern"`
 	} `json:"phases"`
