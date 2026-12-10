@@ -33,6 +33,8 @@ function proxyApi(req, res) {
   const headers = { ...req.headers, host: up.host };
   delete headers["accept-encoding"]; // ask for identity so proxied bodies need no re-encoding
   delete headers["sec-fetch-mode"];
+  // the backend limits sign-in attempts per player IP: pass on who connected to us
+  headers["x-forwarded-for"] = [req.headers["x-forwarded-for"], req.socket.remoteAddress].filter(Boolean).join(", ");
   const r = transport.request({
     protocol: up.protocol, hostname: up.hostname, port: up.port || undefined,
     method: req.method, path: req.url, headers,

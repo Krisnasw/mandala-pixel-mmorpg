@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/pkg/fault"
+	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/pkg/ratelimit"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/auth"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/character"
 	"github.com/Krisnasw/mandala-pixel-mmorpg/apps/backend/internal/usecase/moderation"
@@ -62,18 +63,21 @@ type Handler struct {
 	world World
 	log   Logger
 	ctx   context.Context // the server's lifetime; sockets end with it
+
+	loginLimit, registerLimit *ratelimit.Limiter // attempts per client IP
 }
 
 func New(ctx context.Context, a Auth, c Characters, m Moderation, w World, l Logger) *Handler {
-	return &Handler{auth: a, chars: c, mod: m, world: w, log: l, ctx: ctx}
+	login, register := newLimits()
+	return &Handler{auth: a, chars: c, mod: m, world: w, log: l, ctx: ctx, loginLimit: login, registerLimit: register}
 }
 
 // Routes mounts every endpoint the client calls.
 func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", ok)
-	mux.HandleFunc("POST /api/register", h.register)
-	mux.HandleFunc("POST /api/login", h.login)
+	mux.HandleFunc("POST /api/register", limited(h.registerLimit, h.register))
+	mux.HandleFunc("POST /api/login", limited(h.loginLimit, h.login))
 	mux.HandleFunc("POST /api/logout", h.logout)
 	mux.HandleFunc("GET /api/account", h.authed(h.account))
 	mux.HandleFunc("GET /api/settings", h.authed(h.getSettings))

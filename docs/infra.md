@@ -32,6 +32,11 @@ go -C apps/backend build -o mandala-server ./cmd/server   # single static binary
 - Characters are saved on disconnect, on level-up, every 30 s while online and on shutdown (SIGINT/SIGTERM).
   Reset everything with `scripts/devdb.sh reset`.
 - Game data is compiled in from `apps/backend/data/game.json` (`//go:embed`); rebuild after regenerating it.
+- Sign-in limits per client IP (`cmd/server/handler/limit.go`, in memory, reset on restart): `/api/login` 20 per
+  10 minutes, `/api/register` 5 per hour; past that `429` with `retry-after`. The client IP is the peer address, or,
+  when the peer is this machine (the dev server, cloudflared), `cf-connecting-ip` then the last `x-forwarded-for` hop.
+  A loopback client (local play, smoke tests) is never limited. Only Cloudflare or the dev server should reach the
+  backend in production: a direct caller on this machine could set `cf-connecting-ip`.
 
 ## Client dev server (`apps/client/server.mjs`)
 
@@ -44,7 +49,7 @@ Zero-dependency Node HTTP server. Paths resolve relative to the file, so it runs
 
 Request routing:
 
-1. `/api/*` → proxied to `UPSTREAM` with `Host` rewritten and `accept-encoding` dropped (identity body, piped as-is).
+1. `/api/*` → proxied to `UPSTREAM` with `Host` rewritten and `accept-encoding` dropped (identity body, piped as-is). `x-forwarded-for` gets the caller's address appended (the backend limits sign-in per player IP).
 2. WebSocket upgrade on `/ws` → upstream upgrade with `Origin` set to the upstream origin and extensions stripped;
    after `101`, both sockets are piped raw. Any other upgrade path is rejected.
 3. Everything else → static file from `apps/client/site/` (`/` → `index.html`), `cache-control: no-cache`, except URLs with a `?v=` hash (audio), which are `public, max-age=31536000, immutable`.
