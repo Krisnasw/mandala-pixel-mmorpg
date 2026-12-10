@@ -2546,6 +2546,35 @@
     .create .preview { flex: 0 1 380px; align-self: start; max-height: 100%; overflow-y: auto; }
     .create .opts { flex: 1 1 0; min-width: 0; }
   }
+  /* ---- create character revamp (2026-12-11): premium class cards, segmented tabs, a framed class panel,
+     gradient attribute bars and a glowing preview, matching the Bag/Character sheet polish. Visual only:
+     the layout and the responsive rules above are untouched, these rules only restyle under .create. ---- */
+  .create > h2 { font-family: var(--font-title); color: var(--gold); letter-spacing: .04em; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
+  .create .tabs { gap: 3px; padding: 3px; flex-wrap: nowrap; background: rgba(0,0,0,.28); border: 1px solid var(--line); border-radius: 8px; }
+  .create .tabs button { flex: 1 1 auto; border: 1px solid transparent; background: none; color: var(--dim); border-radius: 6px; padding: 6px 7px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; transition: background-color .15s, color .15s; }
+  .create .tabs button:hover { color: var(--ink); background: rgba(255,255,255,.05); }
+  .create .tabs button.on, .create .tabs button[aria-selected="true"] { background: linear-gradient(#3a3320, #2a2616); color: var(--gold);
+    border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent); }
+  .create .jobs { gap: 8px; }
+  .create .job { display: grid; place-items: center; gap: 2px; padding: 10px 8px; min-height: 52px; text-align: center; font-family: var(--font-title); letter-spacing: .02em;
+    background: linear-gradient(#201d2e, #17141f); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.04) inset;
+    transition: transform .1s, border-color .12s, box-shadow .12s; }
+  .create .job:hover { transform: translateY(-1px); border-color: var(--line-hi); box-shadow: 0 3px 8px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.06) inset; }
+  .create .job.on { background: linear-gradient(#45391f, #2e2614); border-color: var(--gold); color: var(--gold); transform: translateY(-1px);
+    box-shadow: 0 0 0 1px var(--gold), 0 0 14px color-mix(in srgb, var(--gold) 35%, transparent), 0 1px 0 rgba(255,255,255,.08) inset; }
+  .create .bodypick .bodyopt { background: linear-gradient(#201d2e, #17141f); border-radius: 6px; }
+  .create .bodypick .bodyopt.on { background: linear-gradient(#45391f, #2e2614); }
+  .create .jobcard { background: linear-gradient(180deg, #16131f, #100e18); border-radius: 6px; padding: 14px; position: relative; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .create .jobcard::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: .7; }
+  .create .jobcard .jobname { font-size: 17px; }
+  .create .tag { background: linear-gradient(#f0cc78, #d49b2e); box-shadow: 0 1px 2px rgba(0,0,0,.3); font-weight: 700; letter-spacing: .03em; }
+  .create .bar { height: 7px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.05); }
+  .create .bar i { background: linear-gradient(90deg, #d49b2e, var(--gold)); box-shadow: 0 0 6px color-mix(in srgb, var(--gold) 40%, transparent); }
+  .create .statgrid { gap: 4px 10px; }
+  .create .statgrid div { border-bottom: 1px solid rgba(255,255,255,.05); padding: 3px 2px; }
+  .create .preview { background: radial-gradient(120% 100% at 50% 0%, #1b1828, #0d0b14); box-shadow: 0 2px 8px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.03) inset; }
+  .create .enter, .create button.primary { box-shadow: 0 2px 10px color-mix(in srgb, var(--gold) 35%, transparent); letter-spacing: .02em; }
+
   /* ---- auto hunting panel, redesigned 2026-12-01 (q-afkui; autohunt.tsx): the state in colour, one big Start/Stop, tiles,
      potions, the Auto AFK bar and the settings folded into groups of switches. --ph is the colour of what the hunter does. ---- */
   .autopanel { --ph: var(--dim); width: 280px; gap: 8px; }
