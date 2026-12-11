@@ -140381,13 +140381,9 @@ void main(){
         let m = Math.abs(l);
         let ix_1 = u > r ? Math.sign(i) : 0;
         let iy_1 = m > r ? Math.sign(l) : 0;
-        if (ix_1 && iy_1) {
-            if (u > 2.4 * m) {
-                iy_1 = 0;
-            } else if (m > 2.4 * u) {
-                ix_1 = 0;
-            }
-        }
+        // Go diagonally until one axis is within the deadzone, then straight. The old ratio flip
+        // (drop an axis when it dominates 2.4x) oscillated near that boundary, which read as the
+        // auto-hunt jittering left/right and up/down instead of walking straight at its target.
         if (!ix_1 && !iy_1) {
             return null;
         }
@@ -263770,7 +263766,7 @@ ${y("gear.roll", {
             })}`, " · ", y("common.lvRange", {
                 a: f.level[0],
                 b: f.level[1]
-            }))))), gc("quickbar", ()=>f_self && f_stats && L.default.createElement(C8e, {
+            }))))), gc("quickbar", ()=>f_self && f_stats && !document.documentElement.classList.contains("touch") && L.default.createElement(C8e, {
                 hud: f,
                 game
             })), gc("target", ()=>f.target && y0("target", !!f.boss && f.boss.name === f.target.name && f.boss.level === f.target.level ? null : deskHud() ? L.default.createElement(TargetFrame, {
