@@ -45049,7 +45049,7 @@ ${error.stack}`;
             left: false,
             size: "S",
             vibrate: true,
-            wheel: "dial",
+            wheel: "pages",
             layout: {
                 stick: U5(),
                 wheel: U5(),
@@ -45076,7 +45076,7 @@ ${error.stack}`;
         t.left = typeof a.left === "boolean" ? a.left : false;
         t.size = hU.includes(a.size) ? a.size : "S";
         t.vibrate = typeof a.vibrate === "boolean" ? a.vibrate : true;
-        t.wheel = a.wheel === "pages" ? "pages" : "dial";
+        t.wheel = a.wheel === "dial" ? "dial" : "pages";
         let r = a.v !== nue;
         for (let s of IB){
             if (r && (s === "quick" || s === "util")) {
