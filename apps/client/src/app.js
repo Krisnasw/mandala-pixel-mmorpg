@@ -45171,11 +45171,11 @@ ${error.stack}`;
     // pages-mode skill slots: a single horizontal row (angle 180 keeps oy constant, radius spreads x)
     var o9e = [
         [62, 180],
-        [114, 180],
-        [166, 180],
-        [218, 180],
-        [270, 180],
-        [322, 180]
+        [122, 180],
+        [182, 180],
+        [242, 180],
+        [302, 180],
+        [362, 180]
     ];
     var Cb = (e)=>(e.w ?? e.d) / 2;
     var Bb = (e)=>(e.h ?? e.d) / 2;
@@ -45308,17 +45308,17 @@ ${error.stack}`;
             // landscape: potions and dodge continue the skill row leftward (angle 180), as one flat bar
             [
                 "potion.hp",
-                374,
+                414,
                 180
             ],
             [
                 "potion.mp",
-                426,
+                466,
                 180
             ],
             [
                 "dodge",
-                478,
+                518,
                 180
             ]
         ];
@@ -45357,11 +45357,11 @@ ${error.stack}`;
                 S
             ],
             [
-                "interact",
+                "target",
                 M
             ],
             [
-                "target",
+                "interact",
                 M
             ]
         ];
@@ -238242,25 +238242,25 @@ ${y("gear.roll", {
                 "aria-pressed": t === r,
                 "aria-label": y(o),
                 style: {
-                    right: view.inset.r + 8 + i * 50,
+                    right: view.inset.r + 8 + i * 42,
                     top: view.inset.t + 6,
-                    width: 44,
-                    height: 44
+                    width: 37,
+                    height: 37
                 },
                 onClick: ()=>wF(t === r ? "" : r)
             }, xe.default.createElement(Q, {
                 name: s,
-                size: 20
+                size: 17
             }));
         return xe.default.createElement(xe.default.Fragment, null, n("map", "map", "touchui.minimap", 0), n("quests", "quests", "touchui.quests", 1), xe.default.createElement("button", {
             className: `tbtn ticon shopbtn${free ? " free" : ""}`,
             "data-tctl": "icon.shop",
             "aria-label": y("touchui.shop") + (free ? ` \xB7 ${y("shop.freeTip")}` : ""),
             style: {
-                right: view.inset.r + 8 + 100 - 2,
-                top: view.inset.t + 9,
-                width: 48,
-                height: 48
+                right: view.inset.r + 8 + 84,
+                top: view.inset.t + 6,
+                width: 37,
+                height: 37
             },
             onClick: ()=>{
                 wF("");
