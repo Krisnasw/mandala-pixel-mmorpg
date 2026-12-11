@@ -2697,9 +2697,9 @@
   /* the Start/Stop reads as a tinted control that matches the bar, not a jarring solid square */
   .automin .autominbtn.danger { background: rgba(224,74,58,.18); border-color: color-mix(in srgb, var(--red, #e04a3a) 60%, var(--line)); color: #ff8a7a; }
   .automin .autominbtn.primary { background: rgba(224,176,80,.18); border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); color: var(--gold); }
-  /* align the pieces to one height and tone the Auto AFK chip to the bar instead of a bright teal block */
   .automin .autodot, .automin .autominstat { align-self: stretch; }
-  .automin .afkbtn.small { border-radius: 6px; background: rgba(63,156,140,.14); border: 1px solid color-mix(in srgb, var(--teal) 50%, var(--line)); }
+  /* phones: keep the collapsed bar tiny -- phase icon, kills, stop, expand; the "Searching/Fighting" label and Auto AFK live in the expanded panel */
+  html.touch .automin .autodot b { display: none; }
   @media (max-width: 600px) { .rail .autopanel:not(.automin) { width: min(280px, calc(100vw / var(--ui, 1) - 24px)); } }
   /* phones and tablets: the panel reads like a window (12 px text, 44 px targets): the HUD's scale is undone inside it */
   html.mobile .play .rail .autopanel { zoom: var(--uirail, 1); --fsmin: 12px; font-size: 13px; }

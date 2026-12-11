@@ -258605,14 +258605,7 @@ ${y("gear.roll", {
             }, _e.default.createElement(Q, {
                 name: hud_auto.on ? "stop" : "play",
                 size: 14
-            })), hud_auto.on && _e.default.createElement(wse, {
-                hud,
-                small: true,
-                onClick: ()=>{
-                    d(false);
-                    setL(true);
-                }
-            }), _e.default.createElement("button", {
+            })), _e.default.createElement("button", {
                 className: "link autoicon",
                 onClick: ()=>d(false),
                 "aria-label": y("auto.expand"),
