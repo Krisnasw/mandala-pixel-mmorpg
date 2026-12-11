@@ -45168,31 +45168,14 @@ ${error.stack}`;
         "potion.hp": 142,
         "potion.mp": 118
     };
+    // pages-mode skill slots: a single horizontal row (angle 180 keeps oy constant, radius spreads x)
     var o9e = [
-        [
-            100,
-            180
-        ],
-        [
-            100,
-            135
-        ],
-        [
-            100,
-            90
-        ],
-        [
-            162,
-            150
-        ],
-        [
-            162,
-            120
-        ],
-        [
-            162,
-            90
-        ]
+        [62, 180],
+        [114, 180],
+        [166, 180],
+        [218, 180],
+        [270, 180],
+        [322, 180]
     ];
     var Cb = (e)=>(e.w ?? e.d) / 2;
     var Bb = (e)=>(e.h ?? e.d) / 2;
@@ -45322,20 +45305,21 @@ ${error.stack}`;
                 100
             ]
         ] : [
+            // landscape: potions and dodge continue the skill row leftward (angle 180), as one flat bar
             [
                 "potion.hp",
-                212,
-                160
+                374,
+                180
             ],
             [
                 "potion.mp",
-                212,
-                135
+                426,
+                180
             ],
             [
                 "dodge",
-                212,
-                110
+                478,
+                180
             ]
         ];
         for (let [N, C, E] of f){
@@ -45411,18 +45395,19 @@ ${error.stack}`;
                 N += B + T;
             }
         } else {
-            let C = Math.max(...m.filter((E)=>E.group === "wheel" && E.oy - E.d / 2 < 60 * c).map((E)=>E.ox + E.d / 2)) + 16;
+            // pages landscape: stack the util buttons vertically on the right, above the action button
+            let N = h + ro.attack * c / 2 + 14 + M / 2;
             for (let [E, B] of _){
                 m.push({
                     id: E,
                     group: "util",
-                    ox: C + B / 2,
-                    oy: j0 + M / 2,
+                    ox: d,
+                    oy: N,
                     d: M,
                     w: B,
                     h: M
                 });
-                C += B + T;
+                N += M + T;
             }
         }
         let A = m.map((N)=>{
