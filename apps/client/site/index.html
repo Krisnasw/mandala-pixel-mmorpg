@@ -1176,7 +1176,7 @@
   html.touch.tsheet-quests .play .rail > :not(.qtracker):not(.dtracker):not(.autopanel) { display: none !important; }
   html.touch.tsheet-map .play .rail, html.touch.tsheet-quests .play .rail { z-index: 36; padding: 8px; border-radius: 3px; background: rgba(16,14,24,.94); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0,0,0,.6);
     top: calc((env(safe-area-inset-top, 0px) + 98px) / var(--ui, 1)); max-height: calc((100vh - env(safe-area-inset-top, 0px) - 110px) / var(--ui, 1)); overflow: auto; pointer-events: auto; }
-  html.touch.tsheet-map .play .rail .minimap { width: 180px; height: 180px; }
+  html.touch.tsheet-map .play .rail .minimap { width: min(96vw, 90vh); height: min(96vw, 90vh); }
   html.touch.tsheet-quests .play .rail .qtracker { max-height: none; width: min(260px, calc(100vw / var(--ui, 1) - 40px)); }
   /* chat: its button sits with the icons; opened, it is a sheet across the top half */
   html.touch .play .chatfab { left: auto; bottom: auto; right: calc((env(safe-area-inset-right, 0px) + 108px) / var(--ui, 1)); top: calc((env(safe-area-inset-top, 0px) + 6px) / var(--ui, 1));
@@ -1219,6 +1219,8 @@
     max-height: calc((100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 112px) / var(--uiw, 1)); max-width: calc((100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 16px) / var(--uiw, 1)); }
   html.touch:is(.tsheet-map, .tsheet-quests) .play .rail .autopanel { zoom: 1; }
   html.touch:is(.tsheet-map, .tsheet-quests) .play .rail { width: auto; }
+  /* tapping the minimap opens the world map full-screen and centered, not a small corner panel */
+  html.touch.tsheet-map .play .rail { zoom: 1; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: auto; max-width: 98vw; max-height: 98vh; }
   html.touch.tsheet-quests .play .rail .qtracker { width: min(300px, calc((100vw - 40px) / var(--uiw, 1))); }
   html.touch:is(.tsheet-map, .tsheet-quests) .play .rail :is(button, [role=button]):not(canvas) { min-height: 44px; min-width: 44px; }
   html.touch .play .rail :is(.shopbtn, .ctlbtn) { display: none !important; }
