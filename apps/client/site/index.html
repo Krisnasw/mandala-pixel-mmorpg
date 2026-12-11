@@ -2610,6 +2610,10 @@
   /* locked skill slots: tidy dark empty slots instead of washed-out ghosts cluttering the skill arc */
   .play .touchpad .tslot.locked { opacity: 1; background: rgba(14,12,20,.72); border-color: rgba(224,176,80,.2); box-shadow: inset 0 2px 4px rgba(0,0,0,.5); }
   .play .touchpad .tslot.locked .glyph { opacity: .3; }
+  /* unify the dial's skill slots to the same rounded-square + gold-tinted frame as the quick buttons,
+     so the skill cluster reads as one coherent set instead of mixed circles and squares */
+  .play .touchpad .tslot { border-radius: 11px; border-color: color-mix(in srgb, var(--gold) 40%, rgba(230,227,240,.4)); }
+  .play .touchpad .tbtn.tq { border-color: color-mix(in srgb, var(--gold) 40%, rgba(230,227,240,.4)); }
 
   /* ---- auto hunting panel, redesigned 2026-12-01 (q-afkui; autohunt.tsx): the state in colour, one big Start/Stop, tiles,
      potions, the Auto AFK bar and the settings folded into groups of switches. --ph is the colour of what the hunter does. ---- */
