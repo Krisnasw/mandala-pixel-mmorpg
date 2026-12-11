@@ -2614,6 +2614,9 @@
      so the skill cluster reads as one coherent set instead of mixed circles and squares */
   .play .touchpad .tslot { border-radius: 11px; border-color: color-mix(in srgb, var(--gold) 40%, rgba(230,227,240,.4)); }
   .play .touchpad .tbtn.tq { border-color: color-mix(in srgb, var(--gold) 40%, rgba(230,227,240,.4)); }
+  /* top-right icon row: match the shop button to the 44px icons so the row sits level (not bigger/lower) */
+  .play .touchpad .shopbtn { width: 44px !important; height: 44px !important; min-width: 0 !important; min-height: 0 !important; margin-top: -3px; }
+  .play .touchpad .shopbtn .shopglow { inset: -2px; }
 
   /* ---- auto hunting panel, redesigned 2026-12-01 (q-afkui; autohunt.tsx): the state in colour, one big Start/Stop, tiles,
      potions, the Auto AFK bar and the settings folded into groups of switches. --ph is the colour of what the hunter does. ---- */
