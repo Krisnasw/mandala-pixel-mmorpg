@@ -3,3 +3,6 @@
 *.db-wal
 *.db-shm
 .pgdata/
+
+# client build tooling (esbuild)
+apps/client/node_modules/

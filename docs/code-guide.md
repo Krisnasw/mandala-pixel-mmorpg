@@ -37,11 +37,11 @@
 
 ## Client bundle
 
-- `apps/client/site/app/app.js` is minified; do not hand-edit it for anything beyond a hotfix. Read and diff
-  `apps/client/src/app.js`.
-- If you change a file in `src/`, also update the served copy in `site/` in the same change and say so in the
-  changeset. (There is no build step yet; see [architecture](architecture.md#source-vs-served-files).)
-- After replacing `app.js` with a new build, rerun `tools/extract-data.mjs` and the smoke checks.
+- `apps/client/site/app/app.js` is minified and **generated**; never hand-edit it. Edit the readable source
+  `apps/client/src/app.js`, then run the build: `node apps/client/scripts/build.mjs` (esbuild minifies it into
+  `site/app/app.js` and copies `heroworker.js`/`clock.js`). First time: `npm --prefix apps/client install`.
+- After building, run `node apps/client/scripts/check-site.mjs` and the smoke checks; rerun
+  `tools/extract-data.mjs` if you changed game data in the bundle.
 - Never edit `capture/`; it is a reference snapshot.
 
 ## Assets

@@ -20,6 +20,8 @@ apps/backend/scripts/devdb.sh start          # local Postgres on :5440 (no Docke
 go -C apps/backend run ./cmd/server          # backend on :8081 (migrates DATABASE_URL on start)
 go -C apps/backend test ./...                # backend tests (add -race; TEST_DATABASE_URL=postgres://mandala@127.0.0.1:5440/postgres?sslmode=disable for repository tests)
 go -C apps/backend vet ./...
+npm --prefix apps/client install             # once: install esbuild (dev-only) for the client build
+node apps/client/scripts/build.mjs           # build src/app.js -> minified site/app/app.js (esbuild)
 node apps/client/server.mjs                  # client on :8080 against UPSTREAM (default localhost:8081)
 node apps/client/scripts/check-site.mjs      # every file the client references exists in site/
 node tools/smoke-combat.mjs                  # e2e bot: walk to a monster, kill it, EXP saved (needs both servers)
@@ -33,8 +35,8 @@ instead of `cd` (the gvm `cd` hook can abort the command).
 
 ## Rules
 
-- `apps/client/site/` is served; `apps/client/src/` is the readable copy; `capture/` is read-only reference.
-  Keep `src/` and `site/` in sync.
+- `apps/client/src/` is the source; `apps/client/site/` is served (generated); `capture/` is read-only reference.
+  Edit `src/`, then run `node apps/client/scripts/build.mjs`; never hand-edit the minified `site/app/app.js`.
 - `app.js` files are 4-9 MB: search with `grep`/`rg`, read by line range; never load whole.
 - Game data the client already defines (maps, monsters, spawns, stats, EXP) comes from `game.json` via
   `tools/extract-data.mjs`. Never hand-copy it into Go.

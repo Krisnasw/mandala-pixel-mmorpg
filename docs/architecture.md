@@ -89,17 +89,18 @@ data/game.json                   exported from the client bundle by tools/extrac
 
 ## Source vs served files
 
-- `apps/client/site/app/app.js` is what the browser runs. `apps/client/src/app.js` is a beautified copy for
-  reading and diffing.
-- There is no build step in this repo yet: an edit in `src/` does **not** reach `site/` automatically.
+- `apps/client/src/` is the source; `apps/client/site/` is what the browser runs. Edit `src/app.js` (readable)
+  and run the build: `node apps/client/scripts/build.mjs` (esbuild) minifies it into `site/app/app.js` and copies
+  `heroworker.js`/`clock.js` across. Never hand-edit the minified `site/app/app.js`.
+- The build needs esbuild (a dev-only dependency): `npm --prefix apps/client install` once, then build.
 - `capture/` is a reference snapshot of a production build (incl. `app.js.map`, `app.deob.js`, `sw.js`). Treat it as read-only.
 
 ## Known gaps
 
 - `site/` has no `sw.js` on purpose: it would pin `/ref/*` art in a cache that never refreshes while you edit art.
   The client's `register()` failure is caught, so `/sw.js` 404s harmlessly locally.
-- `heroworker.js` and `clock.js` are plain copies of `src/`. `apps/client/scripts/check-site.mjs` fails if a
-  referenced file is missing or a worker drifts from `src/`.
+- `heroworker.js` and `clock.js` are already in shipped form in `src/`; the build copies them to `site/`.
+  `apps/client/scripts/check-site.mjs` fails if a referenced file is missing or a worker drifts from `src/`.
 - `ref/ui/icons/*.png` are AI-generated too; a new icon name needs a PNG there and its name added to `artIcons`.
 - `bg.webp` and `emblem.png` are AI-generated (Gemini 2.5 Flash Image); the wordmark is Noto Serif Display Black (OFL)
   rendered with ImageMagick. `icon-*.png`, `favicon.ico` and `og-image.png` are derived from them.

@@ -9404,7 +9404,7 @@ ${error.stack}`;
                                             s = s.removeChild(s.firstChild);
                                             break;
                                         case "select":
-                                            s = typeof a_pendingProps.is === "string" ? <select is={a_pendingProps.is}/> : o.createElement("select");
+                                            s = typeof a_pendingProps.is === "string" ? o.createElement("select", { is: a_pendingProps.is }) : o.createElement("select");
                                             if (a_pendingProps.multiple) {
                                                 s.multiple = true;
                                             } else if (a_pendingProps.size) {
