@@ -238243,7 +238243,7 @@ ${y("gear.roll", {
                     width: 37,
                     height: 37
                 },
-                onClick: ()=>wF(t === r ? "" : r)
+                onClick: ()=>r === "map" ? (wF(""), window.dispatchEvent(new CustomEvent(n8, { detail: "map" }))) : wF(t === r ? "" : r)
             }, xe.default.createElement(Q, {
                 name: s,
                 size: 17

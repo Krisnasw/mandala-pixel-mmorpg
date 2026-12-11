@@ -2,4 +2,4 @@
 kind: changed
 ---
 
-Tapping the minimap on mobile now opens the world map full-screen and centered, instead of a small panel tucked in the top-right corner. The map renders crisp at the larger size, so it is actually readable for picking a travel destination, and the sheet shows only the map now (the clock, photo button, zone chips and stats that share the rail are hidden while it is open).
+Tapping the minimap on mobile now opens the full World Map panel (the one with the legend, zone description and travel) instead of a small minimap sheet in the corner. It fills the screen, so the map, its legend (You, Party, Town, Waystone, Dungeon, Event monsters, Gathering spots) and the zone details are all readable, and you can tap the map to travel.
