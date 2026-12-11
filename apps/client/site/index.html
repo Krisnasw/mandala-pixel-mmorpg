@@ -1221,6 +1221,9 @@
   html.touch:is(.tsheet-map, .tsheet-quests) .play .rail { width: auto; }
   /* tapping the minimap opens the world map full-screen and centered, not a small corner panel */
   html.touch.tsheet-map .play .rail { zoom: 1; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); width: auto; max-width: 98vw; max-height: 98vh; }
+  /* show only the map in that sheet -- hide the clock, photo, zone chips, stats and auto panel the rail also holds */
+  html.touch.tsheet-map .play .rail > :not(.railtop) { display: none !important; }
+  html.touch.tsheet-map .play .rail .railtop > :not(.railmap) { display: none !important; }
   html.touch.tsheet-quests .play .rail .qtracker { width: min(300px, calc((100vw - 40px) / var(--uiw, 1))); }
   html.touch:is(.tsheet-map, .tsheet-quests) .play .rail :is(button, [role=button]):not(canvas) { min-height: 44px; min-width: 44px; }
   html.touch .play .rail :is(.shopbtn, .ctlbtn) { display: none !important; }
@@ -2690,7 +2693,13 @@
   .automin .autodot { display: inline-flex; align-items: center; gap: 5px; color: var(--ph); padding: 2px 8px; border-radius: 12px; background: color-mix(in srgb, var(--ph) 16%, transparent); border: 1px solid color-mix(in srgb, var(--ph) 50%, transparent); white-space: nowrap; }
   .automin .autodot b { font-size: 12px; }
   .automin .autominstat { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 12px; max-width: none; overflow: visible; }
-  .automin .autominbtn { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+  .automin .autominbtn { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--line); }
+  /* the Start/Stop reads as a tinted control that matches the bar, not a jarring solid square */
+  .automin .autominbtn.danger { background: rgba(224,74,58,.18); border-color: color-mix(in srgb, var(--red, #e04a3a) 60%, var(--line)); color: #ff8a7a; }
+  .automin .autominbtn.primary { background: rgba(224,176,80,.18); border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); color: var(--gold); }
+  /* align the pieces to one height and tone the Auto AFK chip to the bar instead of a bright teal block */
+  .automin .autodot, .automin .autominstat { align-self: stretch; }
+  .automin .afkbtn.small { border-radius: 6px; background: rgba(63,156,140,.14); border: 1px solid color-mix(in srgb, var(--teal) 50%, var(--line)); }
   @media (max-width: 600px) { .rail .autopanel:not(.automin) { width: min(280px, calc(100vw / var(--ui, 1) - 24px)); } }
   /* phones and tablets: the panel reads like a window (12 px text, 44 px targets): the HUD's scale is undone inside it */
   html.mobile .play .rail .autopanel { zoom: var(--uirail, 1); --fsmin: 12px; font-size: 13px; }
