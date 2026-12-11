@@ -2607,6 +2607,9 @@
   .play .hud.rail .minimap { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 5px;
     box-shadow: 0 0 0 1px var(--dark), 0 0 0 2px rgba(224,176,80,.5), 0 6px 18px rgba(0,0,0,.5); }
   .play .touchpad .tstick { box-shadow: 0 0 0 1px var(--dark), inset 0 0 0 1px rgba(224,176,80,.3), 0 3px 10px rgba(0,0,0,.5); }
+  /* locked skill slots: tidy dark empty slots instead of washed-out ghosts cluttering the skill arc */
+  .play .touchpad .tslot.locked { opacity: 1; background: rgba(14,12,20,.72); border-color: rgba(224,176,80,.2); box-shadow: inset 0 2px 4px rgba(0,0,0,.5); }
+  .play .touchpad .tslot.locked .glyph { opacity: .3; }
 
   /* ---- auto hunting panel, redesigned 2026-12-01 (q-afkui; autohunt.tsx): the state in colour, one big Start/Stop, tiles,
      potions, the Auto AFK bar and the settings folded into groups of switches. --ph is the colour of what the hunter does. ---- */
